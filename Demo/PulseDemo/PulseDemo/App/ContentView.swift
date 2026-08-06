@@ -1,0 +1,85 @@
+//
+//  ContentView.swift
+//  PulseDemo
+//
+//  Created by 김동현 on 8/6/26.
+//
+
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            List {
+                NavigationLink(value: DemoDestination.easingCatalog) {
+                    CustomLabel(
+                        title: "Easing Catalog",
+                        caption: "모든 Easing Token을 한 화면에서 비교합니다.",
+                        shape: Color.blue.gradient
+                    )
+                }
+
+                NavigationLink(value: DemoDestination.bezierPreview) {
+                    CustomLabel(
+                        title: "Bezier Preview",
+                        caption: "Bezier Token의 왕복 움직임을 비교합니다.",
+                        shape: Color.yellow.gradient
+                    )
+                }
+
+                NavigationLink(value: DemoDestination.springPreview) {
+                    CustomLabel(
+                        title: "Spring Preview",
+                        caption: "Spring Token의 속도와 반동을 비교합니다.",
+                        shape: Color.cyan.gradient
+                    )
+                }
+            }
+            .navigationTitle("Pulse Demo")
+            .navigationDestination(for: DemoDestination.self) { destination in
+                switch destination {
+                case .easingCatalog:
+                    EasingCatalogView()
+
+                case .bezierPreview:
+                    BezierPreviewView()
+
+                case .springPreview:
+                    SpringPreviewView()
+                }
+            }
+        }
+    }
+}
+
+private struct CustomLabel<Style: ShapeStyle>: View {
+    let title: String
+    let caption: String
+    let shape: Style
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+
+                Text(caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "rectangle.grid.2x2.fill")
+                .foregroundStyle(shape)
+        }
+    }
+}
+
+private enum DemoDestination: Hashable {
+    case easingCatalog
+    case bezierPreview
+    case springPreview
+}
+
+#Preview {
+    ContentView()
+}
