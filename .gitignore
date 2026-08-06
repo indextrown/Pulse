@@ -1,9 +1,17 @@
 .DS_Store
-/.build
-/Packages
+# Swift Package Manager build and workspace caches
+**/.build/
+**/.swiftpm/
+**/Packages/
+
+# Xcode build outputs and user-specific state
 xcuserdata/
-DerivedData/
-.swiftpm/configuration/registries.json
-.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
+**/DerivedData/
+**/build/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+*.dSYM/
+
 .netrc
 /docs/pulse-motion-system-core-philosophy.md
