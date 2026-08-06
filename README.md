@@ -1,10 +1,10 @@
 # Pulse
 
-의미 기반 Motion Token으로 일관된 움직임을 만드는 Swift 라이브러리입니다.
+Pulse는 애니메이션의 속도감과 반동을 이름으로 정의하는 Swift 라이브러리입니다.
 
-Pulse는 애니메이션마다 숫자와 곡선을 다시 정하는 대신 `spring.quick`, `bezier.out`처럼 의도가 드러나는 이름을 사용합니다. 같은 Token은 같은 움직임을 만들기 때문에 화면이 늘어나도 Motion의 기준을 유지하기 쉽습니다.
+애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다르게 움직입니다. `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 토큰을 재사용하면 움직임의 기준을 쉽게 유지할 수 있습니다.
 
-> Pulse는 현재 개발 중입니다. 지금은 Easing Token, Motion 설명 모델, SwiftUI 변환 API를 제공합니다.
+> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI `Animation` 변환 API를 제공합니다.
 
 ## 요구 사항
 
@@ -16,15 +16,15 @@ Pulse는 애니메이션마다 숫자와 곡선을 다시 정하는 대신 `spri
 
 ## 설치하기
 
-Xcode에서 **File > Add Package Dependencies...**를 선택하고 다음 저장소 주소를 입력하세요.
+Xcode에서 File > Add Package Dependencies...를 선택한 뒤 저장소 주소를 입력하세요.
 
 ```text
 https://github.com/indextrown/Pulse.git
 ```
 
-아직 버전 태그를 제공하지 않으므로 Dependency Rule에서 `main` 브랜치를 선택하세요.
+아직 버전 태그가 없으므로 Dependency Rule은 `main` 브랜치로 설정하세요.
 
-`Package.swift`에서는 다음과 같이 추가할 수 있습니다.
+`Package.swift`에서 설치하려면 `dependencies`에 Pulse를 추가하세요.
 
 ```swift
 dependencies: [
@@ -35,7 +35,7 @@ dependencies: [
 ]
 ```
 
-Target에는 `Pulse` product를 연결하세요.
+사용할 target에는 `Pulse` product를 연결하세요.
 
 ```swift
 .target(
@@ -46,9 +46,9 @@ Target에는 `Pulse` product를 연결하세요.
 )
 ```
 
-## 빠르게 시작하기
+## 첫 애니메이션 만들기
 
-Spring Token에는 기본 재생 시간이 들어 있습니다. 별도의 duration 없이 바로 사용할 수 있습니다.
+Spring 토큰은 기본 재생 시간을 갖고 있어 `duration`을 지정하지 않아도 됩니다.
 
 ```swift
 import SwiftUI
@@ -78,7 +78,9 @@ struct PulseExample: View {
 }
 ```
 
-Bezier Token은 동작마다 재생 시간이 달라질 수 있으므로 duration을 직접 전달해야 합니다.
+버튼을 누르면 사각형이 `.spring(.quick)`의 움직임으로 넓어지거나 줄어듭니다.
+
+Bezier 토큰은 재생 시간을 갖고 있지 않습니다. `swiftUIAnimation(duration:)`에 `duration`을 반드시 전달하세요.
 
 ```swift
 .animation(
@@ -87,9 +89,11 @@ Bezier Token은 동작마다 재생 시간이 달라질 수 있으므로 duratio
 )
 ```
 
-## Easing Token
+## 이징 토큰 선택하기
 
 ### Bezier
+
+Bezier 토큰은 시간에 따른 변화율을 곡선으로 표현합니다. 일정한 재생 시간 안에서 가속과 감속의 느낌을 조절할 때 사용하세요.
 
 | Token | 설명 |
 | --- | --- |
@@ -100,6 +104,8 @@ Bezier Token은 동작마다 재생 시간이 달라질 수 있으므로 duratio
 
 ### Spring
 
+Spring 토큰은 물리적인 반응과 반동을 표현합니다. 각 토큰은 기본 재생 시간과 반동 강도를 함께 정의합니다.
+
 | Token | 기본 재생 시간 | 설명 |
 | --- | ---: | --- |
 | `quick` | 0.25초 | 가장 빠르고 직접적으로 반응합니다. |
@@ -109,15 +115,15 @@ Bezier Token은 동작마다 재생 시간이 달라질 수 있으므로 duratio
 | `large` | 0.55초 | 큰 움직임에 분명한 반동을 더합니다. |
 | `slow` | 1.10초 | 반동 없이 천천히 정착합니다. |
 
-Spring Token의 기본 재생 시간을 바꾸고 싶다면 duration을 직접 전달할 수 있습니다.
+Spring 토큰의 기본 재생 시간을 바꾸려면 `duration`을 직접 전달하세요.
 
 ```swift
 Easing.spring(.large).swiftUIAnimation(duration: 0.7)
 ```
 
-## Motion 설명하기
+## `Motion`으로 변화 설명하기
 
-`Motion`은 Property 변화, Easing, Duration, Delay를 함께 보존하는 값입니다. 특정 View나 플랫폼에 의존하지 않습니다.
+`Motion`은 변경할 속성, 이징, 재생 시간, 지연 시간을 하나로 묶는 플랫폼 독립적인 값입니다. `Motion`은 움직임을 직접 재생하지 않고, 어떻게 변화할지만 설명합니다.
 
 ```swift
 let entrance = Motion(
@@ -130,7 +136,7 @@ let entrance = Motion(
 )
 ```
 
-SwiftUI에서는 Motion의 Easing과 Duration을 `Animation`으로 변환할 수 있습니다.
+SwiftUI에서는 `Motion`에 담긴 이징과 재생 시간을 `Animation`으로 변환할 수 있습니다.
 
 ```swift
 withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
@@ -138,29 +144,29 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 }
 ```
 
-현재 Pulse는 `MotionProperty`를 View에 자동으로 적용하지 않습니다. 애니메이션 대상의 상태 변화는 앱에서 직접 구현해야 합니다.
+현재 Pulse는 `MotionProperty`를 SwiftUI `View`에 자동으로 적용하지 않습니다. 앱에서 애니메이션 대상의 상태를 직접 변경해야 합니다.
 
-## 데모 실행하기
+## 데모에서 움직임 비교하기
 
 [`Demo/PulseDemo/PulseDemo.xcodeproj`](Demo/PulseDemo/PulseDemo.xcodeproj)를 Xcode에서 열고 `PulseDemo` scheme을 실행하세요.
 
-데모에서는 다음 동작을 비교할 수 있습니다.
+데모에서는 같은 상태 변화에 이징 토큰을 바꾸어 적용하고 움직임을 직접 비교할 수 있습니다.
 
-- 모든 Easing Token을 한 화면에서 확인하는 Catalog
-- 같은 왕복 움직임에 적용한 Bezier Token
-- 같은 상태 변화에 서로 다르게 반응하는 Spring Token
+- 모든 이징 토큰을 한눈에 보여주는 카탈로그
+- 같은 왕복 움직임에 Bezier 토큰을 적용한 예제
+- 같은 상태 변화에 Spring 토큰을 적용한 예제
 
 ## 현재 구현 범위
 
 | 기능 | 상태 |
 | --- | --- |
-| Bezier와 Spring Token | 지원 |
-| Motion 설명 모델 | 지원 |
+| Bezier와 Spring 토큰 | 지원 |
+| `Motion` 설명 모델 | 지원 |
 | SwiftUI `Animation` 변환 | 지원 |
-| Motion 자동 Playback | 예정 |
-| Preset, Timeline, Haptic | 예정 |
+| `Motion` 자동 재생 | 예정 |
+| 프리셋, 타임라인, 핵틱 | 예정 |
 
-## 테스트하기
+## 테스트 실행하기
 
 저장소 루트에서 테스트를 실행하세요.
 
