@@ -1,8 +1,8 @@
 # Pulse
 
-Pulse는 애니메이션의 속도감과 반동을 이름으로 정의하는 Swift 라이브러리입니다.
+Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swift 라이브러리입니다.
 
-애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다르게 움직입니다. `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 토큰을 재사용하면 움직임의 기준을 쉽게 유지할 수 있습니다.
+애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직입니다. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지합니다.
 
 > Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI `Animation` 변환 API를 제공합니다.
 
@@ -48,7 +48,7 @@ dependencies: [
 
 ## 첫 애니메이션 만들기
 
-Spring 토큰은 기본 재생 시간을 갖고 있어 `duration`을 지정하지 않아도 됩니다.
+Spring 토큰은 기본 재생 시간을 갖고 있어 `duration`을 지정하지 않아도 됩니다. 아래 예제에서는 `.quick`의 기본 재생 시간이 사용됩니다.
 
 ```swift
 import SwiftUI
@@ -93,9 +93,9 @@ Bezier 토큰은 재생 시간을 갖고 있지 않습니다. `swiftUIAnimation(
 
 ### Bezier
 
-Bezier 토큰은 시간에 따른 변화율을 곡선으로 표현합니다. 일정한 재생 시간 안에서 가속과 감속의 느낌을 조절할 때 사용하세요.
+Bezier 토큰은 정해진 재생 시간 안에서 초반·중반·후반의 속도감을 곡선으로 정합니다. 반동보다 가속과 감속의 느낌을 조절할 때 사용하세요.
 
-| Token | 설명 |
+| 토큰 | 설명 |
 | --- | --- |
 | `ease` | 균형 있게 가속하고 감속합니다. |
 | `out` | 빠르게 출발하고 부드럽게 멈춥니다. |
@@ -104,9 +104,9 @@ Bezier 토큰은 시간에 따른 변화율을 곡선으로 표현합니다. 일
 
 ### Spring
 
-Spring 토큰은 물리적인 반응과 반동을 표현합니다. 각 토큰은 기본 재생 시간과 반동 강도를 함께 정의합니다.
+Spring 토큰은 누르거나 놓을 때의 반응을 표현합니다. 각 토큰은 기본 재생 시간을 갖고, 필요한 경우 반동을 더합니다.
 
-| Token | 기본 재생 시간 | 설명 |
+| 토큰 | 기본 재생 시간 | 설명 |
 | --- | ---: | --- |
 | `quick` | 0.25초 | 가장 빠르고 직접적으로 반응합니다. |
 | `basic` | 0.50초 | 일반적인 상태 변화에 자연스럽게 반응합니다. |
@@ -123,7 +123,7 @@ Easing.spring(.large).swiftUIAnimation(duration: 0.7)
 
 ## `Motion`으로 변화 설명하기
 
-`Motion`은 변경할 속성, 이징, 재생 시간, 지연 시간을 하나로 묶는 플랫폼 독립적인 값입니다. `Motion`은 움직임을 직접 재생하지 않고, 어떻게 변화할지만 설명합니다.
+`Motion`은 바뀔 속성, 이징, 재생 시간, 지연 시간을 묶은 설명 값입니다. `Motion`은 어떤 UI에 적용할지를 직접 갖지 않으며, 움직임을 직접 재생하지도 않습니다.
 
 ```swift
 let entrance = Motion(
@@ -136,7 +136,7 @@ let entrance = Motion(
 )
 ```
 
-SwiftUI에서는 `Motion`에 담긴 이징과 재생 시간을 `Animation`으로 변환할 수 있습니다.
+SwiftUI에서는 `Motion`에 담긴 이징과 재생 시간을 `Animation`으로 변환해 사용합니다.
 
 ```swift
 withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
