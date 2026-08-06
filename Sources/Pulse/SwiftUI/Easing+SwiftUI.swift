@@ -8,34 +8,51 @@
 import SwiftUI
 
 public extension Easing {
-    func swiftUIAnimation(duration: TimeInterval) -> Animation {
+    func swiftUIAnimation(duration: TimeInterval? = nil) -> Animation {
         switch self {
-        case .bezier(.ease):
-            .timingCurve(0.25, 0.1, 0.25, 1, duration: duration)
+        case .bezier(let bezier):
+            guard let duration else {
+                preconditionFailure("Bezier Easing requires an explicit duration.")
+            }
 
-        case .bezier(.out):
-            .timingCurve(0, 0, 0.2, 1, duration: duration)
+            switch bezier {
+            case .ease:
+                return .timingCurve(0.42, 0, 0.58, 1, duration: duration)
 
-        case .bezier(.expo):
-            .timingCurve(0.16, 1, 0.3, 1, duration: duration)
+            case .out:
+                return .timingCurve(0, 0, 0.58, 1, duration: duration)
 
-        case .bezier(.back):
-            .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
+            case .expo:
+                return .timingCurve(0.16, 1, 0.3, 1, duration: duration)
 
-        case .spring(.quick):
-            .spring(duration: duration, bounce: 0.10)
+            case .back:
+                return .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
+            }
 
-        case .spring(.basic):
-            .spring(duration: duration, bounce: 0.12)
+        case .spring(let spring):
+            return .spring(
+                duration: duration ?? spring.defaultDuration,
+                bounce: spring.swiftUIBounce
+            )
+        }
+    }
+}
 
-        case .spring(.medium):
-            .spring(duration: duration, bounce: 0.15)
-
-        case .spring(.large):
-            .spring(duration: duration, bounce: 0.18)
-
-        case .spring(.slow):
-            .spring(duration: duration, bounce: 0.20)
+private extension Easing.Spring {
+    var swiftUIBounce: Double {
+        switch self {
+        case .quick:
+            0
+        case .basic:
+            0
+        case .small:
+            0
+        case .medium:
+            0.12
+        case .large:
+            0.18
+        case .slow:
+            0
         }
     }
 }
