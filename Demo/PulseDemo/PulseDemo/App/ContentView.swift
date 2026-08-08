@@ -34,6 +34,14 @@ struct ContentView: View {
                         shape: Color.cyan.gradient
                     )
                 }
+
+                NavigationLink(value: DemoDestination.pulsePreview) {
+                    CustomLabel(
+                        title: "Pulse Preview",
+                        caption: "PulseSchedule을 실제 MotionValues로 재생합니다.",
+                        shape: Color.purple.gradient
+                    )
+                }
             }
             .navigationTitle("Pulse Demo")
             .navigationDestination(for: DemoDestination.self) { destination in
@@ -46,6 +54,9 @@ struct ContentView: View {
 
                 case .springPreview:
                     SpringPreviewView()
+
+                case .pulsePreview:
+                    PulsePreviewView()
                 }
             }
         }
@@ -78,6 +89,7 @@ private enum DemoDestination: Hashable {
     case easingCatalog
     case bezierPreview
     case springPreview
+    case pulsePreview
 }
 
 #Preview {

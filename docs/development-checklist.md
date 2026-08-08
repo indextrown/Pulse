@@ -28,13 +28,13 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 
 목표는 `PulseSchedule`을 실제 SwiftUI 상태 변화로 실행하는 것입니다. 이 단계에서는 하나의 Target과 `opacity`, `scale`, `translateX`, `translateY`만 지원합니다.
 
-- [ ] SwiftUI 상태와 `TargetID`를 연결하는 내부 어댑터의 책임을 정합니다.
+- [x] 데모에서 `TargetID`와 SwiftUI 상태를 연결하는 내부 어댑터를 만듭니다.
 - [x] Core에서 `MotionProperty`의 시작값과 끝값을 `MotionValues`로 해석합니다.
-- [ ] `MotionProperty`의 시작값과 끝값을 SwiftUI 상태에 적용합니다.
-- [ ] `PulseSchedule`의 시작 시점에 맞춰 Motion을 순서대로 실행합니다.
-- [ ] 같은 Target을 다시 재생할 때의 초기 상태와 종료 상태를 정합니다.
-- [ ] 하나의 Pulse가 두 Motion을 순서대로 실행하는 단위 테스트를 추가합니다.
-- [ ] Renderer가 적용한 Property 값을 보여주는 데모 화면을 추가합니다.
+- [x] `MotionProperty`의 시작값과 끝값을 SwiftUI 상태에 적용합니다.
+- [x] 데모에서 `PulseSchedule`의 시작 시점에 맞춰 Motion을 순서대로 실행합니다.
+- [x] 데모에서 같은 Target을 다시 재생할 때 시작값으로 초기화합니다.
+- [x] 하나의 Pulse가 두 Motion을 선언한 순서대로 시간표를 만드는 단위 테스트를 추가합니다.
+- [x] Renderer가 적용한 Property 값을 보여주는 데모 화면을 추가합니다.
 
 완료 기준: 카드 하나가 두 Motion을 선언한 순서대로 재생하고, 마지막 Property 값에서 멈춥니다.
 

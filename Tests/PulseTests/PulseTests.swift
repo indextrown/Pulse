@@ -98,6 +98,17 @@ struct PulseTests {
                 )
             ]
         )
+        let nonFinitePropertyValue = Pulse(
+            target: TargetID("hero-card"),
+            motions: [
+                Motion(
+                    properties: [
+                        .translateX(from: .nan, to: 0)
+                    ],
+                    easing: .spring(.basic)
+                )
+            ]
+        )
 
         #expect(
             scheduleError(for: emptyProperties) == .emptyProperties(motionIndex: 0)
@@ -112,6 +123,12 @@ struct PulseTests {
             scheduleError(for: duplicateProperty) == .duplicateProperty(
                 motionIndex: 0,
                 property: .opacity
+            )
+        )
+        #expect(
+            scheduleError(for: nonFinitePropertyValue) == .invalidPropertyValue(
+                motionIndex: 0,
+                property: .translateX
             )
         )
     }

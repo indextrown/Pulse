@@ -55,6 +55,9 @@ public enum PulseScheduleError: Error, Equatable {
 
     /// 하나의 Motion에는 같은 종류의 Property를 하나만 선언할 수 있습니다.
     case duplicateProperty(motionIndex: Int, property: MotionProperty.Kind)
+
+    /// Property의 시작값과 끝값은 유한한 값이어야 합니다.
+    case invalidPropertyValue(motionIndex: Int, property: MotionProperty.Kind)
 }
 
 public extension Pulse {
@@ -79,6 +82,13 @@ public extension Pulse {
             for property in motion.properties {
                 guard propertyKinds.insert(property.kind).inserted else {
                     throw PulseScheduleError.duplicateProperty(
+                        motionIndex: index,
+                        property: property.kind
+                    )
+                }
+
+                guard property.hasFiniteValues else {
+                    throw PulseScheduleError.invalidPropertyValue(
                         motionIndex: index,
                         property: property.kind
                     )
@@ -119,5 +129,17 @@ public extension Pulse {
         }
 
         return spring.defaultDuration
+    }
+}
+
+private extension MotionProperty {
+    var hasFiniteValues: Bool {
+        switch self {
+        case .opacity(let from, let to),
+             .scale(let from, let to),
+             .translateX(let from, let to),
+             .translateY(let from, let to):
+            from.isFinite && to.isFinite
+        }
     }
 }
