@@ -24,4 +24,88 @@ struct PulseTests {
         #expect(pulse.motions == [appear, settle])
         #expect(pulse.motions != [settle, appear])
     }
+
+    @Test("Pulse는 Motion 순서와 Delay를 반영해 시간표를 만든다")
+    func pulseResolvesSequentialMotionSchedule() throws {
+        let appear = Motion(
+            properties: [.opacity(from: 0, to: 1)],
+            easing: .bezier(.ease),
+            duration: 0.25,
+            delay: 0.1
+        )
+        let settle = Motion(
+            properties: [.scale(from: 1.05, to: 1)],
+            easing: .spring(.basic),
+            delay: 0.05
+        )
+        let pulse = Pulse(
+            target: TargetID("hero-card"),
+            motions: [appear, settle]
+        )
+
+        let schedule = try pulse.makeSchedule()
+
+        #expect(schedule.target == TargetID("hero-card"))
+        #expect(schedule.motions.count == 2)
+        #expect(schedule.motions[0].motion == appear)
+        #expect(schedule.motions[0].startTime == 0.1)
+        #expect(schedule.motions[0].duration == 0.25)
+        #expect(schedule.motions[0].endTime == 0.35)
+        #expect(schedule.motions[1].motion == settle)
+        #expect(abs(schedule.motions[1].startTime - 0.4) < 0.000_001)
+        #expect(schedule.motions[1].duration == Easing.Spring.basic.defaultDuration)
+        #expect(abs(schedule.motions[1].endTime - 0.9) < 0.000_001)
+        #expect(abs(schedule.totalDuration - 0.9) < 0.000_001)
+    }
+
+    @Test("Pulse는 실행할 수 없는 Motion 설명을 거절한다")
+    func pulseRejectsInvalidMotionDescriptions() {
+        let emptyProperties = Pulse(
+            target: TargetID("hero-card"),
+            motions: [
+                Motion(properties: [], easing: .spring(.basic))
+            ]
+        )
+        let negativeDelay = Pulse(
+            target: TargetID("hero-card"),
+            motions: [
+                Motion(
+                    properties: [.opacity(from: 0, to: 1)],
+                    easing: .spring(.basic),
+                    delay: -0.1
+                )
+            ]
+        )
+        let zeroDuration = Pulse(
+            target: TargetID("hero-card"),
+            motions: [
+                Motion(
+                    properties: [.opacity(from: 0, to: 1)],
+                    easing: .spring(.basic),
+                    duration: 0
+                )
+            ]
+        )
+
+        #expect(
+            scheduleError(for: emptyProperties) == .emptyProperties(motionIndex: 0)
+        )
+        #expect(
+            scheduleError(for: negativeDelay) == .invalidDelay(motionIndex: 0)
+        )
+        #expect(
+            scheduleError(for: zeroDuration) == .invalidDuration(motionIndex: 0)
+        )
+    }
+
+    private func scheduleError(for pulse: Pulse) -> PulseScheduleError? {
+        do {
+            _ = try pulse.makeSchedule()
+            return nil
+        } catch let error as PulseScheduleError {
+            return error
+        } catch {
+            return nil
+        }
+    }
 }

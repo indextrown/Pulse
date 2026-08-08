@@ -146,6 +146,21 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 
 현재 Pulse는 `MotionProperty`를 SwiftUI `View`에 자동으로 적용하지 않습니다. 앱에서 애니메이션 대상의 상태를 직접 변경해야 합니다.
 
+## `Pulse`의 재생 시간 해석하기
+
+`Pulse`는 하나의 `TargetID`와 순서가 있는 Motion 목록을 묶습니다. `makeSchedule()`은 각 Motion의 Delay와 실제 재생 시간을 계산해 순차 시간표를 만듭니다.
+
+```swift
+let pulse = Pulse(
+    target: TargetID("hero-card"),
+    motions: [entrance, settle]
+)
+
+let schedule = try pulse.makeSchedule()
+```
+
+Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간을 사용합니다. Motion의 `delay`는 앞 Motion이 끝난 뒤 적용합니다. Property가 비어 있거나 Delay가 음수이거나 재생 시간이 0 이하이면 시간표를 만들 때 오류가 발생합니다.
+
 ## 데모에서 움직임 비교하기
 
 [`Demo/PulseDemo/PulseDemo.xcodeproj`](Demo/PulseDemo/PulseDemo.xcodeproj)를 Xcode에서 열고 `PulseDemo` scheme을 실행하세요.
@@ -162,6 +177,7 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 | --- | --- |
 | Bezier와 Spring 토큰 | 지원 |
 | `Motion` 설명 모델 | 지원 |
+| `Pulse` 및 순차 시간표 해석 | 지원 |
 | SwiftUI `Animation` 변환 | 지원 |
 | `Motion` 자동 재생 | 예정 |
 | 프리셋, 타임라인, 핵틱 | 예정 |
