@@ -27,4 +27,36 @@ struct MotionTests {
         #expect(motion.duration == 0.32)
         #expect(motion.delay == 0.08)
     }
+
+    @Test("MotionValues는 시작값과 끝값만 바꾸고 없는 Property는 유지한다")
+    func motionValuesApplyStartAndEndValues() {
+        let motion = Motion(
+            properties: [
+                .opacity(from: 0, to: 1),
+                .scale(from: 0.9, to: 1),
+                .translateY(from: 16, to: 0)
+            ],
+            easing: .spring(.basic)
+        )
+        var values = MotionValues(
+            opacity: 0.5,
+            scale: 0.8,
+            translateX: 12,
+            translateY: -4
+        )
+
+        values.applyStartValues(of: motion)
+
+        #expect(values.opacity == 0)
+        #expect(values.scale == 0.9)
+        #expect(values.translateX == 12)
+        #expect(values.translateY == 16)
+
+        values.applyEndValues(of: motion)
+
+        #expect(values.opacity == 1)
+        #expect(values.scale == 1)
+        #expect(values.translateX == 12)
+        #expect(values.translateY == 0)
+    }
 }

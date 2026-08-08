@@ -52,6 +52,9 @@ public enum PulseScheduleError: Error, Equatable {
 
     /// 재생 시간은 0보다 큰 유한한 값이어야 합니다.
     case invalidDuration(motionIndex: Int)
+
+    /// 하나의 Motion에는 같은 종류의 Property를 하나만 선언할 수 있습니다.
+    case duplicateProperty(motionIndex: Int, property: MotionProperty.Kind)
 }
 
 public extension Pulse {
@@ -69,6 +72,17 @@ public extension Pulse {
         for (index, motion) in motions.enumerated() {
             guard !motion.properties.isEmpty else {
                 throw PulseScheduleError.emptyProperties(motionIndex: index)
+            }
+
+            var propertyKinds = Set<MotionProperty.Kind>()
+
+            for property in motion.properties {
+                guard propertyKinds.insert(property.kind).inserted else {
+                    throw PulseScheduleError.duplicateProperty(
+                        motionIndex: index,
+                        property: property.kind
+                    )
+                }
             }
 
             guard motion.delay.isFinite, motion.delay >= 0 else {

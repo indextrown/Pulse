@@ -46,8 +46,101 @@ public struct Motion: Hashable {
 }
 
 public enum MotionProperty: Hashable {
+    /// MotionProperty가 변경하는 값의 종류입니다.
+    public enum Kind: Sendable, Hashable {
+        case opacity
+        case scale
+        case translateX
+        case translateY
+    }
+
     case opacity(from: Double, to: Double)
     case scale(from: Double, to: Double)
     case translateX(from: Double, to: Double)
     case translateY(from: Double, to: Double)
+
+    /// MotionProperty가 변경하는 값의 종류입니다.
+    public var kind: Kind {
+        switch self {
+        case .opacity:
+            .opacity
+        case .scale:
+            .scale
+        case .translateX:
+            .translateX
+        case .translateY:
+            .translateY
+        }
+    }
+}
+
+/// Target에 적용할 수 있는 MotionProperty 값의 묶음입니다.
+///
+/// `MotionValues`는 플랫폼 UI 객체를 참조하지 않습니다. Renderer는 이 값을 SwiftUI,
+/// UIKit 등 플랫폼별 상태에 연결합니다.
+public struct MotionValues: Hashable {
+    /// Target의 투명도입니다. 기본값은 `1`입니다.
+    public private(set) var opacity: Double
+
+    /// Target의 배율입니다. 기본값은 `1`입니다.
+    public private(set) var scale: Double
+
+    /// Target의 가로 이동값입니다. 기본값은 `0`입니다.
+    public private(set) var translateX: Double
+
+    /// Target의 세로 이동값입니다. 기본값은 `0`입니다.
+    public private(set) var translateY: Double
+
+    /// Identity 상태의 MotionValues를 만듭니다.
+    public init(
+        opacity: Double = 1,
+        scale: Double = 1,
+        translateX: Double = 0,
+        translateY: Double = 0
+    ) {
+        self.opacity = opacity
+        self.scale = scale
+        self.translateX = translateX
+        self.translateY = translateY
+    }
+
+    /// Motion에 선언한 각 Property의 시작값을 적용합니다.
+    public mutating func applyStartValues(of motion: Motion) {
+        for property in motion.properties {
+            applyStartValue(of: property)
+        }
+    }
+
+    /// Motion에 선언한 각 Property의 끝값을 적용합니다.
+    public mutating func applyEndValues(of motion: Motion) {
+        for property in motion.properties {
+            applyEndValue(of: property)
+        }
+    }
+
+    private mutating func applyStartValue(of property: MotionProperty) {
+        switch property {
+        case .opacity(let from, _):
+            opacity = from
+        case .scale(let from, _):
+            scale = from
+        case .translateX(let from, _):
+            translateX = from
+        case .translateY(let from, _):
+            translateY = from
+        }
+    }
+
+    private mutating func applyEndValue(of property: MotionProperty) {
+        switch property {
+        case .opacity(_, let to):
+            opacity = to
+        case .scale(_, let to):
+            scale = to
+        case .translateX(_, let to):
+            translateX = to
+        case .translateY(_, let to):
+            translateY = to
+        }
+    }
 }

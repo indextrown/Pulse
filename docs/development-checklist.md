@@ -29,6 +29,7 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 목표는 `PulseSchedule`을 실제 SwiftUI 상태 변화로 실행하는 것입니다. 이 단계에서는 하나의 Target과 `opacity`, `scale`, `translateX`, `translateY`만 지원합니다.
 
 - [ ] SwiftUI 상태와 `TargetID`를 연결하는 내부 어댑터의 책임을 정합니다.
+- [x] Core에서 `MotionProperty`의 시작값과 끝값을 `MotionValues`로 해석합니다.
 - [ ] `MotionProperty`의 시작값과 끝값을 SwiftUI 상태에 적용합니다.
 - [ ] `PulseSchedule`의 시작 시점에 맞춰 Motion을 순서대로 실행합니다.
 - [ ] 같은 Target을 다시 재생할 때의 초기 상태와 종료 상태를 정합니다.

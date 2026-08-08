@@ -86,6 +86,18 @@ struct PulseTests {
                 )
             ]
         )
+        let duplicateProperty = Pulse(
+            target: TargetID("hero-card"),
+            motions: [
+                Motion(
+                    properties: [
+                        .opacity(from: 0, to: 1),
+                        .opacity(from: 1, to: 0)
+                    ],
+                    easing: .spring(.basic)
+                )
+            ]
+        )
 
         #expect(
             scheduleError(for: emptyProperties) == .emptyProperties(motionIndex: 0)
@@ -95,6 +107,12 @@ struct PulseTests {
         )
         #expect(
             scheduleError(for: zeroDuration) == .invalidDuration(motionIndex: 0)
+        )
+        #expect(
+            scheduleError(for: duplicateProperty) == .duplicateProperty(
+                motionIndex: 0,
+                property: .opacity
+            )
         )
     }
 

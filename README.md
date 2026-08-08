@@ -146,6 +146,15 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 
 현재 Pulse는 `MotionProperty`를 SwiftUI `View`에 자동으로 적용하지 않습니다. 앱에서 애니메이션 대상의 상태를 직접 변경해야 합니다.
 
+`MotionValues`는 `MotionProperty`의 시작값과 끝값을 플랫폼과 독립적인 상태값으로 해석합니다. Motion에 없는 Property는 기존 값을 유지합니다.
+
+```swift
+var values = MotionValues()
+
+values.applyStartValues(of: entrance)
+values.applyEndValues(of: entrance)
+```
+
 ## `Pulse`의 재생 시간 해석하기
 
 `Pulse`는 하나의 `TargetID`와 순서가 있는 Motion 목록을 묶습니다. `makeSchedule()`은 각 Motion의 Delay와 실제 재생 시간을 계산해 순차 시간표를 만듭니다.
@@ -177,6 +186,7 @@ Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간�
 | --- | --- |
 | Bezier와 Spring 토큰 | 지원 |
 | `Motion` 설명 모델 | 지원 |
+| `MotionValues` 상태 해석 | 지원 |
 | `Pulse` 및 순차 시간표 해석 | 지원 |
 | SwiftUI `Animation` 변환 | 지원 |
 | `Motion` 자동 재생 | 예정 |
