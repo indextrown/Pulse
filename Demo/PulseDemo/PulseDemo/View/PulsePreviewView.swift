@@ -10,10 +10,9 @@ import Pulse
 
 @MainActor
 struct PulsePreviewView: View {
-    @State private var values = MotionValues()
-    @State private var replayID = 0
+    @StateObject private var player = PulsePlayer()
+    @StateObject private var target = PulseTarget(id: TargetID("hero-card"))
 
-    private let targetID = TargetID("hero-card")
     private let pulse = Pulse(
         target: TargetID("hero-card"),
         motions: [
@@ -56,7 +55,7 @@ struct PulsePreviewView: View {
                             .foregroundStyle(.white)
                             .padding(20)
                     }
-                    .motionValues(values)
+                    .motionValues(target.values)
                     .frame(maxWidth: .infinity, minHeight: 220)
             }
             .padding(28)
@@ -68,100 +67,16 @@ struct PulsePreviewView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Replay") {
-                    replayID += 1
+                    playPulse()
                 }
             }
         }
         .onAppear {
-            replayID += 1
-        }
-        .task(id: replayID) {
-            await replay(on: PulsePreviewTarget(id: targetID, values: $values))
+            playPulse()
         }
     }
 
-    private func replay(on target: PulsePreviewTarget) async {
-        guard target.id == pulse.target,
-              let schedule = try? pulse.makeSchedule(),
-              let firstMotion = schedule.motions.first
-        else {
-            return
-        }
-
-        target.reset(using: firstMotion.motion)
-
-        var previousEndTime: TimeInterval = 0
-
-        for (index, resolvedMotion) in schedule.motions.enumerated() {
-            let waitTime = resolvedMotion.startTime - previousEndTime
-
-            guard await wait(for: waitTime), !Task.isCancelled else {
-                return
-            }
-
-            if index > 0 {
-                target.applyStartValues(of: resolvedMotion.motion)
-            }
-
-            withAnimation(resolvedMotion.motion.swiftUIAnimation) {
-                target.applyEndValues(of: resolvedMotion.motion)
-            }
-
-            guard await wait(for: resolvedMotion.duration), !Task.isCancelled else {
-                return
-            }
-
-            previousEndTime = resolvedMotion.endTime
-        }
-    }
-
-    private func wait(for duration: TimeInterval) async -> Bool {
-        guard duration > 0 else { return true }
-
-        do {
-            try await Task.sleep(for: .seconds(duration))
-            return true
-        } catch {
-            return false
-        }
-    }
-}
-
-@MainActor
-private struct PulsePreviewTarget {
-    let id: TargetID
-    private let values: Binding<MotionValues>
-
-    init(id: TargetID, values: Binding<MotionValues>) {
-        self.id = id
-        self.values = values
-    }
-
-    func reset(using motion: Motion) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            var newValues = MotionValues()
-            newValues.applyStartValues(of: motion)
-            values.wrappedValue = newValues
-        }
-    }
-
-    func applyStartValues(of motion: Motion) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            var newValues = values.wrappedValue
-            newValues.applyStartValues(of: motion)
-            values.wrappedValue = newValues
-        }
-    }
-
-    func applyEndValues(of motion: Motion) {
-        var newValues = values.wrappedValue
-        newValues.applyEndValues(of: motion)
-        values.wrappedValue = newValues
+    private func playPulse() {
+        try? player.play(pulse, on: target)
     }
 }

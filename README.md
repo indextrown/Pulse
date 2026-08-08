@@ -4,7 +4,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직입니다. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지합니다.
 
-> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI `Animation` 변환 API를 제공합니다.
+> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI `Animation` 변환과 순차 재생 API를 제공합니다.
 
 ## 요구 사항
 
@@ -144,7 +144,7 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 }
 ```
 
-`MotionValues`는 `motionValues(_:)`로 SwiftUI View에 적용할 수 있습니다. 이 Modifier는 값을 View에 반영할 뿐, `PulseSchedule`을 자동으로 재생하지는 않습니다.
+`MotionValues`는 `motionValues(_:)`로 SwiftUI View에 적용할 수 있습니다. `PulseTarget`은 값을 SwiftUI 상태로 보관하고, `PulsePlayer`는 `PulseSchedule`에 맞춰 값을 순차 재생합니다.
 
 `MotionValues`는 `MotionProperty`의 시작값과 끝값을 플랫폼과 독립적인 상태값으로 해석합니다. Motion에 없는 Property는 기존 값을 유지합니다.
 
@@ -157,6 +157,24 @@ values.applyEndValues(of: entrance)
 RoundedRectangle(cornerRadius: 16)
     .motionValues(values)
 ```
+
+## SwiftUI에서 Pulse 재생하기
+
+`PulseTarget`은 View가 관찰할 대상 상태이고, `PulsePlayer`는 Target마다 실행 중인 Pulse를 하나만 유지합니다. 같은 Target에 다시 재생을 요청하면 이전 재생을 취소하고 새 Motion의 시작값부터 다시 실행합니다.
+
+```swift
+@StateObject private var target = PulseTarget(id: TargetID("hero-card"))
+@StateObject private var player = PulsePlayer()
+
+RoundedRectangle(cornerRadius: 16)
+    .motionValues(target.values)
+
+Button("Replay") {
+    try? player.play(pulse, on: target)
+}
+```
+
+재생하지 않은 Motion만 멈추려면 `player.cancel(target: target.id)`를 호출하세요. 이미 View에 적용한 값은 유지합니다.
 
 ## `Pulse`의 재생 시간 해석하기
 
@@ -194,7 +212,7 @@ Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간�
 | `Pulse` 및 순차 시간표 해석 | 지원 |
 | SwiftUI `Animation` 변환 | 지원 |
 | SwiftUI `MotionValues` 적용 | 지원 |
-| `Motion` 자동 재생 | 예정 |
+| SwiftUI `Motion` 순차 재생과 취소 | 지원 |
 | 프리셋, 타임라인, 핵틱 | 예정 |
 
 ## 테스트 실행하기

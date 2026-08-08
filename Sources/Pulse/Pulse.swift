@@ -2,7 +2,7 @@
 ///
 /// `TargetID`는 UIKit이나 SwiftUI 객체를 직접 참조하지 않습니다. 플랫폼별 Renderer가
 /// 이 식별자를 실제 UI 대상과 연결합니다.
-public struct TargetID: Hashable {
+public struct TargetID: Sendable, Hashable {
     /// 대상의 안정적인 식별 값입니다.
     public let rawValue: String
 
