@@ -312,6 +312,7 @@ Timeline {
 - 같은 상태 변화에 Spring 토큰을 적용한 예제
 - `@State + PulseTarget()`과 `@PulseTarget`에 같은 Pulse를 재생하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
+- 완료 화면의 요소를 단계적으로 보여주는 실전 Timeline 예제
 
 ## 현재 구현 범위
 

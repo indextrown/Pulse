@@ -50,6 +50,14 @@ struct ContentView: View {
                         shape: Color.cyan.gradient
                     )
                 }
+
+                NavigationLink(value: DemoDestination.successTimeline) {
+                    CustomLabel(
+                        title: "Success Timeline",
+                        caption: "성공 화면의 요소가 단계적으로 나타나는 흐름을 확인합니다.",
+                        shape: Color.green.gradient
+                    )
+                }
             }
             .navigationTitle("Pulse Demo")
             .navigationDestination(for: DemoDestination.self) { destination in
@@ -68,6 +76,9 @@ struct ContentView: View {
 
                 case .timelinePreview:
                     TimelinePreviewView()
+
+                case .successTimeline:
+                    SuccessTimelineView()
                 }
             }
         }
@@ -102,6 +113,7 @@ private enum DemoDestination: Hashable {
     case springPreview
     case pulsePreview
     case timelinePreview
+    case successTimeline
 }
 
 #Preview {
