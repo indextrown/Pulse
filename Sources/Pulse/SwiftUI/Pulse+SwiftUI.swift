@@ -15,9 +15,10 @@ public extension Pulse {
         self.init(
             target: target.id,
             motions: motions,
+            playbackTarget: storage,
             playback: { [weak storage] pulse in
                 guard let storage else {
-                    throw PulsePlaybackError.releasedTarget(pulse.target)
+                    throw PulsePlaybackFailure.releasedTarget
                 }
 
                 try storage.player.play(pulse, on: storage)

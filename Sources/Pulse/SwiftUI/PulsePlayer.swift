@@ -20,8 +20,7 @@ public enum PulsePlayerError: Error, Equatable {
 /// 멈추고 현재 값을 초기화하지 않습니다.
 @MainActor
 public final class PulsePlayer {
-    private var playbackTasks: [TargetID: Task<Void, Never>] = [:]
-    private var playbackIDs: [TargetID: UUID] = [:]
+    private let session = MotionPlaybackSession()
 
     /// 새로운 Player를 만듭니다.
     public init() {}
@@ -47,94 +46,26 @@ public final class PulsePlayer {
         }
 
         let schedule = try pulse.makeSchedule()
-
-        target.activate(self)
-        cancel(target: target.id)
-
-        guard let firstMotion = schedule.motions.first else {
-            return
+        let motions = schedule.motions.map {
+            PlaybackTrackMotion(
+                motion: $0.motion,
+                startTime: $0.startTime,
+                duration: $0.duration
+            )
         }
 
-        target.reset(using: firstMotion.motion)
-
-        let playbackID = UUID()
-        playbackIDs[target.id] = playbackID
-
-        playbackTasks[target.id] = Task { @MainActor [weak self, weak target] in
-            guard let self, let target else {
-                return
-            }
-
-            await run(schedule, on: target, playbackID: playbackID)
-        }
+        session.play(motions, on: target)
     }
 
     /// Target에서 아직 적용하지 않은 Motion을 취소합니다.
     ///
     /// 이미 View에 적용한 `MotionValues`는 유지합니다.
     public func cancel(target: TargetID) {
-        playbackTasks.removeValue(forKey: target)?.cancel()
-        playbackIDs.removeValue(forKey: target)
+        session.cancel(target: target)
     }
 
     /// Target이 아직 재생 중인지 반환합니다.
     public func isPlaying(target: TargetID) -> Bool {
-        playbackTasks[target] != nil
-    }
-
-    private func run(
-        _ schedule: PulseSchedule,
-        on target: PulseTargetStorage,
-        playbackID: UUID
-    ) async {
-        var previousEndTime: TimeInterval = 0
-
-        for (index, resolvedMotion) in schedule.motions.enumerated() {
-            let waitTime = resolvedMotion.startTime - previousEndTime
-
-            guard await wait(for: waitTime), isCurrent(playbackID, for: target.id) else {
-                return
-            }
-
-            if index > 0 {
-                target.applyStartValues(of: resolvedMotion.motion)
-            }
-
-            withAnimation(resolvedMotion.motion.swiftUIAnimation) {
-                target.applyEndValues(of: resolvedMotion.motion)
-            }
-
-            guard await wait(for: resolvedMotion.duration), isCurrent(playbackID, for: target.id) else {
-                return
-            }
-
-            previousEndTime = resolvedMotion.endTime
-        }
-
-        finish(playbackID, for: target.id)
-    }
-
-    private func wait(for duration: TimeInterval) async -> Bool {
-        guard duration > 0 else { return true }
-
-        do {
-            try await Task.sleep(for: .seconds(duration))
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    private func isCurrent(_ playbackID: UUID, for target: TargetID) -> Bool {
-        playbackIDs[target] == playbackID
-    }
-
-    private func finish(_ playbackID: UUID, for target: TargetID) {
-        guard isCurrent(playbackID, for: target) else {
-            return
-        }
-
-        playbackTasks.removeValue(forKey: target)
-        playbackIDs.removeValue(forKey: target)
+        session.isPlaying(target: target)
     }
 }

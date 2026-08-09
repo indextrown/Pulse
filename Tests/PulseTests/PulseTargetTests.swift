@@ -107,7 +107,7 @@ struct PulseTargetTests {
             )
         }
 
-        try pulse.play()
+        pulse.play()
 
         #expect(target.values.opacity == 0.2)
         #expect(target.isPlaying)
@@ -131,7 +131,7 @@ struct PulseTargetTests {
             )
         }
 
-        try pulse.play()
+        pulse.play()
         target.cancel()
 
         try await Task.sleep(for: .milliseconds(130))
@@ -140,9 +140,9 @@ struct PulseTargetTests {
         #expect(!target.isPlaying)
     }
 
-    @Test("생명주기가 끝난 Target에 연결된 Pulse는 재생할 수 없다")
+    @Test("생명주기가 끝난 Target에 연결된 Pulse는 재생하지 않는다")
     @MainActor
-    func pulseRejectsReleasedTarget() {
+    func pulseIgnoresReleasedTarget() {
         var target: PulseTarget? = PulseTarget(id: TargetID("hero-card"))
         let pulse = Pulse(target: target!) {
             Motion(
@@ -153,14 +153,12 @@ struct PulseTargetTests {
 
         target = nil
 
-        #expect(throws: PulsePlaybackError.releasedTarget(TargetID("hero-card"))) {
-            try pulse.play()
-        }
+        pulse.play()
     }
 
-    @Test("TargetID만 가진 Pulse는 직접 재생할 수 없다")
+    @Test("TargetID만 가진 Pulse에는 직접 재생할 Target이 연결되지 않는다")
     @MainActor
-    func unboundPulseRejectsDirectPlayback() {
+    func unboundPulseHasNoPlaybackTarget() {
         let pulse = Pulse(
             target: TargetID("hero-card"),
             motions: [
@@ -171,9 +169,7 @@ struct PulseTargetTests {
             ]
         )
 
-        #expect(throws: PulsePlaybackError.unboundTarget(TargetID("hero-card"))) {
-            try pulse.play()
-        }
+        #expect(!pulse.hasPlaybackTarget)
     }
 
     @MainActor

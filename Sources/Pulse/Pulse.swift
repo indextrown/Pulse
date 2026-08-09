@@ -28,13 +28,8 @@ public enum MotionBuilder {
     }
 }
 
-/// 실제 Target이 연결되지 않은 Pulse를 직접 재생하려 할 때 발생하는 오류입니다.
-public enum PulsePlaybackError: Error, Equatable {
-    /// `TargetID`만으로 만든 Pulse에는 재생할 상태 Target이 연결되어 있지 않습니다.
-    case unboundTarget(TargetID)
-
-    /// Pulse에 연결했던 Target의 생명주기가 끝났습니다.
-    case releasedTarget(TargetID)
+enum PulsePlaybackFailure: Error {
+    case releasedTarget
 }
 
 /// 하나의 대상에 순서대로 적용할 Motion 묶음입니다.
@@ -51,6 +46,7 @@ public struct Pulse: Hashable {
     public let motions: [Motion]
 
     private let playback: Playback?
+    private let playbackTargetReference: PulsePlaybackTargetReference?
 
     /// 새로운 Pulse를 만듭니다.
     ///
@@ -61,6 +57,7 @@ public struct Pulse: Hashable {
         self.target = target
         self.motions = motions
         self.playback = nil
+        self.playbackTargetReference = nil
     }
 
     /// Motion을 선언한 순서대로 모아 새로운 Pulse를 만듭니다.
@@ -75,29 +72,50 @@ public struct Pulse: Hashable {
         self.init(target: target, motions: motions())
     }
 
+    @MainActor
     init(
         target: TargetID,
         motions: [Motion],
+        playbackTarget: any PulsePlaybackTarget,
         playback: @escaping Playback
     ) {
         self.target = target
         self.motions = motions
         self.playback = playback
+        self.playbackTargetReference = PulsePlaybackTargetReference(
+            target: playbackTarget
+        )
     }
 
     /// 연결된 Target에서 Pulse를 재생합니다.
     ///
-    /// `PulseTarget`으로 만든 Pulse만 직접 재생할 수 있습니다. `TargetID`로 만든 Pulse는
-    /// 플랫폼 Renderer 또는 `PulsePlayer`에 전달해야 합니다.
-    ///
-    /// - Throws: Target이 연결되지 않았거나 시간표를 만들 수 없을 때 오류를 던집니다.
+    /// `PulseTarget`으로 만든 Pulse만 직접 재생할 수 있습니다. `TargetID`로 만든 Pulse와
+    /// 유효하지 않은 Motion은 디버그 환경에서 개발 오류로 보고하고 재생하지 않습니다.
+    /// Target의 생명주기가 끝났다면 아무 동작도 하지 않습니다.
     @MainActor
-    public func play() throws {
+    public func play() {
         guard let playback else {
-            throw PulsePlaybackError.unboundTarget(target)
+            assertionFailure("Pulse.play() requires a bound PulseTarget: \(target.rawValue)")
+            return
         }
 
-        try playback(self)
+        do {
+            try playback(self)
+        } catch PulsePlaybackFailure.releasedTarget {
+            return
+        } catch {
+            assertionFailure("Pulse.play() failed: \(error)")
+        }
+    }
+
+    @MainActor
+    var hasPlaybackTarget: Bool {
+        playbackTargetReference != nil
+    }
+
+    @MainActor
+    var resolvedPlaybackTarget: (any PulsePlaybackTarget)? {
+        playbackTargetReference?.target
     }
 
     /// 두 Pulse의 Target과 Motion 선언이 같은지 비교합니다.

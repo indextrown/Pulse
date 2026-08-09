@@ -27,6 +27,7 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 - [x] `.pulseTarget(_:)`으로 SwiftUI View와 Target 상태를 연결합니다.
 - [x] Motion Builder와 `Pulse.play()`로 기본 재생 API를 단순화합니다.
 - [x] Timeline의 Serial, Parallel, Stagger 시간 관계를 계산합니다.
+- [x] `Timeline.play()`로 여러 SwiftUI Target을 하나의 시간표에서 재생합니다.
 
 ## 1. SwiftUI Renderer MVP
 
@@ -57,20 +58,20 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 
 완료 기준: 실행 중인 Pulse를 다시 재생해도 이전 실행이 남아 상태를 덮어쓰지 않습니다.
 
-## 3. Timeline Core
+## 3. Timeline과 SwiftUI Playback
 
-목표는 여러 Pulse의 시간 관계를 플랫폼과 독립적으로 계산하는 것입니다.
+목표는 여러 Pulse의 시간 관계를 플랫폼과 독립적으로 계산하고 SwiftUI Target에서 같은 시간표를 실행하는 것입니다.
 
 - [x] `serial`, `parallel`, `stagger`의 최소 모델을 정의합니다.
 - [x] 중첩된 Timeline의 시작·종료 시점을 계산합니다.
 - [x] 같은 Target을 동시에 제어하는 충돌을 시간표 생성 단계에서 감지합니다.
 - [x] Serial, Parallel, Stagger와 중첩 조합을 단위 테스트합니다.
-- [ ] Timeline 결과를 확인하는 데모를 추가합니다.
+- [x] Timeline 시간표를 Target별 Motion 트랙으로 재생합니다.
+- [x] Timeline Replay가 이전에 예약한 Motion을 취소합니다.
+- [x] `PulseTarget.cancel()`이 해당 Target의 Timeline 트랙을 멈춥니다.
+- [x] Timeline 결과를 확인하는 데모를 추가합니다.
 
-Core 시간표 계산은 완료했습니다. Timeline 재생과 SwiftUI 데모는 시간표를 여러
-`PulseTarget`에 연결하는 다음 단계에서 추가합니다.
-
-완료 기준: 여러 Target의 시작 시점과 종료 시점이 선언한 Timeline 규칙과 일치합니다.
+완료 기준: 여러 Target의 시작 시점과 종료 시점이 선언한 Timeline 규칙과 일치하고, 다시 재생하거나 취소해도 이전 예약 작업이 남지 않습니다.
 
 ## 4. Preset
 

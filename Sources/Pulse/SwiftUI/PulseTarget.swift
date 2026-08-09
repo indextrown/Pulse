@@ -97,13 +97,13 @@ public struct PulseTarget: DynamicProperty {
 
 @MainActor
 @Observable
-final class PulseTargetStorage {
+final class PulseTargetStorage: PulsePlaybackTarget {
     let id: TargetID
     private(set) var values: MotionValues
     let player = PulsePlayer()
 
     @ObservationIgnored
-    private weak var activePlayer: PulsePlayer?
+    private weak var activeSession: (any PulsePlaybackSession)?
 
     init(id: TargetID, values: MotionValues) {
         self.id = id
@@ -127,21 +127,21 @@ final class PulseTargetStorage {
         values.applyEndValues(of: motion)
     }
 
-    func activate(_ player: PulsePlayer) {
-        guard activePlayer !== player else {
+    func activate(_ session: any PulsePlaybackSession) {
+        guard activeSession !== session else {
             return
         }
 
-        activePlayer?.cancel(target: id)
-        activePlayer = player
+        activeSession?.cancel(target: id)
+        activeSession = session
     }
 
     func cancel() {
-        activePlayer?.cancel(target: id)
+        activeSession?.cancel(target: id)
     }
 
     var isPlaying: Bool {
-        activePlayer?.isPlaying(target: id) ?? false
+        activeSession?.isPlaying(target: id) ?? false
     }
 
     private func applyWithoutAnimation(_ update: (inout MotionValues) -> Void) {

@@ -4,7 +4,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직입니다. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지합니다.
 
-> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI 순차 재생 API와 Timeline 시간표 계산을 제공합니다.
+> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI 순차 재생과 Timeline 재생 API를 제공합니다.
 
 ## 요구 사항
 
@@ -274,7 +274,32 @@ let schedule = try timeline.makeSchedule()
 
 `makeSchedule()`은 중첩된 시간 관계를 각 Motion의 절대 시작·종료 시점으로 바꿉니다. 같은 Target을 제어하는 Motion 구간이 겹치면 오류가 발생합니다. 앞 Motion의 종료 시점과 다음 Motion의 시작 시점이 같으면 정상적인 연속 실행으로 처리합니다.
 
-현재 Timeline은 시간표 계산까지만 지원합니다. 여러 `PulseTarget`에 연결해 직접 재생하는 API는 다음 단계에서 추가할 예정입니다.
+SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 `PulseTarget`과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않습니다.
+
+```swift
+Timeline {
+    serial {
+        Pulse(target: titleTarget) {
+            titleEntrance
+        }
+
+        parallel {
+            Pulse(target: cardTarget) {
+                cardEntrance
+            }
+
+            Pulse(target: buttonTarget) {
+                buttonEntrance
+            }
+        }
+    }
+}
+.play()
+```
+
+같은 Target이 포함된 Timeline을 다시 재생하면 이전에 예약한 Motion을 취소하고 새 시간표를 처음부터 실행합니다. `PulseTarget.cancel()`을 호출하면 해당 Target의 Timeline 트랙만 멈추며 다른 Target은 계속 재생합니다.
+
+`TargetID`로 만든 Pulse는 Core 시간표 계산에 사용할 수 있지만 직접 재생할 수 없습니다. 직접 재생할 Timeline의 모든 Pulse는 `PulseTarget`으로 만드세요.
 
 ## 데모에서 움직임 비교하기
 
@@ -286,6 +311,7 @@ let schedule = try timeline.makeSchedule()
 - 같은 왕복 움직임에 Bezier 토큰을 적용한 예제
 - 같은 상태 변화에 Spring 토큰을 적용한 예제
 - `@State + PulseTarget()`과 `@PulseTarget`에 같은 Pulse를 재생하는 예제
+- Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
 
 ## 현재 구현 범위
 
@@ -301,7 +327,7 @@ let schedule = try timeline.makeSchedule()
 | `@PulseTarget`과 명시적 Target 선언 | 지원 |
 | Motion Builder와 직접 `play()` | 지원 |
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
-| Timeline SwiftUI 재생 | 예정 |
+| Timeline SwiftUI 재생과 Target별 취소 | 지원 |
 | 프리셋, 핵틱 | 예정 |
 
 ## 테스트 실행하기
