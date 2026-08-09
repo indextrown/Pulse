@@ -6,6 +6,8 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 > Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI 순차 재생과 Timeline 재생 API를 제공합니다.
 
+Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있습니다.
+
 ## 요구 사항
 
 | 항목 | 버전 |
@@ -194,6 +196,18 @@ struct HeroCardExample: View {
 }
 ```
 
+화면 진입 Motion처럼 첫 재생과 함께 View가 나타나야 한다면 `.hidden`으로 선언하세요.
+Target은 재생 전까지 투명하게 유지되고, Scale과 위치 같은 실제 시작값은 Motion에서
+가져옵니다. 첫 Motion은 Opacity를 `0`에서 표시 값으로 바꿔야 합니다.
+
+```swift
+@PulseTarget(.hidden)
+private var heroCardTarget
+```
+
+`@PulseTarget`은 이미 보이는 View의 상태 변화에, `@PulseTarget(.hidden)`은 화면 진입과
+등장 Motion에 사용합니다.
+
 Target 생명주기를 코드에 직접 드러내고 싶다면 `@State`로 같은 핸들을 보관할 수 있습니다.
 
 ```swift
@@ -311,6 +325,7 @@ Timeline {
 - 같은 왕복 움직임에 Bezier 토큰을 적용한 예제
 - 같은 상태 변화에 Spring 토큰을 적용한 예제
 - `@State + PulseTarget()`과 `@PulseTarget`에 같은 Pulse를 재생하는 예제
+- `@PulseTarget`과 `@PulseTarget(.hidden)`의 시작 상태를 비교하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
 - 완료 화면의 요소를 단계적으로 보여주는 실전 Timeline 예제
 
@@ -325,7 +340,7 @@ Timeline {
 | SwiftUI `Animation` 변환 | 지원 |
 | SwiftUI `MotionValues` 적용 | 지원 |
 | SwiftUI `Motion` 순차 재생과 취소 | 지원 |
-| `@PulseTarget`과 명시적 Target 선언 | 지원 |
+| `@PulseTarget`의 표시·숨김 시작 상태와 명시적 Target 선언 | 지원 |
 | Motion Builder와 직접 `play()` | 지원 |
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
 | Timeline SwiftUI 재생과 Target별 취소 | 지원 |

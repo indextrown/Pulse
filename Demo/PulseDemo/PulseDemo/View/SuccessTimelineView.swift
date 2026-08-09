@@ -10,13 +10,13 @@ import Pulse
 
 @MainActor
 struct SuccessTimelineView: View {
-    @PulseTarget private var iconTarget
-    @PulseTarget private var titleTarget
-    @PulseTarget private var messageTarget
-    @PulseTarget private var recipientTarget
-    @PulseTarget private var amountTarget
-    @PulseTarget private var accountTarget
-    @PulseTarget private var buttonTarget
+    @PulseTarget(.hidden) private var iconTarget
+    @PulseTarget(.hidden) private var titleTarget
+    @PulseTarget(.hidden) private var messageTarget
+    @PulseTarget(.hidden) private var recipientTarget
+    @PulseTarget(.hidden) private var amountTarget
+    @PulseTarget(.hidden) private var accountTarget
+    @PulseTarget(.hidden) private var buttonTarget
 
     private let iconEntrance = Motion(
         properties: [
@@ -58,6 +58,7 @@ struct SuccessTimelineView: View {
                 VStack(spacing: 28) {
                     successIcon
                         .pulseTarget(iconTarget)
+                        .frame(width: 136, height: 136)
 
                     VStack(spacing: 10) {
                         Text("송금했어요")

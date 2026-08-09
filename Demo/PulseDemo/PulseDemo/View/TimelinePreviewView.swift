@@ -10,12 +10,12 @@ import Pulse
 
 @MainActor
 struct TimelinePreviewView: View {
-    @PulseTarget private var titleTarget
-    @PulseTarget private var cardTarget
-    @PulseTarget private var actionTarget
-    @PulseTarget private var firstItemTarget
-    @PulseTarget private var secondItemTarget
-    @PulseTarget private var thirdItemTarget
+    @PulseTarget(.hidden) private var titleTarget
+    @PulseTarget(.hidden) private var cardTarget
+    @PulseTarget(.hidden) private var actionTarget
+    @PulseTarget(.hidden) private var firstItemTarget
+    @PulseTarget(.hidden) private var secondItemTarget
+    @PulseTarget(.hidden) private var thirdItemTarget
 
     private let titleEntrance = Motion(
         properties: [

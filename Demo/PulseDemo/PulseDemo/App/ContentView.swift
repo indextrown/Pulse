@@ -43,6 +43,14 @@ struct ContentView: View {
                     )
                 }
 
+                NavigationLink(value: DemoDestination.targetInitialState) {
+                    CustomLabel(
+                        title: "Target Initial State",
+                        caption: "보이는 Target과 숨겨진 Target의 시작 차이를 비교합니다.",
+                        shape: Color.orange.gradient
+                    )
+                }
+
                 NavigationLink(value: DemoDestination.timelinePreview) {
                     CustomLabel(
                         title: "Timeline Preview",
@@ -73,6 +81,9 @@ struct ContentView: View {
 
                 case .pulsePreview:
                     PulsePreviewView()
+
+                case .targetInitialState:
+                    PulseTargetInitialStateView()
 
                 case .timelinePreview:
                     TimelinePreviewView()
@@ -112,6 +123,7 @@ private enum DemoDestination: Hashable {
     case bezierPreview
     case springPreview
     case pulsePreview
+    case targetInitialState
     case timelinePreview
     case successTimeline
 }

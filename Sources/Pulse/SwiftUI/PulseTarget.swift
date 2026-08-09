@@ -22,7 +22,36 @@ import SwiftUI
 @MainActor
 @propertyWrapper
 public struct PulseTarget: DynamicProperty {
+    /// View가 Pulse 재생 전에 표시되는 방식을 정합니다.
+    public enum InitialVisibility {
+        /// Identity 값으로 시작해 View가 처음부터 보입니다.
+        case visible
+
+        /// 첫 Pulse가 재생되기 전까지 View를 투명하게 유지합니다.
+        case hidden
+
+        fileprivate var values: MotionValues {
+            switch self {
+            case .visible:
+                MotionValues()
+            case .hidden:
+                MotionValues(opacity: 0)
+            }
+        }
+    }
+
     @State private var storage: PulseTargetStorage
+
+    /// 재생 전 표시 상태를 사용하는 Target을 만듭니다.
+    ///
+    /// `.hidden`은 화면 진입 Motion이 `onAppear`에서 시작될 때 첫 렌더링의 깜빡임을
+    /// 방지합니다. Scale과 위치 같은 실제 시작값은 첫 Motion이 재생될 때 적용하며,
+    /// View를 나타내려면 첫 Motion에서 Opacity를 `0`에서 표시 값으로 바꿔야 합니다.
+    ///
+    /// - Parameter initialVisibility: View가 Pulse 재생 전에 표시되는 방식입니다.
+    public init(_ initialVisibility: InitialVisibility) {
+        self.init(values: initialVisibility.values)
+    }
 
     /// 자동으로 생성한 식별자를 사용하는 Target을 만듭니다.
     ///

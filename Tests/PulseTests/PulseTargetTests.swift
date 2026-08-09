@@ -38,6 +38,16 @@ struct PulseTargetTests {
         #expect(first.id != second.id)
     }
 
+    @Test("PulseTarget은 재생 전 표시 상태를 선택한다")
+    @MainActor
+    func targetSupportsInitialVisibility() {
+        let visibleTarget = PulseTarget(.visible)
+        let hiddenTarget = PulseTarget(.hidden)
+
+        #expect(visibleTarget.values == MotionValues())
+        #expect(hiddenTarget.values == MotionValues(opacity: 0))
+    }
+
 #if os(macOS)
     @Test("두 선언 방식은 View를 다시 그려도 Target 식별자를 유지한다")
     @MainActor
