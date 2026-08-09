@@ -25,7 +25,7 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 - [x] Easing 비교 데모와 Bezier·Spring 왕복 데모를 만듭니다.
 - [x] `PulseTarget`을 `@State`와 `@PulseTarget` 두 방식으로 선언합니다.
 - [x] `.pulseTarget(_:)`으로 SwiftUI View와 Target 상태를 연결합니다.
-- [x] `@PulseTarget(.hidden)`으로 진입 Motion의 최초 렌더링 깜빡임을 방지합니다.
+- [x] `@PulseTarget(.hidden)`으로 진입 Motion의 최초 렌더링 깜빡임을 방지합니다. 자세한 동작은 [Timeline 최초 진입 애니메이션 동기화](timeline-initial-playback-troubleshooting.md)에서 설명합니다.
 - [x] Motion Builder와 `Pulse.play()`로 기본 재생 API를 단순화합니다.
 - [x] Timeline의 Serial, Parallel, Stagger 시간 관계를 계산합니다.
 - [x] `Timeline.play()`로 여러 SwiftUI Target을 하나의 시간표에서 재생합니다.

@@ -10,6 +10,13 @@ struct PlaybackTrackMotion {
     }
 }
 
+/// 하나의 공통 재생 시점을 공유할 Target 트랙입니다.
+@MainActor
+struct PlaybackTargetTrack {
+    let motions: [PlaybackTrackMotion]
+    let target: any PulsePlaybackTarget
+}
+
 @MainActor
 final class MotionPlaybackSession: PulsePlaybackSession {
     private var playbackTasks: [TargetID: Task<Void, Never>] = [:]
@@ -19,19 +26,91 @@ final class MotionPlaybackSession: PulsePlaybackSession {
         _ motions: [PlaybackTrackMotion],
         on target: any PulsePlaybackTarget
     ) {
-        guard let firstMotion = motions.first else {
+        play([
+            PlaybackTargetTrack(
+                motions: motions,
+                target: target
+            )
+        ])
+    }
+
+    func play(_ tracks: [PlaybackTargetTrack]) {
+        let preparedTracks = tracks.compactMap(prepare)
+
+        guard !preparedTracks.isEmpty else {
             return
         }
 
+        let readinessBarrier = PlaybackReadinessBarrier(
+            requiredTargetIDs: Set(preparedTracks.map(\.targetID))
+        ) { [self] in
+            for track in preparedTracks {
+                guard isCurrent(track.playbackID, for: track.targetID),
+                      let target = track.targetReference.target else {
+                    continue
+                }
+
+                start(
+                    track.motions,
+                    on: target,
+                    targetID: track.targetID,
+                    playbackID: track.playbackID,
+                    firstMotion: track.firstMotion,
+                    targetReference: track.targetReference
+                )
+            }
+        }
+
+        for track in preparedTracks {
+            guard let target = track.targetReference.target else {
+                continue
+            }
+
+            target.performWhenReadyForPlayback { [self, readinessBarrier] in
+                guard isCurrent(track.playbackID, for: track.targetID) else {
+                    return
+                }
+
+                readinessBarrier.markReady(target: track.targetID)
+            }
+        }
+    }
+
+    private func prepare(
+        _ track: PlaybackTargetTrack
+    ) -> PreparedPlaybackTrack? {
+        guard let firstMotion = track.motions.first else {
+            return nil
+        }
+
+        let target = track.target
         target.activate(self)
         cancel(target: target.id)
-        target.reset(using: firstMotion.motion)
 
         let playbackID = UUID()
         let targetID = target.id
         let targetReference = PulsePlaybackTargetReference(target: target)
 
         playbackIDs[targetID] = playbackID
+
+        return PreparedPlaybackTrack(
+            motions: track.motions,
+            targetID: targetID,
+            playbackID: playbackID,
+            firstMotion: firstMotion.motion,
+            targetReference: targetReference
+        )
+    }
+
+    private func start(
+        _ motions: [PlaybackTrackMotion],
+        on target: any PulsePlaybackTarget,
+        targetID: TargetID,
+        playbackID: UUID,
+        firstMotion: Motion,
+        targetReference: PulsePlaybackTargetReference
+    ) {
+        target.reset(using: firstMotion)
         playbackTasks[targetID] = Task { @MainActor [self, targetReference] in
             await run(
                 motions,
@@ -48,7 +127,7 @@ final class MotionPlaybackSession: PulsePlaybackSession {
     }
 
     func isPlaying(target: TargetID) -> Bool {
-        playbackTasks[target] != nil
+        playbackIDs[target] != nil
     }
 
     private func run(
@@ -109,5 +188,41 @@ final class MotionPlaybackSession: PulsePlaybackSession {
 
         playbackTasks.removeValue(forKey: target)
         playbackIDs.removeValue(forKey: target)
+    }
+}
+
+@MainActor
+private struct PreparedPlaybackTrack {
+    let motions: [PlaybackTrackMotion]
+    let targetID: TargetID
+    let playbackID: UUID
+    let firstMotion: Motion
+    let targetReference: PulsePlaybackTargetReference
+}
+
+@MainActor
+private final class PlaybackReadinessBarrier {
+    private let requiredTargetIDs: Set<TargetID>
+    private var readyTargetIDs: Set<TargetID> = []
+    private var action: (@MainActor () -> Void)?
+
+    init(
+        requiredTargetIDs: Set<TargetID>,
+        action: @escaping @MainActor () -> Void
+    ) {
+        self.requiredTargetIDs = requiredTargetIDs
+        self.action = action
+    }
+
+    func markReady(target: TargetID) {
+        readyTargetIDs.insert(target)
+
+        guard readyTargetIDs == requiredTargetIDs else {
+            return
+        }
+
+        let action = action
+        self.action = nil
+        action?()
     }
 }

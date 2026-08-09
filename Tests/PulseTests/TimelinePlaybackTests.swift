@@ -33,6 +33,40 @@ struct TimelinePlaybackTests {
         #expect(!secondTarget.isPlaying)
     }
 
+    @Test("Timeline은 모든 숨겨진 Target이 준비된 뒤 함께 재생한다")
+    @MainActor
+    func timelineWaitsForEveryHiddenTarget() async throws {
+        let firstTarget = PulseTarget(.hidden)
+        let secondTarget = PulseTarget(.hidden)
+        let timeline = Timeline {
+            parallel {
+                Pulse(target: firstTarget) {
+                    motion(from: 0, to: 0.7, duration: 0.01)
+                }
+                Pulse(target: secondTarget) {
+                    motion(from: 0, to: 0.8, duration: 0.01)
+                }
+            }
+        }
+
+        timeline.play()
+        firstTarget.resolvedStorage.markReadyForPlayback()
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(firstTarget.values.opacity == 0)
+        #expect(secondTarget.values.opacity == 0)
+        #expect(firstTarget.isPlaying)
+        #expect(secondTarget.isPlaying)
+
+        secondTarget.resolvedStorage.markReadyForPlayback()
+        try await waitUntilPlaybackFinishes([firstTarget, secondTarget])
+
+        #expect(firstTarget.values.opacity == 0.7)
+        #expect(secondTarget.values.opacity == 0.8)
+        #expect(!firstTarget.isPlaying)
+        #expect(!secondTarget.isPlaying)
+    }
+
     @Test("Timeline을 다시 재생하면 이전에 예약한 Motion을 실행하지 않는다")
     @MainActor
     func replayCancelsPreviouslyScheduledMotion() async throws {

@@ -47,7 +47,8 @@ public extension Timeline {
     ///
     /// Timeline에 포함된 모든 Pulse는 `PulseTarget`으로 만들어야 합니다. 유효하지 않은
     /// 시간표나 Target 연결은 디버그 환경에서 개발 오류로 보고하고 재생하지 않습니다.
-    /// Target의 생명주기가 끝났다면 아무 동작도 하지 않습니다.
+    /// 모든 Target의 최초 표시가 준비되면 하나의 공통 시점에서 재생합니다. Target의
+    /// 생명주기가 끝났다면 아무 동작도 하지 않습니다.
     @MainActor
     func play() {
         do {
@@ -57,6 +58,7 @@ public extension Timeline {
                 grouping: plan.schedule.motions,
                 by: \.target
             )
+            var tracks: [PlaybackTargetTrack] = []
 
             for (targetID, resolvedMotions) in motionsByTarget {
                 guard let target = plan.targets[targetID] else {
@@ -73,8 +75,15 @@ public extension Timeline {
                         duration: $0.duration
                     )
                 }
-                session.play(motions, on: target)
+                tracks.append(
+                    PlaybackTargetTrack(
+                        motions: motions,
+                        target: target
+                    )
+                )
             }
+
+            session.play(tracks)
         } catch TimelinePlaybackError.releasedTarget {
             return
         } catch {

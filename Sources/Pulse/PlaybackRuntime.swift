@@ -9,6 +9,9 @@ protocol PulsePlaybackTarget: AnyObject {
     var id: TargetID { get }
 
     func activate(_ session: any PulsePlaybackSession)
+    func performWhenReadyForPlayback(
+        _ action: @escaping @MainActor () -> Void
+    )
     func reset(using motion: Motion)
     func applyStartValues(of motion: Motion)
     func applyEndValues(of motion: Motion)

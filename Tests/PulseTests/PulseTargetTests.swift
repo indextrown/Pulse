@@ -48,7 +48,70 @@ struct PulseTargetTests {
         #expect(hiddenTarget.values == MotionValues(opacity: 0))
     }
 
+    @Test("숨겨진 PulseTarget은 최초 표시 준비 뒤 재생한다")
+    @MainActor
+    func hiddenTargetWaitsForInitialPresentation() async throws {
+        let target = PulseTarget(.hidden)
+        let pulse = Pulse(target: target) {
+            Motion(
+                properties: [.opacity(from: 0, to: 1)],
+                easing: .bezier(.out),
+                duration: 0.01
+            )
+        }
+
+        pulse.play()
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(target.values.opacity == 0)
+        #expect(target.isPlaying)
+
+        target.resolvedStorage.markReadyForPlayback()
+        try await waitUntilPlaybackFinishes(target)
+
+        #expect(target.values.opacity == 1)
+        #expect(!target.isPlaying)
+    }
+
+    @Test("숨겨진 PulseTarget의 대기 중인 재생을 취소한다")
+    @MainActor
+    func hiddenTargetCancelsPendingPlayback() async throws {
+        let target = PulseTarget(.hidden)
+        let pulse = Pulse(target: target) {
+            Motion(
+                properties: [.opacity(from: 0, to: 1)],
+                easing: .bezier(.out),
+                duration: 0.01
+            )
+        }
+
+        pulse.play()
+        target.cancel()
+        target.resolvedStorage.markReadyForPlayback()
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(target.values.opacity == 0)
+        #expect(!target.isPlaying)
+    }
+
 #if os(macOS)
+    @Test("View에 연결한 숨겨진 Target은 최초 표시 후 재생한다")
+    @MainActor
+    func attachedHiddenTargetPlaysAfterInitialPresentation() async throws {
+        let recorder = InitialPlaybackRecorder()
+        let host = NSHostingView(
+            rootView: HiddenTargetPlaybackFixture(recorder: recorder)
+        )
+        host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+        host.layoutSubtreeIfNeeded()
+
+        try await Task.sleep(for: .milliseconds(100))
+        host.layoutSubtreeIfNeeded()
+
+        #expect(recorder.opacities.first == 0)
+        #expect(recorder.opacities.last == 1)
+    }
+
     @Test("두 선언 방식은 View를 다시 그려도 Target 식별자를 유지한다")
     @MainActor
     func targetIdentitySurvivesViewUpdates() async throws {
@@ -248,6 +311,42 @@ private final class TargetIdentityRecorder {
 
     func record(_ id: TargetID) {
         ids.append(id)
+    }
+}
+
+@MainActor
+@Observable
+private final class InitialPlaybackRecorder {
+    @ObservationIgnored
+    private(set) var opacities: [Double] = []
+
+    func record(_ opacity: Double) {
+        opacities.append(opacity)
+    }
+}
+
+@MainActor
+private struct HiddenTargetPlaybackFixture: View {
+    let recorder: InitialPlaybackRecorder
+    @PulseTarget(.hidden) private var target
+
+    var body: some View {
+        Color.clear
+            .pulseTarget(target)
+            .onAppear {
+                recorder.record(target.values.opacity)
+                Pulse(target: target) {
+                    Motion(
+                        properties: [.opacity(from: 0, to: 1)],
+                        easing: .bezier(.out),
+                        duration: 0.01
+                    )
+                }
+                .play()
+            }
+            .onChange(of: target.values.opacity) { _, opacity in
+                recorder.record(opacity)
+            }
     }
 }
 
