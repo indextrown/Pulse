@@ -16,7 +16,7 @@ enum PulseInitialPresentationBarrier {
         await waitForActiveViewControllerTransition()
 #endif
 
-        let waiter = DisplayRefreshWaiter(refreshCount: 2)
+        let waiter = DisplayRefreshWaiter(refreshCount: 0)
         await waiter.wait()
     }
 
@@ -89,6 +89,9 @@ private final class DisplayRefreshWaiter: NSObject {
     }
 
     func wait() async {
+        guard remainingRefreshCount > 0 else {
+            return
+        }
         await withCheckedContinuation { continuation in
             self.continuation = continuation
 
