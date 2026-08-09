@@ -67,11 +67,27 @@ struct ContentView: View {
                     )
                 }
 
+                NavigationLink(value: DemoDestination.parallelTimelinePreview) {
+                    CustomLabel(
+                        title: "Timeline Preview · Parallel",
+                        caption: "같은 화면을 Parallel과 Delay로 겹쳐 재생합니다.",
+                        shape: Color.teal.gradient
+                    )
+                }
+
                 NavigationLink(value: DemoDestination.successTimeline) {
                     CustomLabel(
                         title: "Success Timeline",
                         caption: "성공 화면의 요소가 단계적으로 나타나는 흐름을 확인합니다.",
                         shape: Color.green.gradient
+                    )
+                }
+
+                NavigationLink(value: DemoDestination.parallelSuccessTimeline) {
+                    CustomLabel(
+                        title: "Success Timeline · Parallel",
+                        caption: "같은 성공 화면을 겹치는 시간표로 재생합니다.",
+                        shape: Color.mint.gradient
                     )
                 }
             }
@@ -99,8 +115,14 @@ struct ContentView: View {
                 case .timelinePreview:
                     TimelinePreviewView()
 
+                case .parallelTimelinePreview:
+                    TimelinePreviewView(playbackStyle: .parallelWithDelay)
+
                 case .successTimeline:
                     SuccessTimelineView()
+
+                case .parallelSuccessTimeline:
+                    SuccessTimelineView(playbackStyle: .parallelWithDelay)
                 }
             }
         }
@@ -137,7 +159,9 @@ private enum DemoDestination: Hashable {
     case targetInitialState
     case transitionPreset
     case timelinePreview
+    case parallelTimelinePreview
     case successTimeline
+    case parallelSuccessTimeline
 }
 
 #Preview {

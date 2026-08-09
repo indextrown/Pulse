@@ -10,6 +10,11 @@ import Pulse
 
 @MainActor
 struct SuccessTimelineView: View {
+    enum PlaybackStyle {
+        case serial
+        case parallelWithDelay
+    }
+
     @PulseTarget(.hidden) private var iconTarget
     @PulseTarget(.hidden) private var titleTarget
     @PulseTarget(.hidden) private var messageTarget
@@ -17,6 +22,12 @@ struct SuccessTimelineView: View {
     @PulseTarget(.hidden) private var amountTarget
     @PulseTarget(.hidden) private var accountTarget
     @PulseTarget(.hidden) private var buttonTarget
+
+    private let playbackStyle: PlaybackStyle
+
+    init(playbackStyle: PlaybackStyle = .serial) {
+        self.playbackStyle = playbackStyle
+    }
 
     private let iconEntrance = Motion(
         properties: [
@@ -138,6 +149,15 @@ struct SuccessTimelineView: View {
     }
 
     private func playTimeline() {
+        switch playbackStyle {
+        case .serial:
+            playSerialTimeline()
+        case .parallelWithDelay:
+            playParallelTimeline()
+        }
+    }
+
+    private func playSerialTimeline() {
         Timeline {
             serial {
                 Pulse(target: iconTarget) {
@@ -174,6 +194,52 @@ struct SuccessTimelineView: View {
             }
         }
         .play()
+    }
+
+    private func playParallelTimeline() {
+        Timeline {
+            parallel {
+                Pulse(target: iconTarget) {
+                    iconEntrance
+                }
+
+                Pulse(target: titleTarget) {
+                    delayed(textEntrance, by: 0.14)
+                }
+
+                Pulse(target: messageTarget) {
+                    delayed(textEntrance, by: 0.14)
+                }
+
+                stagger(interval: 0.08) {
+                    Pulse(target: recipientTarget) {
+                        delayed(detailEntrance, by: 0.28)
+                    }
+
+                    Pulse(target: amountTarget) {
+                        delayed(detailEntrance, by: 0.28)
+                    }
+
+                    Pulse(target: accountTarget) {
+                        delayed(detailEntrance, by: 0.28)
+                    }
+                }
+
+                Pulse(target: buttonTarget) {
+                    delayed(buttonEntrance, by: 0.44)
+                }
+            }
+        }
+        .play()
+    }
+
+    private func delayed(_ motion: Motion, by delay: TimeInterval) -> Motion {
+        Motion(
+            properties: motion.properties,
+            easing: motion.easing,
+            duration: motion.duration,
+            delay: delay
+        )
     }
 }
 

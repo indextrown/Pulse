@@ -10,12 +10,23 @@ import Pulse
 
 @MainActor
 struct TimelinePreviewView: View {
+    enum PlaybackStyle {
+        case serial
+        case parallelWithDelay
+    }
+
     @PulseTarget(.hidden) private var titleTarget
     @PulseTarget(.hidden) private var cardTarget
     @PulseTarget(.hidden) private var actionTarget
     @PulseTarget(.hidden) private var firstItemTarget
     @PulseTarget(.hidden) private var secondItemTarget
     @PulseTarget(.hidden) private var thirdItemTarget
+
+    private let playbackStyle: PlaybackStyle
+
+    init(playbackStyle: PlaybackStyle = .serial) {
+        self.playbackStyle = playbackStyle
+    }
 
     private let titleEntrance = Motion(
         properties: [
@@ -145,6 +156,15 @@ struct TimelinePreviewView: View {
     }
 
     private func playTimeline() {
+        switch playbackStyle {
+        case .serial:
+            playSerialTimeline()
+        case .parallelWithDelay:
+            playParallelTimeline()
+        }
+    }
+
+    private func playSerialTimeline() {
         Timeline {
             serial {
                 Pulse(target: titleTarget) {
@@ -177,5 +197,47 @@ struct TimelinePreviewView: View {
             }
         }
         .play()
+    }
+
+    private func playParallelTimeline() {
+        Timeline {
+            parallel {
+                Pulse(target: titleTarget) {
+                    titleEntrance
+                }
+
+                Pulse(target: cardTarget) {
+                    delayed(cardEntrance, by: 0.08)
+                }
+
+                Pulse(target: actionTarget) {
+                    delayed(actionEntrance, by: 0.12)
+                }
+
+                stagger(interval: 0.1) {
+                    Pulse(target: firstItemTarget) {
+                        delayed(itemEntrance, by: 0.18)
+                    }
+
+                    Pulse(target: secondItemTarget) {
+                        delayed(itemEntrance, by: 0.18)
+                    }
+
+                    Pulse(target: thirdItemTarget) {
+                        delayed(itemEntrance, by: 0.18)
+                    }
+                }
+            }
+        }
+        .play()
+    }
+
+    private func delayed(_ motion: Motion, by delay: TimeInterval) -> Motion {
+        Motion(
+            properties: motion.properties,
+            easing: motion.easing,
+            duration: motion.duration,
+            delay: delay
+        )
     }
 }
