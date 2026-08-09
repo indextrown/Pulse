@@ -215,16 +215,16 @@ Button("Replay") {
 }
 ```
 
-자동 식별자 대신 안정적인 이름이 필요하면 두 방식 모두 `TargetID`를 전달할 수 있습니다.
+자동 식별자 대신 안정적인 이름이 필요하면 문자열을 전달하세요. Pulse가 문자열을 `TargetID`로 바꿉니다.
 
 ```swift
 @State private var heroCardTarget = PulseTarget(
-    id: TargetID("hero-card")
+    id: "hero-card"
 )
 ```
 
 ```swift
-@PulseTarget(id: TargetID("hero-card"))
+@PulseTarget(id: "hero-card")
 private var heroCardTarget
 ```
 

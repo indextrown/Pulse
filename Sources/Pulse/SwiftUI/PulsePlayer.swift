@@ -5,7 +5,6 @@
 //  Created by 김동현 on 8/8/26.
 //
 
-import Combine
 import SwiftUI
 
 /// Pulse와 PulseTarget의 식별자가 일치하지 않을 때 발생하는 오류입니다.
@@ -20,7 +19,7 @@ public enum PulsePlayerError: Error, Equatable {
 /// Motion의 시작값부터 다시 시작합니다. `cancel(target:)`은 아직 적용하지 않은 Motion을
 /// 멈추고 현재 값을 초기화하지 않습니다.
 @MainActor
-public final class PulsePlayer: ObservableObject {
+public final class PulsePlayer {
     private var playbackTasks: [TargetID: Task<Void, Never>] = [:]
     private var playbackIDs: [TargetID: UUID] = [:]
 

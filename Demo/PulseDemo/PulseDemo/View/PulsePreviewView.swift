@@ -10,12 +10,9 @@ import Pulse
 
 @MainActor
 struct PulsePreviewView: View {
-    @State private var explicitTarget = PulseTarget(
-        id: TargetID("explicit-hero-card")
-    )
+    @State private var explicitTarget = PulseTarget()
 
-    @PulseTarget(id: TargetID("managed-hero-card"))
-    private var managedTarget
+    @PulseTarget private var managedTarget
 
     private let entrance = Motion(
         properties: [

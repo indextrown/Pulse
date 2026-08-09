@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 import Testing
 @testable import Pulse
 
@@ -13,7 +14,18 @@ struct PulseTargetTests {
         let explicitView = ExplicitTargetFixture()
         let managedView = ManagedTargetFixture()
 
-        #expect(explicitView.targetID == TargetID("explicit-target"))
+        #expect(!explicitView.targetID.rawValue.isEmpty)
+        #expect(!managedView.targetID.rawValue.isEmpty)
+        #expect(explicitView.targetID != managedView.targetID)
+    }
+
+    @Test("PulseTarget은 문자열 식별자를 TargetID로 보관한다")
+    @MainActor
+    func targetWrapsStringID() {
+        let explicitTarget = PulseTarget(id: "explicit-target")
+        let managedView = NamedTargetFixture()
+
+        #expect(explicitTarget.id == TargetID("explicit-target"))
         #expect(managedView.targetID == TargetID("managed-target"))
     }
 
@@ -100,7 +112,7 @@ struct PulseTargetTests {
         #expect(target.values.opacity == 0.2)
         #expect(target.isPlaying)
 
-        try await Task.sleep(for: .milliseconds(40))
+        try await waitUntilPlaybackFinishes(target)
 
         #expect(target.values.opacity == 0.8)
         #expect(!target.isPlaying)
@@ -163,13 +175,22 @@ struct PulseTargetTests {
             try pulse.play()
         }
     }
+
+    @MainActor
+    private func waitUntilPlaybackFinishes(_ target: PulseTarget) async throws {
+        for _ in 0..<20 {
+            guard target.isPlaying else {
+                return
+            }
+
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
 }
 
 @MainActor
 private struct ExplicitTargetFixture: View {
-    @State private var heroCardTarget = PulseTarget(
-        id: TargetID("explicit-target")
-    )
+    @State private var heroCardTarget = PulseTarget()
 
     var targetID: TargetID {
         heroCardTarget.id
@@ -183,7 +204,21 @@ private struct ExplicitTargetFixture: View {
 
 @MainActor
 private struct ManagedTargetFixture: View {
-    @PulseTarget(id: TargetID("managed-target"))
+    @PulseTarget private var heroCardTarget
+
+    var targetID: TargetID {
+        heroCardTarget.id
+    }
+
+    var body: some View {
+        Color.clear
+            .pulseTarget(heroCardTarget)
+    }
+}
+
+@MainActor
+private struct NamedTargetFixture: View {
+    @PulseTarget(id: "managed-target")
     private var heroCardTarget
 
     var targetID: TargetID {
@@ -198,8 +233,11 @@ private struct ManagedTargetFixture: View {
 
 #if os(macOS)
 @MainActor
-private final class TargetIdentityRecorder: ObservableObject {
-    @Published var revision = 0
+@Observable
+private final class TargetIdentityRecorder {
+    var revision = 0
+
+    @ObservationIgnored
     private(set) var ids: [TargetID] = []
 
     func record(_ id: TargetID) {
@@ -209,7 +247,7 @@ private final class TargetIdentityRecorder: ObservableObject {
 
 @MainActor
 private struct ExplicitTargetLifecycleFixture: View {
-    @ObservedObject var recorder: TargetIdentityRecorder
+    let recorder: TargetIdentityRecorder
     @State private var target = PulseTarget()
 
     var body: some View {
@@ -222,7 +260,7 @@ private struct ExplicitTargetLifecycleFixture: View {
 
 @MainActor
 private struct ManagedTargetLifecycleFixture: View {
-    @ObservedObject var recorder: TargetIdentityRecorder
+    let recorder: TargetIdentityRecorder
     @PulseTarget private var target
 
     var body: some View {

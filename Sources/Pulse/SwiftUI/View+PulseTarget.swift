@@ -13,7 +13,7 @@ public extension View {
 
 @MainActor
 private struct PulseTargetModifier: ViewModifier {
-    @ObservedObject var storage: PulseTargetStorage
+    let storage: PulseTargetStorage
 
     func body(content: Content) -> some View {
         content.motionValues(storage.values)

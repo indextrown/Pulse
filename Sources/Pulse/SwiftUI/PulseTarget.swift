@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import SwiftUI
 
 /// Pulse와 SwiftUI View를 연결하는 상태 핸들입니다.
@@ -30,6 +30,21 @@ public struct PulseTarget: DynamicProperty {
     public init(values: MotionValues = MotionValues()) {
         self.init(
             id: TargetID(UUID().uuidString),
+            values: values
+        )
+    }
+
+    /// 문자열 식별자를 사용하는 Target을 만듭니다.
+    ///
+    /// - Parameters:
+    ///   - id: 시간표와 재생기가 Target을 구분할 문자열입니다.
+    ///   - values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
+    public init(
+        id: String,
+        values: MotionValues = MotionValues()
+    ) {
+        self.init(
+            id: TargetID(id),
             values: values
         )
     }
@@ -81,10 +96,13 @@ public struct PulseTarget: DynamicProperty {
 }
 
 @MainActor
-final class PulseTargetStorage: ObservableObject {
+@Observable
+final class PulseTargetStorage {
     let id: TargetID
-    @Published private(set) var values: MotionValues
+    private(set) var values: MotionValues
     let player = PulsePlayer()
+
+    @ObservationIgnored
     private weak var activePlayer: PulsePlayer?
 
     init(id: TargetID, values: MotionValues) {
