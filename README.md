@@ -4,7 +4,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직입니다. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지합니다.
 
-> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI `Animation` 변환과 순차 재생 API를 제공합니다.
+> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI 순차 재생 API와 Timeline 시간표 계산을 제공합니다.
 
 ## 요구 사항
 
@@ -247,6 +247,35 @@ let schedule = try pulse.makeSchedule()
 
 Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간을 사용합니다. Motion의 `delay`는 앞 Motion이 끝난 뒤 적용합니다. Property가 비어 있거나 Delay가 음수이거나 재생 시간이 0 이하이면 시간표를 만들 때 오류가 발생합니다.
 
+## 여러 Pulse의 시간 관계 계산하기
+
+`Timeline`은 여러 Pulse를 언제 시작할지 설명합니다. 최상위 요소와 `serial`은 앞 요소가 끝난 뒤 다음 요소를 시작하고, `parallel`은 자식 요소를 같은 시점에 시작합니다. `stagger(interval:)`는 선언한 요소의 시작 시점을 일정한 간격으로 늦춥니다.
+
+```swift
+let timeline = Timeline {
+    serial {
+        titlePulse
+
+        parallel {
+            cardPulse
+            buttonPulse
+        }
+
+        stagger(interval: 0.08) {
+            firstItemPulse
+            secondItemPulse
+            thirdItemPulse
+        }
+    }
+}
+
+let schedule = try timeline.makeSchedule()
+```
+
+`makeSchedule()`은 중첩된 시간 관계를 각 Motion의 절대 시작·종료 시점으로 바꿉니다. 같은 Target을 제어하는 Motion 구간이 겹치면 오류가 발생합니다. 앞 Motion의 종료 시점과 다음 Motion의 시작 시점이 같으면 정상적인 연속 실행으로 처리합니다.
+
+현재 Timeline은 시간표 계산까지만 지원합니다. 여러 `PulseTarget`에 연결해 직접 재생하는 API는 다음 단계에서 추가할 예정입니다.
+
 ## 데모에서 움직임 비교하기
 
 [`Demo/PulseDemo/PulseDemo.xcodeproj`](Demo/PulseDemo/PulseDemo.xcodeproj)를 Xcode에서 열고 `PulseDemo` scheme을 실행하세요.
@@ -271,7 +300,9 @@ Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간�
 | SwiftUI `Motion` 순차 재생과 취소 | 지원 |
 | `@PulseTarget`과 명시적 Target 선언 | 지원 |
 | Motion Builder와 직접 `play()` | 지원 |
-| 프리셋, 타임라인, 핵틱 | 예정 |
+| Timeline Serial, Parallel, Stagger 시간표 | 지원 |
+| Timeline SwiftUI 재생 | 예정 |
+| 프리셋, 핵틱 | 예정 |
 
 ## 테스트 실행하기
 
