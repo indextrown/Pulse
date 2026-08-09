@@ -103,7 +103,7 @@ struct PulsePreviewView: View {
     }
 
     private func playPulse(on target: PulseTarget) {
-        try? Pulse(target: target) {
+        Pulse(target: target) {
             entrance
             settle
         }

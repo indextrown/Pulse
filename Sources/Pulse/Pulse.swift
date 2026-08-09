@@ -14,7 +14,7 @@ public struct TargetID: Sendable, Hashable {
     }
 }
 
-/// Pulse에 포함할 Motion을 선언한 순서대로 모읍니다.
+/// Pulse에 포함할 Motion과 Preset을 선언한 순서대로 모읍니다.
 @resultBuilder
 public enum MotionBuilder {
     /// 하나의 Motion을 Builder 구성 요소로 변환합니다.
@@ -22,7 +22,14 @@ public enum MotionBuilder {
         [expression]
     }
 
-    /// Builder에 선언한 Motion 목록을 하나의 배열로 합칩니다.
+    /// AnimateTransition을 선언된 Motion 목록으로 변환합니다.
+    public static func buildExpression(
+        _ expression: AnimateTransition
+    ) -> [Motion] {
+        expression.motions
+    }
+
+    /// Builder에 선언한 Motion과 Preset을 하나의 Motion 배열로 합칩니다.
     public static func buildBlock(_ components: [Motion]...) -> [Motion] {
         components.flatMap { $0 }
     }

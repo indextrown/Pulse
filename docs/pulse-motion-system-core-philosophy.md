@@ -469,12 +469,9 @@ Preset
 애니메이션이 끝난 뒤에도 Target은 바뀐 상태를 유지합니다. 예를 들어 화면을 열거나 닫을 때, 시트를 올리거나 내릴 때 사용합니다.
 
 ```swift
+AnimateTransition.fade
 AnimateTransition.slide
-AnimateTransition.roll
 AnimateTransition.scale
-AnimateTransition.flip
-AnimateTransition.snap
-AnimateTransition.zoom
 ```
 
 ```swift
@@ -483,9 +480,13 @@ Pulse(target: cardTarget) {
 }
 ```
 
+현재 Swift 구현은 Target이 나타나는 `fade`, `scale`, `slide`를 제공합니다. 세 Preset은 재생이 끝나면 Target을 표시된 최종 상태로 유지합니다. 퇴장과 역재생 Transition은 아직 지원하지 않습니다.
+
 ### AnimateEffect
 
 **정의:** AnimateEffect는 Target의 기본 상태를 유지한 채, 강조·피드백·반응을 전달하는 재사용 가능한 Motion Preset입니다.
+
+AnimateEffect는 아직 구현하지 않았습니다. 아래 이름은 장기적인 DSL 방향을 설명하는 예시입니다.
 
 애니메이션이 끝나면 Target은 원래 상태로 돌아옵니다. 예를 들어 버튼 탭에 반응하거나, 성공·오류 상태를 강조할 때 사용합니다.
 

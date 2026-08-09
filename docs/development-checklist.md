@@ -78,10 +78,11 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 
 목표는 화면마다 같은 Motion을 다시 쓰지 않도록 재사용 가능한 묶음을 제공하는 것입니다.
 
-- [ ] `AnimateTransition`과 `AnimateEffect`의 책임을 구분합니다.
-- [ ] `slide`, `scale`, `fade`처럼 가장 작은 Preset부터 추가합니다.
-- [ ] Preset이 하나 이상의 `Motion`으로 풀리는지 테스트합니다.
-- [ ] 데모에서 Preset과 원본 Motion의 결과를 비교합니다.
+- [x] `AnimateTransition`과 `AnimateEffect`의 책임을 구분합니다.
+- [x] `slide`, `scale`, `fade`처럼 가장 작은 Transition Preset부터 추가합니다.
+- [x] Preset이 하나 이상의 `Motion`으로 풀리는지 테스트합니다.
+- [x] 데모에서 Preset과 원본 Motion의 결과를 비교합니다.
+- [ ] 기본 상태로 돌아오는 최소 `AnimateEffect` Preset을 추가합니다.
 
 완료 기준: Feature 코드는 숫자 기반 애니메이션 대신 의미 기반 Preset을 선택할 수 있습니다.
 

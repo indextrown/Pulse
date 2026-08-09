@@ -51,6 +51,14 @@ struct ContentView: View {
                     )
                 }
 
+                NavigationLink(value: DemoDestination.transitionPreset) {
+                    CustomLabel(
+                        title: "Transition Preset",
+                        caption: "직접 작성한 Motion과 Preset의 결과를 비교합니다.",
+                        shape: Color.indigo.gradient
+                    )
+                }
+
                 NavigationLink(value: DemoDestination.timelinePreview) {
                     CustomLabel(
                         title: "Timeline Preview",
@@ -84,6 +92,9 @@ struct ContentView: View {
 
                 case .targetInitialState:
                     PulseTargetInitialStateView()
+
+                case .transitionPreset:
+                    TransitionPresetView()
 
                 case .timelinePreview:
                     TimelinePreviewView()
@@ -124,6 +135,7 @@ private enum DemoDestination: Hashable {
     case springPreview
     case pulsePreview
     case targetInitialState
+    case transitionPreset
     case timelinePreview
     case successTimeline
 }

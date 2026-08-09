@@ -4,7 +4,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직입니다. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지합니다.
 
-> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, SwiftUI 순차 재생과 Timeline 재생 API를 제공합니다.
+> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, `AnimateTransition` Preset, SwiftUI 순차 재생과 Timeline 재생 API를 제공합니다.
 
 Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있습니다.
 
@@ -186,7 +186,7 @@ struct HeroCardExample: View {
                 .pulseTarget(heroCardTarget)
 
             Button("Replay") {
-                try? Pulse(target: heroCardTarget) {
+                Pulse(target: heroCardTarget) {
                     entrance
                 }
                 .play()
@@ -221,7 +221,7 @@ HeroCard()
     .pulseTarget(heroCardTarget)
 
 Button("Replay") {
-    try? Pulse(target: heroCardTarget) {
+    Pulse(target: heroCardTarget) {
         entrance
         settle
     }
@@ -243,6 +243,37 @@ private var heroCardTarget
 ```
 
 같은 Target에 다시 `play()`하면 이전 재생을 취소하고 첫 Motion의 시작값부터 실행합니다. 재생하지 않은 Motion을 멈추려면 `heroCardTarget.cancel()`을 호출하세요. 이미 View에 적용한 값은 유지합니다.
+
+## Transition Preset으로 등장 Motion 재사용하기
+
+`AnimateTransition`은 반복해서 사용하는 등장 Motion을 이름으로 제공합니다. Preset은 직접 재생되지 않으며 `Pulse`의 Motion Builder 안에서 하나 이상의 `Motion`으로 풀립니다.
+
+```swift
+struct PresetExample: View {
+    @PulseTarget(.hidden) private var cardTarget
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 16)
+            .fill(.blue)
+            .frame(width: 220, height: 120)
+            .pulseTarget(cardTarget)
+            .onAppear {
+                Pulse(target: cardTarget) {
+                    AnimateTransition.slide
+                }
+                .play()
+            }
+    }
+}
+```
+
+| Preset | 동작 |
+| --- | --- |
+| `AnimateTransition.fade` | 현재 위치와 크기를 유지하며 나타납니다. |
+| `AnimateTransition.scale` | 작은 크기에서 원래 크기로 커지며 나타납니다. |
+| `AnimateTransition.slide` | 아래쪽에서 원래 위치로 이동하며 나타납니다. |
+
+현재 Transition Preset은 등장 동작만 제공합니다. 재생이 끝나면 Target은 표시된 최종 상태를 유지합니다.
 
 ## `Pulse`의 재생 시간 해석하기
 
@@ -326,6 +357,7 @@ Timeline {
 - 같은 상태 변화에 Spring 토큰을 적용한 예제
 - `@State + PulseTarget()`과 `@PulseTarget`에 같은 Pulse를 재생하는 예제
 - `@PulseTarget`과 `@PulseTarget(.hidden)`의 시작 상태를 비교하는 예제
+- 직접 작성한 Motion과 `AnimateTransition` Preset을 비교하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
 - 완료 화면의 요소를 단계적으로 보여주는 실전 Timeline 예제
 
@@ -342,9 +374,10 @@ Timeline {
 | SwiftUI `Motion` 순차 재생과 취소 | 지원 |
 | `@PulseTarget`의 표시·숨김 시작 상태와 명시적 Target 선언 | 지원 |
 | Motion Builder와 직접 `play()` | 지원 |
+| `AnimateTransition.fade`, `.scale`, `.slide` | 지원 |
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
 | Timeline SwiftUI 재생과 Target별 취소 | 지원 |
-| 프리셋, 핵틱 | 예정 |
+| `AnimateEffect`, 핵틱 | 예정 |
 
 ## 테스트 실행하기
 
