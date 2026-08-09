@@ -8,6 +8,14 @@
 import SwiftUI
 
 public extension Easing {
+    /// Easing Token을 SwiftUI Animation으로 변환합니다.
+    ///
+    /// Bezier Easing은 자체 재생 시간을 갖지 않으므로 `duration`을 반드시 전달해야 합니다.
+    /// Spring Easing은 `duration`이 없으면 Token의 기본 재생 시간을 사용합니다.
+    ///
+    /// - Parameter duration: Animation의 재생 시간입니다.
+    /// - Returns: Token의 속도와 반동을 반영한 SwiftUI Animation입니다.
+    /// - Precondition: Bezier Easing에는 `duration`이 필요합니다.
     func swiftUIAnimation(duration: TimeInterval? = nil) -> Animation {
         switch self {
         case .bezier(let bezier):

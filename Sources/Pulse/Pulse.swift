@@ -17,10 +17,12 @@ public struct TargetID: Sendable, Hashable {
 /// Pulse에 포함할 Motion을 선언한 순서대로 모읍니다.
 @resultBuilder
 public enum MotionBuilder {
+    /// 하나의 Motion을 Builder 구성 요소로 변환합니다.
     public static func buildExpression(_ expression: Motion) -> [Motion] {
         [expression]
     }
 
+    /// Builder에 선언한 Motion 목록을 하나의 배열로 합칩니다.
     public static func buildBlock(_ components: [Motion]...) -> [Motion] {
         components.flatMap { $0 }
     }
@@ -98,10 +100,16 @@ public struct Pulse: Hashable {
         try playback(self)
     }
 
+    /// 두 Pulse의 Target과 Motion 선언이 같은지 비교합니다.
+    ///
+    /// SwiftUI Target과 연결된 재생 동작은 비교에 포함하지 않습니다.
     public static func == (lhs: Pulse, rhs: Pulse) -> Bool {
         lhs.target == rhs.target && lhs.motions == rhs.motions
     }
 
+    /// Pulse의 Target과 Motion 선언을 Hasher에 추가합니다.
+    ///
+    /// SwiftUI Target과 연결된 재생 동작은 Hash에 포함하지 않습니다.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(target)
         hasher.combine(motions)

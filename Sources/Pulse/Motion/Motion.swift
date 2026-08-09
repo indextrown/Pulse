@@ -45,18 +45,33 @@ public struct Motion: Hashable {
     }
 }
 
+/// Motion이 바꾸는 UI 값의 시작점과 끝점입니다.
 public enum MotionProperty: Hashable {
     /// MotionProperty가 변경하는 값의 종류입니다.
     public enum Kind: Sendable, Hashable {
+        /// 투명도 값입니다.
         case opacity
+
+        /// 배율 값입니다.
         case scale
+
+        /// 가로 위치 이동값입니다.
         case translateX
+
+        /// 세로 위치 이동값입니다.
         case translateY
     }
 
+    /// 투명도를 `from`에서 `to`로 바꿉니다.
     case opacity(from: Double, to: Double)
+
+    /// 배율을 `from`에서 `to`로 바꿉니다.
     case scale(from: Double, to: Double)
+
+    /// 가로 위치를 `from`에서 `to`로 이동합니다.
     case translateX(from: Double, to: Double)
+
+    /// 세로 위치를 `from`에서 `to`로 이동합니다.
     case translateY(from: Double, to: Double)
 
     /// MotionProperty가 변경하는 값의 종류입니다.
