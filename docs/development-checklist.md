@@ -23,18 +23,21 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 - [x] `PulseSchedule`로 Motion의 실제 시작·종료 시점을 계산합니다.
 - [x] 유효하지 않은 Motion 설명을 시간표 생성 단계에서 검증합니다.
 - [x] Easing 비교 데모와 Bezier·Spring 왕복 데모를 만듭니다.
+- [x] `PulseTarget`을 `@State`와 `@PulseTarget` 두 방식으로 선언합니다.
+- [x] `.pulseTarget(_:)`으로 SwiftUI View와 Target 상태를 연결합니다.
+- [x] Motion Builder와 `Pulse.play()`로 기본 재생 API를 단순화합니다.
 
 ## 1. SwiftUI Renderer MVP
 
 목표는 `PulseSchedule`을 실제 SwiftUI 상태 변화로 실행하는 것입니다. 이 단계에서는 하나의 Target과 `opacity`, `scale`, `translateX`, `translateY`만 지원합니다.
 
-- [x] 데모에서 `TargetID`와 SwiftUI 상태를 연결하는 내부 어댑터를 만듭니다.
+- [x] `PulseTarget`으로 `TargetID`와 SwiftUI 상태를 연결합니다.
 - [x] Core에서 `MotionProperty`의 시작값과 끝값을 `MotionValues`로 해석합니다.
 - [x] `MotionProperty`의 시작값과 끝값을 SwiftUI 상태에 적용합니다.
 - [x] 데모에서 `PulseSchedule`의 시작 시점에 맞춰 Motion을 순서대로 실행합니다.
 - [x] 데모에서 같은 Target을 다시 재생할 때 시작값으로 초기화합니다.
 - [x] 하나의 Pulse가 두 Motion을 선언한 순서대로 시간표를 만드는 단위 테스트를 추가합니다.
-- [x] Renderer가 적용한 Property 값을 보여주는 데모 화면을 추가합니다.
+- [x] 두 Target 선언 방식에 같은 Property 변화를 적용하는 데모 화면을 추가합니다.
 
 완료 기준: 카드 하나가 두 Motion을 선언한 순서대로 재생하고, 마지막 Property 값에서 멈춥니다.
 
@@ -46,6 +49,8 @@ description: Pulse의 구현 단계와 각 단계의 완료 기준을 관리합�
 - [x] 같은 Target에서 다시 재생할 때 이전 재생을 취소하고 처음부터 시작하는 정책을 정합니다.
 - [x] 최소 `cancel()` 동작을 설계하고 테스트합니다.
 - [x] 데모에서 재생 중 다시 Replay를 눌렀을 때 최신 재생만 남게 합니다.
+- [x] 기본 SwiftUI 사용 코드에서 `PulsePlayer` 상태 관리를 감춥니다.
+- [x] `PulseTarget.cancel()`로 Target 중심의 취소 API를 제공합니다.
 
 `pause`, `resume`, `seek`는 시간 진행 상태를 별도로 모델링해야 하므로 실제 필요 사례가 생길 때 추가합니다.
 

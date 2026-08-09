@@ -1,0 +1,235 @@
+import SwiftUI
+import Testing
+@testable import Pulse
+
+#if os(macOS)
+import AppKit
+#endif
+
+struct PulseTargetTests {
+    @Test("PulseTarget은 직접 생성 방식과 프로퍼티 래퍼 방식을 모두 지원한다")
+    @MainActor
+    func targetSupportsBothDeclarationStyles() {
+        let explicitView = ExplicitTargetFixture()
+        let managedView = ManagedTargetFixture()
+
+        #expect(explicitView.targetID == TargetID("explicit-target"))
+        #expect(managedView.targetID == TargetID("managed-target"))
+    }
+
+    @Test("자동으로 생성한 PulseTarget은 서로 다른 식별자를 가진다")
+    @MainActor
+    func generatedTargetsHaveDistinctIDs() {
+        let first = PulseTarget()
+        let second = PulseTarget()
+
+        #expect(first.id != second.id)
+    }
+
+#if os(macOS)
+    @Test("두 선언 방식은 View를 다시 그려도 Target 식별자를 유지한다")
+    @MainActor
+    func targetIdentitySurvivesViewUpdates() async throws {
+        let explicitRecorder = TargetIdentityRecorder()
+        let explicitHost = NSHostingView(
+            rootView: ExplicitTargetLifecycleFixture(recorder: explicitRecorder)
+        )
+        explicitHost.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+        explicitHost.layoutSubtreeIfNeeded()
+
+        explicitRecorder.revision += 1
+        try await Task.sleep(for: .milliseconds(20))
+        explicitHost.layoutSubtreeIfNeeded()
+
+        let managedRecorder = TargetIdentityRecorder()
+        let managedHost = NSHostingView(
+            rootView: ManagedTargetLifecycleFixture(recorder: managedRecorder)
+        )
+        managedHost.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+        managedHost.layoutSubtreeIfNeeded()
+
+        managedRecorder.revision += 1
+        try await Task.sleep(for: .milliseconds(20))
+        managedHost.layoutSubtreeIfNeeded()
+
+        #expect(explicitRecorder.ids.count >= 2)
+        #expect(Set(explicitRecorder.ids).count == 1)
+        #expect(managedRecorder.ids.count >= 2)
+        #expect(Set(managedRecorder.ids).count == 1)
+    }
+#endif
+
+    @Test("Motion Builder는 선언한 Motion 순서를 보존한다")
+    @MainActor
+    func motionBuilderPreservesDeclarationOrder() {
+        let target = PulseTarget(id: TargetID("hero-card"))
+        let appear = Motion(
+            properties: [.opacity(from: 0, to: 1)],
+            easing: .bezier(.ease),
+            duration: 0.25
+        )
+        let settle = Motion(
+            properties: [.scale(from: 1.05, to: 1)],
+            easing: .spring(.basic)
+        )
+
+        let pulse = Pulse(target: target) {
+            appear
+            settle
+        }
+
+        #expect(pulse.target == target.id)
+        #expect(pulse.motions == [appear, settle])
+    }
+
+    @Test("Target과 연결한 Pulse는 별도 Player 없이 재생된다")
+    @MainActor
+    func boundPulsePlaysWithoutPublicPlayer() async throws {
+        let target = PulseTarget(id: TargetID("hero-card"))
+        let pulse = Pulse(target: target) {
+            Motion(
+                properties: [.opacity(from: 0.2, to: 0.8)],
+                easing: .bezier(.ease),
+                duration: 0.01,
+                delay: 0.01
+            )
+        }
+
+        try pulse.play()
+
+        #expect(target.values.opacity == 0.2)
+        #expect(target.isPlaying)
+
+        try await Task.sleep(for: .milliseconds(40))
+
+        #expect(target.values.opacity == 0.8)
+        #expect(!target.isPlaying)
+    }
+
+    @Test("PulseTarget은 연결된 재생을 직접 취소한다")
+    @MainActor
+    func targetCancelsBoundPlayback() async throws {
+        let target = PulseTarget(id: TargetID("hero-card"))
+        let pulse = Pulse(target: target) {
+            Motion(
+                properties: [.scale(from: 0.8, to: 1)],
+                easing: .bezier(.ease),
+                duration: 0.01,
+                delay: 0.1
+            )
+        }
+
+        try pulse.play()
+        target.cancel()
+
+        try await Task.sleep(for: .milliseconds(130))
+
+        #expect(target.values.scale == 0.8)
+        #expect(!target.isPlaying)
+    }
+
+    @Test("생명주기가 끝난 Target에 연결된 Pulse는 재생할 수 없다")
+    @MainActor
+    func pulseRejectsReleasedTarget() {
+        var target: PulseTarget? = PulseTarget(id: TargetID("hero-card"))
+        let pulse = Pulse(target: target!) {
+            Motion(
+                properties: [.opacity(from: 0, to: 1)],
+                easing: .spring(.quick)
+            )
+        }
+
+        target = nil
+
+        #expect(throws: PulsePlaybackError.releasedTarget(TargetID("hero-card"))) {
+            try pulse.play()
+        }
+    }
+
+    @Test("TargetID만 가진 Pulse는 직접 재생할 수 없다")
+    @MainActor
+    func unboundPulseRejectsDirectPlayback() {
+        let pulse = Pulse(
+            target: TargetID("hero-card"),
+            motions: [
+                Motion(
+                    properties: [.opacity(from: 0, to: 1)],
+                    easing: .spring(.quick)
+                )
+            ]
+        )
+
+        #expect(throws: PulsePlaybackError.unboundTarget(TargetID("hero-card"))) {
+            try pulse.play()
+        }
+    }
+}
+
+@MainActor
+private struct ExplicitTargetFixture: View {
+    @State private var heroCardTarget = PulseTarget(
+        id: TargetID("explicit-target")
+    )
+
+    var targetID: TargetID {
+        heroCardTarget.id
+    }
+
+    var body: some View {
+        Color.clear
+            .pulseTarget(heroCardTarget)
+    }
+}
+
+@MainActor
+private struct ManagedTargetFixture: View {
+    @PulseTarget(id: TargetID("managed-target"))
+    private var heroCardTarget
+
+    var targetID: TargetID {
+        heroCardTarget.id
+    }
+
+    var body: some View {
+        Color.clear
+            .pulseTarget(heroCardTarget)
+    }
+}
+
+#if os(macOS)
+@MainActor
+private final class TargetIdentityRecorder: ObservableObject {
+    @Published var revision = 0
+    private(set) var ids: [TargetID] = []
+
+    func record(_ id: TargetID) {
+        ids.append(id)
+    }
+}
+
+@MainActor
+private struct ExplicitTargetLifecycleFixture: View {
+    @ObservedObject var recorder: TargetIdentityRecorder
+    @State private var target = PulseTarget()
+
+    var body: some View {
+        recorder.record(target.id)
+
+        return Text(String(recorder.revision))
+            .pulseTarget(target)
+    }
+}
+
+@MainActor
+private struct ManagedTargetLifecycleFixture: View {
+    @ObservedObject var recorder: TargetIdentityRecorder
+    @PulseTarget private var target
+
+    var body: some View {
+        recorder.record(target.id)
+
+        return Text(String(recorder.revision))
+            .pulseTarget(target)
+    }
+}
+#endif

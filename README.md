@@ -144,7 +144,7 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 }
 ```
 
-`MotionValues`는 `motionValues(_:)`로 SwiftUI View에 적용할 수 있습니다. `PulseTarget`은 값을 SwiftUI 상태로 보관하고, `PulsePlayer`는 `PulseSchedule`에 맞춰 값을 순차 재생합니다.
+`MotionValues`는 `motionValues(_:)`로 SwiftUI View에 직접 적용할 수 있습니다. 이 API는 Renderer를 직접 구성할 때 사용하는 저수준 API입니다.
 
 `MotionValues`는 `MotionProperty`의 시작값과 끝값을 플랫폼과 독립적인 상태값으로 해석합니다. Motion에 없는 Property는 기존 값을 유지합니다.
 
@@ -160,21 +160,75 @@ RoundedRectangle(cornerRadius: 16)
 
 ## SwiftUI에서 Pulse 재생하기
 
-`PulseTarget`은 View가 관찰할 대상 상태이고, `PulsePlayer`는 Target마다 실행 중인 Pulse를 하나만 유지합니다. 같은 Target에 다시 재생을 요청하면 이전 재생을 취소하고 새 Motion의 시작값부터 다시 실행합니다.
+`PulseTarget`은 View가 아닙니다. Pulse와 실제 View를 연결하는 상태 핸들입니다. `pulseTarget(_:)` modifier가 핸들의 현재 값을 관찰하고 View의 투명도, 크기, 위치에 적용합니다.
+
+기본 사용법은 `@PulseTarget`입니다. Pulse가 Target의 SwiftUI 생명주기를 관리합니다.
 
 ```swift
-@StateObject private var target = PulseTarget(id: TargetID("hero-card"))
-@StateObject private var player = PulsePlayer()
+struct HeroCardExample: View {
+    @PulseTarget private var heroCardTarget
 
-RoundedRectangle(cornerRadius: 16)
-    .motionValues(target.values)
+    private let entrance = Motion(
+        properties: [
+            .opacity(from: 0, to: 1),
+            .translateY(from: 16, to: 0)
+        ],
+        easing: .spring(.basic)
+    )
 
-Button("Replay") {
-    try? player.play(pulse, on: target)
+    var body: some View {
+        VStack(spacing: 24) {
+            RoundedRectangle(cornerRadius: 16)
+                .fill(.blue)
+                .frame(width: 220, height: 120)
+                .pulseTarget(heroCardTarget)
+
+            Button("Replay") {
+                try? Pulse(target: heroCardTarget) {
+                    entrance
+                }
+                .play()
+            }
+        }
+    }
 }
 ```
 
-재생하지 않은 Motion만 멈추려면 `player.cancel(target: target.id)`를 호출하세요. 이미 View에 적용한 값은 유지합니다.
+Target 생명주기를 코드에 직접 드러내고 싶다면 `@State`로 같은 핸들을 보관할 수 있습니다.
+
+```swift
+@State private var heroCardTarget = PulseTarget()
+```
+
+선언 이후의 코드는 같습니다.
+
+```swift
+HeroCard()
+    .pulseTarget(heroCardTarget)
+
+Button("Replay") {
+    try? Pulse(target: heroCardTarget) {
+        entrance
+        settle
+    }
+    .play()
+}
+```
+
+자동 식별자 대신 안정적인 이름이 필요하면 두 방식 모두 `TargetID`를 전달할 수 있습니다.
+
+```swift
+@State private var heroCardTarget = PulseTarget(
+    id: TargetID("hero-card")
+)
+```
+
+```swift
+@PulseTarget(id: TargetID("hero-card"))
+private var heroCardTarget
+```
+
+같은 Target에 다시 `play()`하면 이전 재생을 취소하고 첫 Motion의 시작값부터 실행합니다. 재생하지 않은 Motion을 멈추려면 `heroCardTarget.cancel()`을 호출하세요. 이미 View에 적용한 값은 유지합니다.
 
 ## `Pulse`의 재생 시간 해석하기
 
@@ -189,6 +243,8 @@ let pulse = Pulse(
 let schedule = try pulse.makeSchedule()
 ```
 
+`TargetID` initializer는 플랫폼 Renderer가 Target을 직접 연결할 때 사용하는 저수준 API입니다. 이 방식으로 만든 Pulse는 `makeSchedule()`로 해석할 수 있지만 `play()`로 직접 재생할 수는 없습니다. SwiftUI에서 직접 재생하려면 `PulseTarget` initializer를 사용하세요.
+
 Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간을 사용합니다. Motion의 `delay`는 앞 Motion이 끝난 뒤 적용합니다. Property가 비어 있거나 Delay가 음수이거나 재생 시간이 0 이하이면 시간표를 만들 때 오류가 발생합니다.
 
 ## 데모에서 움직임 비교하기
@@ -200,7 +256,7 @@ Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간�
 - 모든 이징 토큰을 한눈에 보여주는 카탈로그
 - 같은 왕복 움직임에 Bezier 토큰을 적용한 예제
 - 같은 상태 변화에 Spring 토큰을 적용한 예제
-- 하나의 Pulse를 실제 `MotionValues`로 재생하는 예제
+- `@State + PulseTarget()`과 `@PulseTarget`에 같은 Pulse를 재생하는 예제
 
 ## 현재 구현 범위
 
@@ -213,6 +269,8 @@ Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간�
 | SwiftUI `Animation` 변환 | 지원 |
 | SwiftUI `MotionValues` 적용 | 지원 |
 | SwiftUI `Motion` 순차 재생과 취소 | 지원 |
+| `@PulseTarget`과 명시적 Target 선언 | 지원 |
+| Motion Builder와 직접 `play()` | 지원 |
 | 프리셋, 타임라인, 핵틱 | 예정 |
 
 ## 테스트 실행하기

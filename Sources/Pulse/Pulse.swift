@@ -14,16 +14,41 @@ public struct TargetID: Sendable, Hashable {
     }
 }
 
+/// Pulse에 포함할 Motion을 선언한 순서대로 모읍니다.
+@resultBuilder
+public enum MotionBuilder {
+    public static func buildExpression(_ expression: Motion) -> [Motion] {
+        [expression]
+    }
+
+    public static func buildBlock(_ components: [Motion]...) -> [Motion] {
+        components.flatMap { $0 }
+    }
+}
+
+/// 실제 Target이 연결되지 않은 Pulse를 직접 재생하려 할 때 발생하는 오류입니다.
+public enum PulsePlaybackError: Error, Equatable {
+    /// `TargetID`만으로 만든 Pulse에는 재생할 상태 Target이 연결되어 있지 않습니다.
+    case unboundTarget(TargetID)
+
+    /// Pulse에 연결했던 Target의 생명주기가 끝났습니다.
+    case releasedTarget(TargetID)
+}
+
 /// 하나의 대상에 순서대로 적용할 Motion 묶음입니다.
 ///
-/// `Pulse`는 재생할 대상과 Motion의 선언 순서를 보존합니다. 실제 재생은 이후
-/// 플랫폼별 Renderer가 담당합니다.
+/// `Pulse`는 재생할 대상과 Motion의 선언 순서를 보존합니다. `TargetID`로 만든 Pulse는
+/// 플랫폼 Renderer가 실행하고, `PulseTarget`으로 만든 Pulse는 `play()`로 직접 실행합니다.
 public struct Pulse: Hashable {
+    typealias Playback = @MainActor (Pulse) throws -> Void
+
     /// Motion을 적용할 대상의 식별자입니다.
     public let target: TargetID
 
     /// 선언한 순서대로 재생할 Motion 목록입니다.
     public let motions: [Motion]
+
+    private let playback: Playback?
 
     /// 새로운 Pulse를 만듭니다.
     ///
@@ -33,5 +58,52 @@ public struct Pulse: Hashable {
     public init(target: TargetID, motions: [Motion]) {
         self.target = target
         self.motions = motions
+        self.playback = nil
+    }
+
+    /// Motion을 선언한 순서대로 모아 새로운 Pulse를 만듭니다.
+    ///
+    /// - Parameters:
+    ///   - target: Motion을 적용할 대상의 식별자입니다.
+    ///   - motions: 선언 순서를 보존하는 Motion Builder입니다.
+    public init(
+        target: TargetID,
+        @MotionBuilder motions: () -> [Motion]
+    ) {
+        self.init(target: target, motions: motions())
+    }
+
+    init(
+        target: TargetID,
+        motions: [Motion],
+        playback: @escaping Playback
+    ) {
+        self.target = target
+        self.motions = motions
+        self.playback = playback
+    }
+
+    /// 연결된 Target에서 Pulse를 재생합니다.
+    ///
+    /// `PulseTarget`으로 만든 Pulse만 직접 재생할 수 있습니다. `TargetID`로 만든 Pulse는
+    /// 플랫폼 Renderer 또는 `PulsePlayer`에 전달해야 합니다.
+    ///
+    /// - Throws: Target이 연결되지 않았거나 시간표를 만들 수 없을 때 오류를 던집니다.
+    @MainActor
+    public func play() throws {
+        guard let playback else {
+            throw PulsePlaybackError.unboundTarget(target)
+        }
+
+        try playback(self)
+    }
+
+    public static func == (lhs: Pulse, rhs: Pulse) -> Bool {
+        lhs.target == rhs.target && lhs.motions == rhs.motions
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(target)
+        hasher.combine(motions)
     }
 }

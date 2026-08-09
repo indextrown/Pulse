@@ -10,27 +10,27 @@ import Pulse
 
 @MainActor
 struct PulsePreviewView: View {
-    @StateObject private var player = PulsePlayer()
-    @StateObject private var target = PulseTarget(id: TargetID("hero-card"))
+    @State private var explicitTarget = PulseTarget(
+        id: TargetID("explicit-hero-card")
+    )
 
-    private let pulse = Pulse(
-        target: TargetID("hero-card"),
-        motions: [
-            Motion(
-                properties: [
-                    .opacity(from: 0, to: 1),
-                    .scale(from: 0.92, to: 1.05),
-                    .translateY(from: 28, to: 0)
-                ],
-                easing: .bezier(.out),
-                duration: 0.35,
-                delay: 0.1
-            ),
-            Motion(
-                properties: [.scale(from: 1.05, to: 1)],
-                easing: .spring(.basic)
-            )
-        ]
+    @PulseTarget(id: TargetID("managed-hero-card"))
+    private var managedTarget
+
+    private let entrance = Motion(
+        properties: [
+            .opacity(from: 0, to: 1),
+            .scale(from: 0.92, to: 1.05),
+            .translateY(from: 28, to: 0)
+        ],
+        easing: .bezier(.out),
+        duration: 0.35,
+        delay: 0.1
+    )
+
+    private let settle = Motion(
+        properties: [.scale(from: 1.05, to: 1)],
+        easing: .spring(.basic)
     )
 
     var body: some View {
@@ -41,22 +41,22 @@ struct PulsePreviewView: View {
                         .font(.title2.bold())
                         .foregroundStyle(.white)
 
-                    Text("hero-card의 두 Motion을 선언한 순서대로 재생합니다.")
+                    Text("두 Target 선언 방식에 같은 Motion을 재생합니다.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.7))
                 }
 
-                RoundedRectangle(cornerRadius: 28)
-                    .fill(.blue.gradient)
-                    .frame(width: 220, height: 144)
-                    .overlay(alignment: .bottomLeading) {
-                        Text("hero-card")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .padding(20)
-                    }
-                    .motionValues(target.values)
-                    .frame(maxWidth: .infinity, minHeight: 220)
+                targetPreview(
+                    title: "@State + PulseTarget()",
+                    target: explicitTarget,
+                    color: .blue
+                )
+
+                targetPreview(
+                    title: "@PulseTarget",
+                    target: managedTarget,
+                    color: .purple
+                )
             }
             .padding(28)
         }
@@ -76,7 +76,40 @@ struct PulsePreviewView: View {
         }
     }
 
+    private func targetPreview(
+        title: String,
+        target: PulseTarget,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.caption.monospaced())
+                .foregroundStyle(.white.opacity(0.7))
+
+            RoundedRectangle(cornerRadius: 24)
+                .fill(color.gradient)
+                .frame(width: 220, height: 112)
+                .overlay(alignment: .bottomLeading) {
+                    Text("hero-card")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(18)
+                }
+                .pulseTarget(target)
+                .frame(maxWidth: .infinity, minHeight: 150)
+        }
+    }
+
     private func playPulse() {
-        try? player.play(pulse, on: target)
+        playPulse(on: explicitTarget)
+        playPulse(on: managedTarget)
+    }
+
+    private func playPulse(on target: PulseTarget) {
+        try? Pulse(target: target) {
+            entrance
+            settle
+        }
+        .play()
     }
 }

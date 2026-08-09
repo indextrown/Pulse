@@ -1,0 +1,137 @@
+import Combine
+import Foundation
+import SwiftUI
+
+/// Pulse와 SwiftUI View를 연결하는 상태 핸들입니다.
+///
+/// `PulseTarget`은 View 자체를 보관하지 않습니다. Target의 식별자와 현재
+/// `MotionValues`를 내부 저장소에 유지하고, `pulseTarget(_:)`이 이 값을 실제 View에
+/// 적용합니다.
+///
+/// SwiftUI가 생명주기를 관리하게 하려면 프로퍼티 래퍼로 선언합니다.
+///
+/// ```swift
+/// @PulseTarget private var heroCardTarget
+/// ```
+///
+/// 생명주기를 직접 드러내려면 `@State`와 함께 같은 핸들을 만들 수 있습니다.
+///
+/// ```swift
+/// @State private var heroCardTarget = PulseTarget()
+/// ```
+@MainActor
+@propertyWrapper
+public struct PulseTarget: DynamicProperty {
+    @State private var storage: PulseTargetStorage
+
+    /// 자동으로 생성한 식별자를 사용하는 Target을 만듭니다.
+    ///
+    /// - Parameter values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
+    public init(values: MotionValues = MotionValues()) {
+        self.init(
+            id: TargetID(UUID().uuidString),
+            values: values
+        )
+    }
+
+    /// 명시적인 식별자를 사용하는 Target을 만듭니다.
+    ///
+    /// - Parameters:
+    ///   - id: 시간표와 재생기가 Target을 구분할 식별자입니다.
+    ///   - values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
+    public init(
+        id: TargetID,
+        values: MotionValues = MotionValues()
+    ) {
+        _storage = State(
+            initialValue: PulseTargetStorage(id: id, values: values)
+        )
+    }
+
+    /// 프로퍼티 래퍼와 직접 생성 방식에서 동일한 Target 핸들을 반환합니다.
+    public var wrappedValue: PulseTarget {
+        self
+    }
+
+    /// Target의 안정적인 식별자입니다.
+    public var id: TargetID {
+        storage.id
+    }
+
+    /// 현재 View에 적용할 Motion 값입니다.
+    public var values: MotionValues {
+        storage.values
+    }
+
+    /// 아직 적용하지 않은 Motion을 취소합니다.
+    ///
+    /// 이미 View에 적용한 값은 유지합니다.
+    public func cancel() {
+        storage.cancel()
+    }
+
+    /// Target이 현재 재생 중인지 반환합니다.
+    public var isPlaying: Bool {
+        storage.isPlaying
+    }
+
+    var resolvedStorage: PulseTargetStorage {
+        storage
+    }
+}
+
+@MainActor
+final class PulseTargetStorage: ObservableObject {
+    let id: TargetID
+    @Published private(set) var values: MotionValues
+    let player = PulsePlayer()
+    private weak var activePlayer: PulsePlayer?
+
+    init(id: TargetID, values: MotionValues) {
+        self.id = id
+        self.values = values
+    }
+
+    func reset(using motion: Motion) {
+        applyWithoutAnimation { values in
+            values = MotionValues()
+            values.applyStartValues(of: motion)
+        }
+    }
+
+    func applyStartValues(of motion: Motion) {
+        applyWithoutAnimation { values in
+            values.applyStartValues(of: motion)
+        }
+    }
+
+    func applyEndValues(of motion: Motion) {
+        values.applyEndValues(of: motion)
+    }
+
+    func activate(_ player: PulsePlayer) {
+        guard activePlayer !== player else {
+            return
+        }
+
+        activePlayer?.cancel(target: id)
+        activePlayer = player
+    }
+
+    func cancel() {
+        activePlayer?.cancel(target: id)
+    }
+
+    var isPlaying: Bool {
+        activePlayer?.isPlaying(target: id) ?? false
+    }
+
+    private func applyWithoutAnimation(_ update: (inout MotionValues) -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+
+        withTransaction(transaction) {
+            update(&values)
+        }
+    }
+}

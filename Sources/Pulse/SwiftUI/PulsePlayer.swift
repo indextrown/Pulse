@@ -8,55 +8,6 @@
 import Combine
 import SwiftUI
 
-/// SwiftUI에서 Pulse를 적용할 식별 가능한 상태 대상입니다.
-///
-/// `PulseTarget`은 `TargetID`와 해당 Target의 `MotionValues`를 함께 보관합니다.
-/// View에는 `motionValues(_:)`로 `values`를 적용하고, 재생은 `PulsePlayer`에 맡깁니다.
-@MainActor
-public final class PulseTarget: ObservableObject {
-    /// Player가 Target을 구분하는 안정적인 식별자입니다.
-    public let id: TargetID
-
-    /// 현재 View에 적용할 Motion 값입니다.
-    @Published public private(set) var values: MotionValues
-
-    /// 새로운 SwiftUI 재생 대상을 만듭니다.
-    ///
-    /// - Parameters:
-    ///   - id: Pulse가 연결할 대상 식별자입니다.
-    ///   - values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
-    public init(id: TargetID, values: MotionValues = MotionValues()) {
-        self.id = id
-        self.values = values
-    }
-
-    func reset(using motion: Motion) {
-        applyWithoutAnimation { values in
-            values = MotionValues()
-            values.applyStartValues(of: motion)
-        }
-    }
-
-    func applyStartValues(of motion: Motion) {
-        applyWithoutAnimation { values in
-            values.applyStartValues(of: motion)
-        }
-    }
-
-    func applyEndValues(of motion: Motion) {
-        values.applyEndValues(of: motion)
-    }
-
-    private func applyWithoutAnimation(_ update: (inout MotionValues) -> Void) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            update(&values)
-        }
-    }
-}
-
 /// Pulse와 PulseTarget의 식별자가 일치하지 않을 때 발생하는 오류입니다.
 public enum PulsePlayerError: Error, Equatable {
     /// 재생하려는 Pulse의 대상과 SwiftUI 대상이 다릅니다.
@@ -85,6 +36,10 @@ public final class PulsePlayer: ObservableObject {
     ///   - target: Pulse의 `TargetID`와 일치하는 SwiftUI 대상입니다.
     /// - Throws: Pulse 시간표를 만들 수 없거나 Target 식별자가 다를 때 오류를 던집니다.
     public func play(_ pulse: Pulse, on target: PulseTarget) throws {
+        try play(pulse, on: target.resolvedStorage)
+    }
+
+    func play(_ pulse: Pulse, on target: PulseTargetStorage) throws {
         guard pulse.target == target.id else {
             throw PulsePlayerError.targetMismatch(
                 pulseTarget: pulse.target,
@@ -94,6 +49,7 @@ public final class PulsePlayer: ObservableObject {
 
         let schedule = try pulse.makeSchedule()
 
+        target.activate(self)
         cancel(target: target.id)
 
         guard let firstMotion = schedule.motions.first else {
@@ -129,7 +85,7 @@ public final class PulsePlayer: ObservableObject {
 
     private func run(
         _ schedule: PulseSchedule,
-        on target: PulseTarget,
+        on target: PulseTargetStorage,
         playbackID: UUID
     ) async {
         var previousEndTime: TimeInterval = 0
