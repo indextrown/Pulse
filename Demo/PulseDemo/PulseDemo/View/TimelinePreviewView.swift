@@ -31,10 +31,10 @@ struct TimelinePreviewView: View {
     private let titleEntrance = Motion(
         properties: [
             .opacity(from: 0, to: 1),
-            .translateY(from: 6, to: 0)
+            .translateY(from: 8, to: 0)
         ],
         easing: .bezier(.out),
-        duration: 0.25
+        duration: 0.20
     )
 
     private let cardEntrance = Motion(
