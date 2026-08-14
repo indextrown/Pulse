@@ -90,6 +90,14 @@ struct ContentView: View {
                         shape: Color.mint.gradient
                     )
                 }
+
+                NavigationLink(value: DemoDestination.liquidGlassIsolation) {
+                    CustomLabel(
+                        title: "Liquid Glass Isolation",
+                        caption: "Push 중 투명도·위치 애니메이션을 조합별로 비교합니다.",
+                        shape: Color.pink.gradient
+                    )
+                }
             }
             .navigationTitle("Pulse Demo")
             .navigationDestination(for: DemoDestination.self) { destination in
@@ -123,6 +131,9 @@ struct ContentView: View {
 
                 case .parallelSuccessTimeline:
                     SuccessTimelineView(playbackStyle: .parallelWithDelay)
+
+                case .liquidGlassIsolation:
+                    LiquidGlassIsolationView()
                 }
             }
         }
@@ -162,6 +173,7 @@ private enum DemoDestination: Hashable {
     case parallelTimelinePreview
     case successTimeline
     case parallelSuccessTimeline
+    case liquidGlassIsolation
 }
 
 #Preview {

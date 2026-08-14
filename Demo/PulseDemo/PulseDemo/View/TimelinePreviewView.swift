@@ -34,7 +34,7 @@ struct TimelinePreviewView: View {
             .translateY(from: 8, to: 0)
         ],
         easing: .bezier(.out),
-        duration: 0.20
+        duration: 0.60
     )
 
     private let cardEntrance = Motion(
