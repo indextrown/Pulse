@@ -150,13 +150,12 @@ final class PlaybackSessionRegistry {
 
     /// 실패한 Session과 Lease를 정리합니다.
     func fail(sessionID: PlaybackSessionID) {
-        guard let session = sessionsByID[sessionID] else {
+        guard let session = sessionsByID.removeValue(forKey: sessionID) else {
             return
         }
 
         releaseLeases(ownedBy: session)
         session.fail()
-        sessionsByID.removeValue(forKey: sessionID)
     }
 
     /// 해제된 Target을 실행 대상에서 제거하고 Target이 없으면 Session을 취소합니다.
@@ -194,9 +193,9 @@ final class PlaybackSessionRegistry {
     }
 
     private func terminateCancelled(_ session: PlaybackSession) {
+        sessionsByID.removeValue(forKey: session.id)
         releaseLeases(ownedBy: session)
         session.cancel()
-        sessionsByID.removeValue(forKey: session.id)
     }
 
     private func releaseLeases(ownedBy session: PlaybackSession) {

@@ -20,6 +20,9 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
     private(set) var values: MotionValues
 
     @ObservationIgnored
+    let requiresInitialPresentationBarrier: Bool
+
+    @ObservationIgnored
     private(set) var activeLease: TargetLease?
 
     @ObservationIgnored
@@ -44,6 +47,7 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
     ) {
         self.id = id
         self.values = values
+        self.requiresInitialPresentationBarrier = waitsForInitialPresentation
         isReadyForPlayback = !waitsForInitialPresentation
     }
 
@@ -149,6 +153,11 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
 
     func applyEndValues(of motion: Motion) {
         values.applyEndValues(of: motion)
+    }
+
+    /// Renderer가 한 Motion 경계에서 완성한 값을 한 번에 기록합니다.
+    func setValues(_ values: MotionValues) {
+        self.values = values
     }
 
     func activate(_ session: any PulsePlaybackSession) {

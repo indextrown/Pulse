@@ -112,10 +112,15 @@ public struct Pulse: Hashable {
                     try playback(self)
                 },
                 runtimeV2: {
-                    throw PlaybackRuntimeSelectionError.unavailable(.runtimeV2)
+                    _ = try PlaybackRuntime.shared.play(
+                        definition: PlaybackDefinitionSnapshot(pulse: self),
+                        bindings: TargetBindingSnapshot(pulse: self)
+                    )
                 }
             )
         } catch PulsePlaybackFailure.releasedTarget {
+            return
+        } catch PlaybackRuntimeError.binding(.releasedTarget) {
             return
         } catch {
             assertionFailure("Pulse.play() failed: \(error)")

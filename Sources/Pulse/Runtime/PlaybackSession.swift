@@ -49,6 +49,7 @@ final class PlaybackSession {
 
     private(set) var state = PlaybackSessionState.created
     private var leasesByTargetID: [TargetID: TargetLease] = [:]
+    private var startupTask: Task<Void, Never>?
     private var schedulerHandle: (any PlaybackSchedulingHandle)?
 
     init(
@@ -104,6 +105,18 @@ final class PlaybackSession {
         schedulerHandle = handle
     }
 
+    /// Presentation 준비를 기다리는 시작 Task를 정확히 한 번 보관합니다.
+    func attachStartupTask(_ task: Task<Void, Never>) {
+        precondition(!state.isTerminal)
+        precondition(startupTask == nil)
+        startupTask = task
+    }
+
+    /// Scheduler로 실행 소유권을 넘긴 뒤 시작 Task 참조를 해제합니다.
+    func startupDidFinish() {
+        startupTask = nil
+    }
+
     func transition(to newState: PlaybackSessionState) throws {
         guard state != newState else {
             return
@@ -122,12 +135,15 @@ final class PlaybackSession {
         }
 
         state = .cancelled
+        startupTask?.cancel()
+        startupTask = nil
         schedulerHandle?.cancel()
         schedulerHandle = nil
     }
 
     func finish() throws {
         try transition(to: .finished)
+        startupTask = nil
         schedulerHandle = nil
     }
 
@@ -137,6 +153,8 @@ final class PlaybackSession {
         }
 
         state = .failed
+        startupTask?.cancel()
+        startupTask = nil
         schedulerHandle?.cancel()
         schedulerHandle = nil
     }
