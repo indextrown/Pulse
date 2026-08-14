@@ -145,12 +145,13 @@ public struct PulseTarget: DynamicProperty {
     ///
     /// 이미 View에 적용한 값은 유지합니다.
     public func cancel() {
+        PlaybackRuntime.shared.cancel(target: storage)
         storage.cancel()
     }
 
     /// Target이 현재 재생 중인지 반환합니다.
     public var isPlaying: Bool {
-        storage.isPlaying
+        PlaybackRuntime.shared.isPlaying(target: storage) || storage.isPlaying
     }
 
     var resolvedStorage: SwiftUITargetStore {

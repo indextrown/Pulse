@@ -57,7 +57,7 @@ public extension Timeline {
                     try playUsingLegacyRuntime()
                 },
                 runtimeV2: {
-                    throw PlaybackRuntimeSelectionError.unavailable(.runtimeV2)
+                    try playUsingRuntimeV2()
                 }
             )
         } catch TimelinePlaybackError.releasedTarget {
@@ -69,6 +69,22 @@ public extension Timeline {
 }
 
 private extension Timeline {
+    @MainActor
+    func playUsingRuntimeV2() throws {
+        do {
+            _ = try PlaybackRuntime.shared.play(
+                definition: PlaybackDefinitionSnapshot(timeline: self),
+                bindings: TargetBindingSnapshot(timeline: self)
+            )
+        } catch PlaybackRuntimeError.compilation(let error) {
+            throw TimelinePlaybackError.invalidSchedule(
+                error.timelineScheduleError
+            )
+        } catch PlaybackRuntimeError.binding(let error) {
+            throw error.timelinePlaybackError
+        }
+    }
+
     @MainActor
     func playUsingLegacyRuntime() throws {
         let plan = try TimelinePlaybackPlan(timeline: self)
@@ -104,6 +120,20 @@ private extension Timeline {
 
     var pulses: [Pulse] {
         nodes.flatMap(\.pulses)
+    }
+}
+
+private extension TargetBindingResolutionError {
+    var timelinePlaybackError: TimelinePlaybackError {
+        switch self {
+        case .missingBinding(let targetID):
+            .unboundTarget(targetID)
+        case .releasedTarget(let targetID):
+            .releasedTarget(targetID)
+        case .targetIDMismatch(let targetID, _),
+             .ambiguousBinding(let targetID):
+            .ambiguousTarget(targetID)
+        }
     }
 }
 

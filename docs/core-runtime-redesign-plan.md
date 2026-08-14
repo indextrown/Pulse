@@ -1013,7 +1013,7 @@ Sources/Pulse/
 | 03 | [Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md) | 절대 Deadline을 사용하는 Session당 단일 Scheduler 구현 | 02 | 완료 |
 | 04 | [Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md) | Target 생명주기, Session 소유권, Replay와 Cancel을 일관되게 관리 | 02 | 완료 |
 | 05 | [Presentation Gate](core-runtime-wbs/05-presentation-gate.md) | 초기 상태와 첫 Frame을 표시 주기 단위로 동기화 | 04 | 완료 |
-| 06 | [SwiftUI Runtime Integration](core-runtime-wbs/06-swiftui-runtime-integration.md) | 새 Compiler와 Runtime을 기존 SwiftUI 공개 API에 연결 | 03, 04, 05 | 예정 |
+| 06 | [SwiftUI Runtime Integration](core-runtime-wbs/06-swiftui-runtime-integration.md) | 새 Compiler와 Runtime을 기존 SwiftUI 공개 API에 연결 | 03, 04, 05 | 완료 |
 | 07 | [Performance와 Regression](core-runtime-wbs/07-performance-and-regression.md) | 복잡도, Task, 메모리, 시각 동작의 회귀 여부를 계측 | 06 | 예정 |
 | 08 | [Legacy Runtime 제거](core-runtime-wbs/08-legacy-runtime-removal.md) | 중복 재생 경로와 임시 Feature Switch 제거 | 07 | 예정 |
 | 09 | [문서와 Release 준비](core-runtime-wbs/09-documentation-and-release.md) | 코드·문서·Demo가 최종 Runtime을 같은 방식으로 설명 | 08 | 예정 |
@@ -1096,7 +1096,7 @@ Work Package를 완료하는 PR은 다음 항목을 함께 갱신합니다.
 
 ### 다음 작업
 
-[WBS-05 Presentation Gate](core-runtime-wbs/05-presentation-gate.md)까지 완료했습니다. 다음은 [WBS-06 SwiftUI Runtime Integration](core-runtime-wbs/06-swiftui-runtime-integration.md)에서 Compiler, Scheduler, Lease와 Presentation Gate를 기존 `Pulse.play()`, `Timeline.play()` 경로에 연결합니다. 이 단계에서 전체 첫 Motion 시작값을 Prime하고 Demo의 첫 진입, Replay와 재진입을 Runtime V2로 검증합니다.
+[WBS-06 SwiftUI Runtime Integration](core-runtime-wbs/06-swiftui-runtime-integration.md)까지 완료했습니다. 다음은 [WBS-07 Performance와 Regression](core-runtime-wbs/07-performance-and-regression.md)에서 Compiler 복잡도, Session당 Task 수, 같은 Batch의 시작 편차, Replay 정리와 Demo의 시각 동작을 계측합니다. 이 검증을 통과하기 전까지 패키지 기본 Runtime은 Legacy로 유지합니다.
 
 ## 롤백 전략
 

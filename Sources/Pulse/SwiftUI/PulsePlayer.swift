@@ -20,7 +20,8 @@ public enum PulsePlayerError: Error, Equatable {
 /// 멈추고 현재 값을 초기화하지 않습니다.
 @MainActor
 public final class PulsePlayer {
-    private let session = MotionPlaybackSession()
+    private var legacySession: MotionPlaybackSession?
+    private var targetReferences: [TargetID: PulsePlayerTargetReference] = [:]
 
     /// 새로운 Player를 만듭니다.
     public init() {}
@@ -45,27 +46,74 @@ public final class PulsePlayer {
             )
         }
 
-        let schedule = try pulse.makeSchedule()
-        let motions = schedule.motions.map {
-            PlaybackTrackMotion(
-                motion: $0.motion,
-                startTime: $0.startTime,
-                duration: $0.duration
-            )
-        }
+        targetReferences[target.id] = PulsePlayerTargetReference(store: target)
 
-        session.play(motions, on: target)
+        try PlaybackRuntimeSelector.run(
+            legacy: {
+                let schedule = try pulse.makeSchedule()
+                let motions = schedule.motions.map {
+                    PlaybackTrackMotion(
+                        motion: $0.motion,
+                        startTime: $0.startTime,
+                        duration: $0.duration
+                    )
+                }
+                let session = legacySession ?? MotionPlaybackSession()
+                legacySession = session
+                session.play(motions, on: target)
+            },
+            runtimeV2: {
+                do {
+                    _ = try PlaybackRuntime.shared.play(
+                        definition: PlaybackDefinitionSnapshot(pulse: pulse),
+                        bindings: TargetBindingSnapshot(
+                            entries: [
+                                .init(targetID: pulse.target, store: target),
+                            ]
+                        )
+                    )
+                } catch PlaybackRuntimeError.compilation(
+                    .invalidMotion(_, let scheduleError)
+                ) {
+                    throw scheduleError
+                }
+            }
+        )
     }
 
     /// Target에서 아직 적용하지 않은 Motion을 취소합니다.
     ///
     /// 이미 View에 적용한 `MotionValues`는 유지합니다.
     public func cancel(target: TargetID) {
-        session.cancel(target: target)
+        if let store = targetReferences[target]?.store {
+            PlaybackRuntime.shared.cancel(target: store)
+        }
+        legacySession?.cancel(target: target)
+        targetReferences.removeValue(forKey: target)
     }
 
     /// Target이 아직 재생 중인지 반환합니다.
     public func isPlaying(target: TargetID) -> Bool {
-        session.isPlaying(target: target)
+        if let store = targetReferences[target]?.store,
+           PlaybackRuntime.shared.isPlaying(target: store) {
+            return true
+        }
+
+        let isLegacyPlaying = legacySession?.isPlaying(target: target) ?? false
+
+        if !isLegacyPlaying {
+            targetReferences.removeValue(forKey: target)
+        }
+
+        return isLegacyPlaying
+    }
+}
+
+@MainActor
+private final class PulsePlayerTargetReference {
+    private(set) weak var store: SwiftUITargetStore?
+
+    init(store: SwiftUITargetStore) {
+        self.store = store
     }
 }

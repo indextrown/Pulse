@@ -22,6 +22,7 @@ public extension View {
 private struct PulseTargetModifier: ViewModifier {
     let storage: SwiftUITargetStore
     let requiresInitialPresentationBarrier: Bool
+    let usesLegacyInitialPresentationLayer: Bool
     @State private var isInitialPresentationReady: Bool
     @State private var mountToken = TargetMountToken()
 
@@ -32,14 +33,16 @@ private struct PulseTargetModifier: ViewModifier {
         self.storage = storage
         self.requiresInitialPresentationBarrier =
             requiresInitialPresentationBarrier
+        usesLegacyInitialPresentationLayer =
+            requiresInitialPresentationBarrier
+            && PlaybackRuntimeSelector.mode == .legacy
         _isInitialPresentationReady = State(
-            initialValue: !requiresInitialPresentationBarrier
+            initialValue: !usesLegacyInitialPresentationLayer
         )
     }
 
     func body(content: Content) -> some View {
-        content.motionValues(storage.values)
-            .opacity(isInitialPresentationReady ? 1 : 0)
+        targetContent(content)
             .onAppear {
                 SwiftUIPresentationGate.shared.mount(
                     store: storage,
@@ -54,8 +57,7 @@ private struct PulseTargetModifier: ViewModifier {
                 )
             }
             .task {
-                guard requiresInitialPresentationBarrier else {
-                    storage.markReadyForPlayback()
+                guard usesLegacyInitialPresentationLayer else {
                     return
                 }
 
@@ -74,5 +76,15 @@ private struct PulseTargetModifier: ViewModifier {
 
                 storage.markReadyForPlayback()
             }
+    }
+
+    @ViewBuilder
+    private func targetContent(_ content: Content) -> some View {
+        if usesLegacyInitialPresentationLayer {
+            content.motionValues(storage.values)
+                .opacity(isInitialPresentationReady ? 1 : 0)
+        } else {
+            content.motionValues(storage.values)
+        }
     }
 }
