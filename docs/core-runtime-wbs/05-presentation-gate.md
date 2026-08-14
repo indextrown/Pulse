@@ -259,9 +259,7 @@ Legacy 기본 경로가 유지되는 동안 파일은 남겨두고 WBS-08에서 
 ### 수정
 
 - `Sources/Pulse/SwiftUI/SwiftUITargetStore.swift`
-- `Sources/Pulse/SwiftUI/PulseTarget.swift`
 - `Sources/Pulse/SwiftUI/View+PulseTarget.swift`
-- WBS-04의 `PlaybackSession.swift`
 
 ### 삭제
 
@@ -274,35 +272,47 @@ WBS-08에서 다음 Legacy 파일과 필드를 삭제합니다.
 
 ## 구현 체크리스트
 
-- [ ] Target Store에 Presentation State와 Mount Token 추적을 추가합니다.
-- [ ] View modifier가 Mount와 Unmount를 Gate에 전달합니다.
-- [ ] 공유 `FrameBoundaryProvider`를 구현합니다.
-- [ ] Pending과 Ready Batch 상태를 구현합니다.
-- [ ] Frame 대기 중 새 Target을 다음 Batch로 분리합니다.
-- [ ] Session Readiness Counter와 중복 신호 방지를 구현합니다.
-- [ ] 재생 요청이 Mount보다 빠른 경로를 구현합니다.
-- [ ] Mount가 재생 요청보다 빠른 경로를 구현합니다.
-- [ ] Cancel, Unmount, Target 해제 정리를 구현합니다.
-- [ ] V2 경로에서 Navigation 전환 탐색과 추가 Opacity Gate를 사용하지 않습니다.
+- [x] Target Store에 Presentation State와 Mount Token 추적을 추가합니다.
+- [x] View modifier가 Mount와 Unmount를 Gate에 전달합니다.
+- [x] 공유 `FrameBoundaryProvider`를 구현합니다.
+- [x] Pending과 Ready Batch 상태를 구현합니다.
+- [x] Frame 대기 중 새 Target을 다음 Batch로 분리합니다.
+- [x] Session Readiness Counter와 중복 신호 방지를 구현합니다.
+- [x] 재생 요청이 Mount보다 빠른 경로를 구현합니다.
+- [x] Mount가 재생 요청보다 빠른 경로를 구현합니다.
+- [x] Cancel, Unmount, Target 해제 정리를 구현합니다.
+- [x] V2 Gate가 Navigation 전환 탐색과 추가 Opacity 상태를 소유하지 않게 합니다.
 
 ## 검증 체크리스트
 
-- [ ] `.visible` Target은 Mount 뒤 즉시 Ready입니다.
-- [ ] `.hidden` Target은 Mount 후 Frame 전까지 Ready가 아닙니다.
-- [ ] `.hidden` 초기 Opacity가 첫 `body`부터 0입니다.
+- [x] `.visible` Target은 Mount 뒤 즉시 Ready입니다.
+- [x] `.hidden` Target은 Mount 후 Frame 전까지 Ready가 아닙니다.
+- [x] `.hidden` 초기 Opacity가 첫 `body`부터 0입니다.
+- [x] 같은 표시 주기의 Target이 Frame Provider 호출 하나를 공유합니다.
+- [x] Frame 뒤 Batch의 모든 Target이 Ready가 됩니다.
+- [x] Frame 처리 중 등록한 Target은 다음 Batch에서 Ready가 됩니다.
+- [x] Unmount된 Target은 Ready로 전이하지 않습니다.
+- [x] 중복 Mount와 Unmount가 Store 상태를 잘못 초기화하지 않습니다.
+- [x] Cancel된 준비 Task의 Waiter가 남지 않습니다.
+- [x] Frame 대기 중 해제된 Store를 강하게 보관하지 않고 Waiter를 실패시킵니다.
+- [x] Ready Target의 Replay는 Frame을 다시 기다리지 않습니다.
+- [x] Target 10,000개의 중복 준비 신호를 Target당 한 번만 반영합니다.
+
+## WBS-06 통합 검증으로 이관
+
+다음 항목은 Gate 자체가 아니라 Renderer와 Runtime Orchestrator 연결이 필요하므로
+[WBS-06 SwiftUI Runtime Integration](06-swiftui-runtime-integration.md)에서 검증합니다.
+
 - [ ] Prime한 Scale과 Translate가 Animation 없이 먼저 적용됩니다.
-- [ ] 같은 표시 주기의 Target이 Frame Provider 호출 하나를 공유합니다.
-- [ ] Frame 뒤 Batch의 모든 Target이 Ready가 됩니다.
-- [ ] Frame 처리 중 등록한 Target은 다음 Batch에서 Ready가 됩니다.
-- [ ] Unmount된 Target은 Ready로 전이하지 않습니다.
-- [ ] 중복 Mount와 Unmount가 Store 상태를 잘못 초기화하지 않습니다.
-- [ ] Cancel된 Session의 Waiter가 남지 않습니다.
 - [ ] Root, NavigationStack, Sheet, Tab, 조건부 삽입에서 완성 상태가 먼저 보이지 않습니다.
 - [ ] Navigation 전환 완료를 기다리지 않고 다음 Frame부터 재생할 수 있습니다.
+- [ ] V2 공개 재생 경로에서 Legacy 준비용 추가 Opacity Layer를 사용하지 않습니다.
 
 ## Demo 확인 항목
 
-다음 화면에서 첫 진입, Replay, 뒤로 이동 후 재진입을 확인합니다.
+WBS-05에서는 Runtime V2를 공개 재생 경로에 연결하지 않으므로 Demo의 시각 동작은
+의도적으로 바뀌지 않습니다. WBS-06에서 다음 화면을 Runtime V2로 연결한 뒤 첫 진입,
+Replay, 뒤로 이동 후 재진입을 확인합니다.
 
 - Timeline Preview · Serial
 - Timeline Preview · Parallel
@@ -319,11 +329,12 @@ WBS-08에서 다음 Legacy 파일과 필드를 삭제합니다.
 
 ## 완료 조건
 
-- 최초 표시 준비가 Target별 화면 전환 탐색에 의존하지 않습니다.
+- Presentation Gate는 ViewController Tree나 화면 전환 Coordinator를 탐색하지 않습니다.
 - 같은 표시 주기의 Target이 Frame Waiter 하나를 공유합니다.
-- Target의 전체 첫 Motion 시작값이 Frame 전에 적용됩니다.
-- Session은 모든 필수 Target이 Ready일 때 한 번만 Scheduler를 시작합니다.
-- 현재 트러블슈팅 문서의 깜빡임 문제를 새 구조로 재현하고 해결할 수 있습니다.
+- Mount Token이 Unmount와 재진입 사이의 오래된 Frame 응답을 무효화합니다.
+- 준비 신호는 Target당 한 번만 반영하고 남은 Target 수가 0일 때 대기를 끝냅니다.
+- Cancel과 Target 해제 뒤 Waiter와 강한 Store 참조가 남지 않습니다.
+- Legacy 기본 경로와 공개 DSL Compile 계약이 유지됩니다.
 
 ## 롤백
 
@@ -331,6 +342,6 @@ Feature Switch가 Legacy일 때 기존 `PulseInitialPresentationBarrier`를 유�
 
 ## 미결정 사항
 
-- macOS Frame Boundary에 사용할 구체 API는 지원하는 최소 OS에서 동작과 해제 방식을 확인한 뒤 확정합니다.
-- 여러 Window 또는 Scene이 각자 Gate를 가져야 하는지 여부는 WBS-04 Runtime Coordinator 범위 결정과 함께 확정합니다.
+- macOS Frame Boundary는 최소 지원 버전인 macOS 14의 `NSScreen.displayLink`를 사용하고 한 Frame 뒤 즉시 해제합니다.
+- 첫 구현은 MainActor의 공유 Gate 하나를 사용합니다. 여러 Window나 서로 다른 Display에서 Gate를 분리할 필요가 있는지는 WBS-07 계측 결과로 결정합니다.
 - Layout 측정 결과가 필요한 Motion은 현재 범위에 없으므로 별도 Layout Readiness를 만들지 않습니다. 실제 Property 요구가 생기면 새 Work Package로 분리합니다.

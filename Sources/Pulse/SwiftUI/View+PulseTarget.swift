@@ -23,6 +23,7 @@ private struct PulseTargetModifier: ViewModifier {
     let storage: SwiftUITargetStore
     let requiresInitialPresentationBarrier: Bool
     @State private var isInitialPresentationReady: Bool
+    @State private var mountToken = TargetMountToken()
 
     init(
         storage: SwiftUITargetStore,
@@ -39,6 +40,19 @@ private struct PulseTargetModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.motionValues(storage.values)
             .opacity(isInitialPresentationReady ? 1 : 0)
+            .onAppear {
+                SwiftUIPresentationGate.shared.mount(
+                    store: storage,
+                    token: mountToken,
+                    requiresFrameBoundary: requiresInitialPresentationBarrier
+                )
+            }
+            .onDisappear {
+                SwiftUIPresentationGate.shared.unmount(
+                    store: storage,
+                    token: mountToken
+                )
+            }
             .task {
                 guard requiresInitialPresentationBarrier else {
                     storage.markReadyForPlayback()
