@@ -1009,7 +1009,7 @@ Sources/Pulse/
 | WBS | Work Package | 구현 결과 | 선행 작업 | 상태 |
 | --- | --- | --- | --- | --- |
 | 01 | [Contract와 Baseline](core-runtime-wbs/01-contract-and-baseline.md) | 공개 DSL과 Legacy 동작을 자동 회귀 기준으로 고정 | 없음 | 완료 |
-| 02 | [Playback Plan Compiler](core-runtime-wbs/02-playback-plan-compiler.md) | DSL을 결정론적인 불변 실행 계획으로 변환 | 01 | 예정 |
+| 02 | [Playback Plan Compiler](core-runtime-wbs/02-playback-plan-compiler.md) | DSL을 결정론적인 불변 실행 계획으로 변환 | 01 | 완료 |
 | 03 | [Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md) | 절대 Deadline을 사용하는 Session당 단일 Scheduler 구현 | 02 | 예정 |
 | 04 | [Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md) | Target 생명주기, Session 소유권, Replay와 Cancel을 일관되게 관리 | 02 | 예정 |
 | 05 | [Presentation Gate](core-runtime-wbs/05-presentation-gate.md) | 초기 상태와 첫 Frame을 표시 주기 단위로 동기화 | 04 | 예정 |
@@ -1096,7 +1096,7 @@ Work Package를 완료하는 PR은 다음 항목을 함께 갱신합니다.
 
 ### 다음 작업
 
-첫 구현 대상은 [WBS-01 Contract와 Baseline](core-runtime-wbs/01-contract-and-baseline.md)입니다. 이 단계에서 현재 45개 테스트, 공개 DSL Compile Fixture, Schedule Golden Data, Demo 영상과 초기 성능 수치를 고정한 뒤 새 Compiler 구현을 시작합니다. 앞 Work Package의 완료 조건을 통과하기 전에는 해당 결과에 의존하는 다음 Work Package를 시작하지 않습니다.
+[WBS-02 Playback Plan Compiler](core-runtime-wbs/02-playback-plan-compiler.md)가 완료되어 [WBS-03 Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md)와 [WBS-04 Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md)를 시작할 수 있습니다. 두 Work Package는 같은 `CompiledPlaybackPlan`을 사용하지만 서로 독립적으로 구현할 수 있습니다. WBS-05는 Target 소유권 계약에 의존하므로 WBS-04를 먼저 완료합니다.
 
 ## 롤백 전략
 

@@ -9,12 +9,12 @@ enum TimelinePlaybackError: Error, Equatable {
 
 @MainActor
 struct TimelinePlaybackPlan {
-    let schedule: TimelineSchedule
+    let compiledPlan: CompiledPlaybackPlan
     let targets: [TargetID: any PulsePlaybackTarget]
 
     init(timeline: Timeline) throws {
         do {
-            schedule = try timeline.makeSchedule()
+            compiledPlan = try timeline.makeCompiledPlaybackPlan()
         } catch let error as TimelineScheduleError {
             throw TimelinePlaybackError.invalidSchedule(error)
         }
@@ -73,13 +73,10 @@ private extension Timeline {
     func playUsingLegacyRuntime() throws {
         let plan = try TimelinePlaybackPlan(timeline: self)
         let session = MotionPlaybackSession()
-        let motionsByTarget = Dictionary(
-            grouping: plan.schedule.motions,
-            by: \.target
-        )
         var tracks: [PlaybackTargetTrack] = []
+        tracks.reserveCapacity(plan.compiledPlan.tracks.count)
 
-        for (targetID, resolvedMotions) in motionsByTarget {
+        for (targetID, compiledTrack) in plan.compiledPlan.tracks {
             guard let target = plan.targets[targetID] else {
                 assertionFailure(
                     "Timeline.play() could not resolve target: \(targetID.rawValue)"
@@ -87,11 +84,11 @@ private extension Timeline {
                 return
             }
 
-            let motions = resolvedMotions.map {
+            let motions = compiledTrack.motions.map {
                 PlaybackTrackMotion(
                     motion: $0.motion,
-                    startTime: $0.startTime,
-                    duration: $0.duration
+                    startTime: $0.startOffset.timeInterval,
+                    duration: $0.duration.timeInterval
                 )
             }
             tracks.append(

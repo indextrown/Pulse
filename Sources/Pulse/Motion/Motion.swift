@@ -34,10 +34,6 @@ public struct Motion: Hashable {
         duration: TimeInterval? = nil,
         delay: TimeInterval = 0
     ) {
-        if case .bezier = easing {
-            precondition(duration != nil, "Bezier Motion requires an explicit duration.")
-        }
-
         self.properties = properties
         self.easing = easing
         self.duration = duration

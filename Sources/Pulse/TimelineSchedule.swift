@@ -83,189 +83,52 @@ public extension Timeline {
     /// - Throws: 빈 묶음, 유효하지 않은 Stagger 간격, Pulse 오류 또는 Target 충돌이 있을 때
     ///   `TimelineScheduleError`를 던집니다.
     func makeSchedule() throws -> TimelineSchedule {
-        var resolver = TimelineResolver()
-        let result = try resolver.resolve(
-            .serial(nodes),
-            startTime: 0
-        )
-        let motions = result.motions.sorted {
-            if $0.startTime == $1.startTime {
-                return $0.declarationIndex < $1.declarationIndex
-            }
+        let plan = try makeCompiledPlaybackPlan()
 
-            return $0.startTime < $1.startTime
+        let motions = plan.startBatches.flatMap(\.motions).map {
+            ResolvedTimelineMotion(
+                target: $0.targetID,
+                motion: $0.motion,
+                startTime: $0.startOffset.timeInterval,
+                duration: $0.duration.timeInterval,
+                declarationIndex: $0.declarationIndex
+            )
         }
-
-        try validateConflicts(in: motions)
 
         return TimelineSchedule(motions: motions)
     }
 
-    private func validateConflicts(
-        in motions: [ResolvedTimelineMotion]
-    ) throws {
-        for firstIndex in motions.indices {
-            for secondIndex in motions.index(after: firstIndex)..<motions.endIndex {
-                let first = motions[firstIndex]
-                let second = motions[secondIndex]
-
-                guard first.target == second.target else {
-                    continue
-                }
-
-                let overlapStart = max(first.startTime, second.startTime)
-                let overlapEnd = min(first.endTime, second.endTime)
-
-                guard overlapStart < overlapEnd else {
-                    continue
-                }
-
-                throw TimelineScheduleError.conflictingMotions(
-                    target: first.target,
-                    firstDeclarationIndex: min(
-                        first.declarationIndex,
-                        second.declarationIndex
-                    ),
-                    secondDeclarationIndex: max(
-                        first.declarationIndex,
-                        second.declarationIndex
-                    )
-                )
-            }
-        }
-    }
-}
-
-private struct TimelineResolution {
-    let motions: [ResolvedTimelineMotion]
-    let duration: TimeInterval
-}
-
-private struct TimelineResolver {
-    private var declarationIndex = 0
-
-    mutating func resolve(
-        _ node: TimelineNode,
-        startTime: TimeInterval
-    ) throws -> TimelineResolution {
-        switch node {
-        case .pulse(let pulse):
-            try resolve(pulse, startTime: startTime)
-        case .serial(let nodes):
-            try resolveSerial(nodes, startTime: startTime)
-        case .parallel(let nodes):
-            try resolveParallel(nodes, startTime: startTime)
-        case .stagger(let interval, let nodes):
-            try resolveStagger(
-                nodes,
-                interval: interval,
-                startTime: startTime
-            )
-        }
-    }
-
-    private mutating func resolve(
-        _ pulse: Pulse,
-        startTime: TimeInterval
-    ) throws -> TimelineResolution {
-        let schedule: PulseSchedule
-
+    /// Timeline을 새 Runtime과 Legacy Adapter가 함께 읽는 내부 Plan으로 컴파일합니다.
+    internal func makeCompiledPlaybackPlan() throws -> CompiledPlaybackPlan {
         do {
-            schedule = try pulse.makeSchedule()
-        } catch let error as PulseScheduleError {
-            throw TimelineScheduleError.invalidPulse(
-                target: pulse.target,
-                error: error
+            return try PlaybackPlanCompiler.compile(
+                PlaybackDefinitionSnapshot(timeline: self)
+            )
+        } catch let error as PlaybackPlanCompilerError {
+            throw error.timelineScheduleError
+        }
+    }
+}
+
+extension PlaybackPlanCompilerError {
+    var timelineScheduleError: TimelineScheduleError {
+        switch self {
+        case .invalidMotion(let targetID, let error):
+            .invalidPulse(target: targetID, error: error)
+        case .emptyGroup(let kind):
+            .emptyGroup(kind)
+        case .invalidStaggerInterval:
+            .invalidStaggerInterval
+        case .conflictingMotions(
+            let targetID,
+            let firstDeclarationIndex,
+            let secondDeclarationIndex
+        ):
+            .conflictingMotions(
+                target: targetID,
+                firstDeclarationIndex: firstDeclarationIndex,
+                secondDeclarationIndex: secondDeclarationIndex
             )
         }
-
-        let motions = schedule.motions.map { resolvedMotion in
-            defer { declarationIndex += 1 }
-
-            return ResolvedTimelineMotion(
-                target: pulse.target,
-                motion: resolvedMotion.motion,
-                startTime: startTime + resolvedMotion.startTime,
-                duration: resolvedMotion.duration,
-                declarationIndex: declarationIndex
-            )
-        }
-
-        return TimelineResolution(
-            motions: motions,
-            duration: schedule.totalDuration
-        )
-    }
-
-    private mutating func resolveSerial(
-        _ nodes: [TimelineNode],
-        startTime: TimeInterval
-    ) throws -> TimelineResolution {
-        guard !nodes.isEmpty else {
-            throw TimelineScheduleError.emptyGroup(.serial)
-        }
-
-        var cursor = startTime
-        var motions: [ResolvedTimelineMotion] = []
-
-        for node in nodes {
-            let result = try resolve(node, startTime: cursor)
-            motions.append(contentsOf: result.motions)
-            cursor += result.duration
-        }
-
-        return TimelineResolution(
-            motions: motions,
-            duration: cursor - startTime
-        )
-    }
-
-    private mutating func resolveParallel(
-        _ nodes: [TimelineNode],
-        startTime: TimeInterval
-    ) throws -> TimelineResolution {
-        guard !nodes.isEmpty else {
-            throw TimelineScheduleError.emptyGroup(.parallel)
-        }
-
-        var motions: [ResolvedTimelineMotion] = []
-        var duration: TimeInterval = 0
-
-        for node in nodes {
-            let result = try resolve(node, startTime: startTime)
-            motions.append(contentsOf: result.motions)
-            duration = max(duration, result.duration)
-        }
-
-        return TimelineResolution(motions: motions, duration: duration)
-    }
-
-    private mutating func resolveStagger(
-        _ nodes: [TimelineNode],
-        interval: TimeInterval,
-        startTime: TimeInterval
-    ) throws -> TimelineResolution {
-        guard !nodes.isEmpty else {
-            throw TimelineScheduleError.emptyGroup(.stagger)
-        }
-
-        guard interval.isFinite, interval >= 0 else {
-            throw TimelineScheduleError.invalidStaggerInterval
-        }
-
-        var motions: [ResolvedTimelineMotion] = []
-        var duration: TimeInterval = 0
-
-        for (index, node) in nodes.enumerated() {
-            let offset = Double(index) * interval
-            let result = try resolve(
-                node,
-                startTime: startTime + offset
-            )
-            motions.append(contentsOf: result.motions)
-            duration = max(duration, offset + result.duration)
-        }
-
-        return TimelineResolution(motions: motions, duration: duration)
     }
 }

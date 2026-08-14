@@ -269,6 +269,7 @@ for motion in sortedMotions:
 
 ### 추가
 
+- `Sources/Pulse/Compiler/PlaybackDefinitionSnapshot.swift`
 - `Sources/Pulse/Compiler/CompiledPlaybackPlan.swift`
 - `Sources/Pulse/Compiler/PlaybackPlanCompiler.swift`
 - `Sources/Pulse/Compiler/MotionValidator.swift`
@@ -281,6 +282,8 @@ for motion in sortedMotions:
 
 - `Sources/Pulse/PulseSchedule.swift`
 - `Sources/Pulse/TimelineSchedule.swift`
+- `Sources/Pulse/SwiftUI/Timeline+SwiftUI.swift`
+- `Sources/Pulse/Motion/Motion.swift`
 - 기존 Pulse와 Timeline Schedule 테스트
 
 ### 삭제
@@ -289,28 +292,50 @@ for motion in sortedMotions:
 
 ## 구현 체크리스트
 
-- [ ] Definition Snapshot과 Compile 입력 타입을 정의합니다.
-- [ ] Compiled Motion, Track, Start Batch, Plan을 구현합니다.
-- [ ] Motion Validator와 Duration Resolver를 구현합니다.
-- [ ] Serial, Parallel, Stagger Tree Resolver를 구현합니다.
-- [ ] 선언 순서와 Motion 순서를 별도로 보존합니다.
-- [ ] 안정 정렬을 구현합니다.
-- [ ] Target별 한 번의 순회로 충돌을 검사합니다.
-- [ ] Track과 Start Batch를 한 번의 순회로 구성합니다.
-- [ ] `PulseSchedule`과 `TimelineSchedule`을 Facade로 전환합니다.
-- [ ] 내부 오류를 기존 공개 오류로 변환합니다.
+- [x] Definition Snapshot과 Compile 입력 타입을 정의합니다.
+- [x] Compiled Motion, Track, Start Batch, Plan을 구현합니다.
+- [x] Motion Validator와 Duration Resolver를 구현합니다.
+- [x] Serial, Parallel, Stagger Tree Resolver를 구현합니다.
+- [x] 선언 순서와 Motion 순서를 별도로 보존합니다.
+- [x] 안정 정렬을 구현합니다.
+- [x] Target별 한 번의 순회로 충돌을 검사합니다.
+- [x] Track과 Start Batch를 한 번의 순회로 구성합니다.
+- [x] `PulseSchedule`과 `TimelineSchedule`을 Facade로 전환합니다.
+- [x] 내부 오류를 기존 공개 오류로 변환합니다.
 
 ## 검증 체크리스트
 
-- [ ] WBS-01 Compile Fixture와 Golden Data가 통과합니다.
-- [ ] 빈 Motion, 중복 Property, 비유한 값, 잘못된 Delay와 Duration을 거절합니다.
-- [ ] Spring 기본 Duration과 명시 Duration을 구분합니다.
-- [ ] Serial, Parallel, Stagger와 깊은 중첩 결과가 일치합니다.
-- [ ] 같은 Offset에서 선언 순서를 유지합니다.
-- [ ] 같은 Target의 겹치는 Motion을 거절합니다.
-- [ ] 맞닿은 Motion과 실제 구간이 겹치지 않는 Pulse를 허용합니다.
-- [ ] 10,000 Motion 입력에서 충돌 검사 비교 횟수가 Motion 수에 선형으로 증가합니다.
-- [ ] Compiler 테스트가 MainActor, SwiftUI, 실제 Clock 없이 실행됩니다.
+- [x] WBS-01 Compile Fixture와 Golden Data가 통과합니다.
+- [x] 빈 Motion, 중복 Property, 비유한 값, 잘못된 Delay와 Duration을 거절합니다.
+- [x] Spring 기본 Duration과 명시 Duration을 구분합니다.
+- [x] Serial, Parallel, Stagger와 깊은 중첩 결과가 일치합니다.
+- [x] 같은 Offset에서 선언 순서를 유지합니다.
+- [x] 같은 Target의 겹치는 Motion을 거절합니다.
+- [x] 맞닿은 Motion과 실제 구간이 겹치지 않는 Pulse를 허용합니다.
+- [x] 10,000 Motion 입력에서 충돌 검사 비교 횟수가 Motion 수에 선형으로 증가합니다.
+- [x] Compiler 테스트가 MainActor, SwiftUI, 실제 Clock 없이 실행됩니다.
+
+## 구현 결과와 검증 근거
+
+`PlaybackDefinitionSnapshot`은 공개 `Pulse`와 `Timeline`에서 Target 연결과 재생 Closure를 제거하고 선언 값만 복사합니다. `PlaybackPlanCompiler`는 이 Snapshot을 한 번 순회해 절대 Offset을 계산한 뒤 `startOffset`, `declarationIndex` 순으로 정렬합니다. 정렬된 배열은 충돌 검사, Target Track과 Start Batch 구성에 그대로 사용합니다.
+
+`Pulse.makeSchedule()`과 `Timeline.makeSchedule()`은 Compiler 결과를 기존 공개 Schedule 타입으로 변환하는 Facade가 됐습니다. WBS-01의 Compile Fixture와 Golden Data를 포함해 Debug와 Release에서 12개 Suite, 67개 테스트가 통과했습니다. Runtime Feature Switch의 기본값과 SwiftUI 재생 경로는 여전히 Legacy입니다.
+
+충돌 검사 계측 테스트는 같은 Target의 맞닿은 Motion 10,000개에서 다음 값을 확인합니다.
+
+| 항목 | 계측값 |
+| --- | ---: |
+| 검사한 Motion | 10,000 |
+| 직전 Motion 비교 | 9,999 |
+
+같은 Host와 WBS-01 Benchmark 입력을 Release로 5회 실행한 중앙값은 다음과 같습니다.
+
+| 시나리오 | Motion 10개 | Motion 100개 | Motion 1,000개 | Motion 10,000개 |
+| --- | ---: | ---: | ---: | ---: |
+| 충돌 없음 | 0.008ms | 0.046ms | 0.431ms | 4.788ms |
+| 마지막 충돌 | 0.004ms | 0.031ms | 0.272ms | 2.715ms |
+
+WBS-01의 10,000개 기준은 충돌 없음 104.903ms, 마지막 충돌 102.597ms였습니다. 절대 시간은 환경에 따라 달라질 수 있으므로 이 수치는 합격 기준이 아니라 O(n²) 쌍 비교를 제거한 결과를 같은 환경에서 비교하는 근거로 사용합니다.
 
 ## 완료 조건
 
@@ -322,10 +347,11 @@ for motion in sortedMotions:
 
 ## 롤백
 
-Legacy Schedule 구현은 새 Compiler 결과가 모든 Golden Data를 통과할 때까지 별도 분기로 유지합니다. 회귀가 발견되면 Feature Switch와 Facade 위임을 Legacy로 돌리고, 새 Compiler 테스트는 실패 사례를 재현하는 용도로 남깁니다.
+Runtime 재생 경로는 계속 Legacy를 사용합니다. Schedule 회귀가 발견되면 `PulseSchedule`과 `TimelineSchedule`의 Compiler Facade 전환 커밋만 되돌려 이전 Schedule 계산을 복구하고, 새 Compiler와 실패 재현 테스트는 후속 수정에 사용합니다.
 
 ## 미결정 사항
 
 - Compiler 결과 Cache는 WBS-07 Benchmark가 반복 Compile 비용을 문제로 확인할 때만 설계합니다.
 - Background Compile은 MainActor 지연이 계측된 경우에만 검토합니다.
-- 내부 `Duration`과 공개 `TimeInterval` 변환 Helper의 구체적인 이름은 구현 시 기존 Swift 버전과 API 가용성을 확인해 정합니다.
+
+내부 시간은 `Duration(validatedTimeInterval:)`과 `Duration.timeInterval`로 한 곳에서 변환합니다. 입력값 검증은 변환 전에 `MotionValidator`와 `MotionDurationResolver`가 수행합니다.
