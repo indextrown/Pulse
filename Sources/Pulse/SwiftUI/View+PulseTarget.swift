@@ -20,12 +20,12 @@ public extension View {
 
 @MainActor
 private struct PulseTargetModifier: ViewModifier {
-    let storage: PulseTargetStorage
+    let storage: SwiftUITargetStore
     let requiresInitialPresentationBarrier: Bool
     @State private var isInitialPresentationReady: Bool
 
     init(
-        storage: PulseTargetStorage,
+        storage: SwiftUITargetStore,
         requiresInitialPresentationBarrier: Bool
     ) {
         self.storage = storage

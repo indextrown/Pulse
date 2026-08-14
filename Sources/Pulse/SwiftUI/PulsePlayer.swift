@@ -37,7 +37,7 @@ public final class PulsePlayer {
         try play(pulse, on: target.resolvedStorage)
     }
 
-    func play(_ pulse: Pulse, on target: PulseTargetStorage) throws {
+    func play(_ pulse: Pulse, on target: SwiftUITargetStore) throws {
         guard pulse.target == target.id else {
             throw PulsePlayerError.targetMismatch(
                 pulseTarget: pulse.target,
