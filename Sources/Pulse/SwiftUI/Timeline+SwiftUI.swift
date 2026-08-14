@@ -52,38 +52,14 @@ public extension Timeline {
     @MainActor
     func play() {
         do {
-            let plan = try TimelinePlaybackPlan(timeline: self)
-            let session = MotionPlaybackSession()
-            let motionsByTarget = Dictionary(
-                grouping: plan.schedule.motions,
-                by: \.target
+            try PlaybackRuntimeSelector.run(
+                legacy: {
+                    try playUsingLegacyRuntime()
+                },
+                runtimeV2: {
+                    throw PlaybackRuntimeSelectionError.unavailable(.runtimeV2)
+                }
             )
-            var tracks: [PlaybackTargetTrack] = []
-
-            for (targetID, resolvedMotions) in motionsByTarget {
-                guard let target = plan.targets[targetID] else {
-                    assertionFailure(
-                        "Timeline.play() could not resolve target: \(targetID.rawValue)"
-                    )
-                    return
-                }
-
-                let motions = resolvedMotions.map {
-                    PlaybackTrackMotion(
-                        motion: $0.motion,
-                        startTime: $0.startTime,
-                        duration: $0.duration
-                    )
-                }
-                tracks.append(
-                    PlaybackTargetTrack(
-                        motions: motions,
-                        target: target
-                    )
-                )
-            }
-
-            session.play(tracks)
         } catch TimelinePlaybackError.releasedTarget {
             return
         } catch {
@@ -93,6 +69,42 @@ public extension Timeline {
 }
 
 private extension Timeline {
+    @MainActor
+    func playUsingLegacyRuntime() throws {
+        let plan = try TimelinePlaybackPlan(timeline: self)
+        let session = MotionPlaybackSession()
+        let motionsByTarget = Dictionary(
+            grouping: plan.schedule.motions,
+            by: \.target
+        )
+        var tracks: [PlaybackTargetTrack] = []
+
+        for (targetID, resolvedMotions) in motionsByTarget {
+            guard let target = plan.targets[targetID] else {
+                assertionFailure(
+                    "Timeline.play() could not resolve target: \(targetID.rawValue)"
+                )
+                return
+            }
+
+            let motions = resolvedMotions.map {
+                PlaybackTrackMotion(
+                    motion: $0.motion,
+                    startTime: $0.startTime,
+                    duration: $0.duration
+                )
+            }
+            tracks.append(
+                PlaybackTargetTrack(
+                    motions: motions,
+                    target: target
+                )
+            )
+        }
+
+        session.play(tracks)
+    }
+
     var pulses: [Pulse] {
         nodes.flatMap(\.pulses)
     }

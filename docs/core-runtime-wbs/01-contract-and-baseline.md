@@ -29,6 +29,7 @@ description: Pulse Core Runtime을 교체하기 전에 공개 DSL, 시간표, �
 - [현재 런타임 진단](../core-runtime-redesign-plan.md#현재-런타임-진단)
 - [테스트 전략](../core-runtime-redesign-plan.md#테스트-전략)
 - [롤백 전략](../core-runtime-redesign-plan.md#롤백-전략)
+- [WBS-01 Baseline Evidence](../core-runtime-baseline.md)
 
 ## 현재 구현과 근거
 
@@ -202,25 +203,25 @@ Switch는 다음 원칙을 지킵니다.
 
 ## 구현 체크리스트
 
-- [ ] 공개 DSL 목록과 실제 README·Demo 사용 코드를 대조합니다.
-- [ ] `@testable import`를 사용하지 않는 Compile Fixture를 추가합니다.
-- [ ] Pulse Schedule Golden Data를 추가합니다.
-- [ ] Serial, Parallel, Stagger, 깊은 중첩 Golden Data를 추가합니다.
-- [ ] 충돌 오류와 선언 순서 Golden Data를 추가합니다.
-- [ ] Replay, Cancel, Target 해제 Characterization Test를 추가합니다.
-- [ ] `.hidden` Target의 준비 전후 Characterization Test를 추가합니다.
-- [ ] Legacy 기본값을 유지하는 내부 Feature Switch를 추가합니다.
-- [ ] 성능과 시각 Baseline의 실행 환경을 기록합니다.
+- [x] 공개 DSL 목록과 실제 README·Demo 사용 코드를 대조합니다.
+- [x] `@testable import`를 사용하지 않는 Compile Fixture를 추가합니다.
+- [x] Pulse Schedule Golden Data를 추가합니다.
+- [x] Serial, Parallel, Stagger, 깊은 중첩 Golden Data를 추가합니다.
+- [x] 충돌 오류와 선언 순서 Golden Data를 추가합니다.
+- [x] Replay, Cancel, Target 해제 Characterization Test를 추가합니다.
+- [x] `.hidden` Target의 준비 전후 Characterization Test를 추가합니다.
+- [x] Legacy 기본값을 유지하는 내부 Feature Switch를 추가합니다.
+- [x] 성능과 시각 Baseline의 실행 환경을 기록합니다.
 
 ## 검증 체크리스트
 
-- [ ] `swift test`가 통과합니다.
-- [ ] Compile Fixture가 내부 심볼 없이 컴파일됩니다.
-- [ ] Runtime Switch가 `legacy`일 때 기존 45개 테스트의 의미가 유지됩니다.
-- [ ] Golden Data가 현재 Schedule 결과와 일치합니다.
-- [ ] Feature Switch를 바꿔도 공개 DSL 코드가 달라지지 않습니다.
-- [ ] Demo 네 화면의 첫 진입과 Replay 영상을 기록합니다.
-- [ ] 10개부터 10,000개 Motion까지 초기 Compile 시간을 기록합니다.
+- [x] `swift test`가 통과합니다.
+- [x] Compile Fixture가 내부 심볼 없이 컴파일됩니다.
+- [x] Runtime Switch가 `legacy`일 때 기존 45개 테스트의 의미가 유지됩니다.
+- [x] Golden Data가 현재 Schedule 결과와 일치합니다.
+- [x] Feature Switch를 바꿔도 공개 DSL 코드가 달라지지 않습니다.
+- [x] Demo 네 화면의 첫 진입과 Replay 영상을 기록합니다.
+- [x] 10개부터 10,000개 Motion까지 초기 Compile 시간을 기록합니다.
 
 ## 완료 조건
 
@@ -236,6 +237,6 @@ Feature Switch 진입점과 새 테스트만 추가하므로 롤백은 이 Work 
 
 ## 미결정 사항
 
-- Benchmark를 기존 Test Target에 둘지 별도 Executable 또는 Benchmark Target으로 둘지는 첫 측정 도구를 선택할 때 확정합니다.
-- 시각 Baseline 영상을 GitHub 첨부로 관리할지 저장소 외부 Artifact로 관리할지는 파일 크기와 반복 실행 방식을 확인한 뒤 정합니다.
+- Benchmark는 기본 테스트 실행 시간을 늘리지 않도록 별도 `PulseRuntimeBaseline` Executable Target으로 관리합니다.
+- WBS-01 영상은 저장소에 넣지 않고 PR 검증 기록으로 관리합니다. 장기 보관 방식은 WBS-07의 반복 측정 환경을 정할 때 확정합니다.
 - 절대 성능 허용치는 WBS-01 측정값과 WBS-07 비교 결과가 나오기 전까지 확정하지 않습니다.

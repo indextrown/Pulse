@@ -22,6 +22,16 @@ final class MotionPlaybackSession: PulsePlaybackSession {
     private var playbackTasks: [TargetID: Task<Void, Never>] = [:]
     private var playbackIDs: [TargetID: UUID] = [:]
 
+    /// Baseline 테스트가 현재 Legacy Runtime의 Target별 Task 구조를 기록할 때 사용합니다.
+    var activeTaskCount: Int {
+        playbackTasks.count
+    }
+
+    /// Baseline 테스트가 Replay 뒤 남은 재생 소유권 수를 확인할 때 사용합니다.
+    var activePlaybackCount: Int {
+        playbackIDs.count
+    }
+
     func play(
         _ motions: [PlaybackTrackMotion],
         on target: any PulsePlaybackTarget

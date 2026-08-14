@@ -19,6 +19,11 @@ let package = Package(
         .target(
             name: "Pulse"
         ),
+        .executableTarget(
+            name: "PulseRuntimeBaseline",
+            dependencies: ["Pulse"],
+            path: "Benchmarks/PulseRuntimeBaseline"
+        ),
         .testTarget(
             name: "PulseTests",
             dependencies: ["Pulse"]
