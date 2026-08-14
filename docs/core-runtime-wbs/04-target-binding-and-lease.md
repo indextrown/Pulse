@@ -113,6 +113,8 @@ mountedAdapterCount 또는 Mount Token
 
 Store 생성 시 `PulsePlayer`를 만들지 않습니다. 재생 요청이 들어왔을 때 Runtime Coordinator가 Session을 만듭니다.
 
+WBS-04에서는 기존 공개 재생 경로가 Legacy Runtime을 계속 사용합니다. 따라서 Store는 Legacy 호환을 위한 활성 Session weak 참조와 표시 준비 Callback을 임시로 유지합니다. eager `PulsePlayer`는 제거하고, Legacy 전용 필드는 WBS-06 연결과 WBS-08 제거 전까지 V2 Lease와 분리해 사용합니다.
+
 ### Definition과 Binding Snapshot
 
 `Pulse`와 `Timeline`에서 다음 두 Snapshot을 같은 MainActor Turn에 추출합니다.
@@ -204,8 +206,8 @@ Registry는 MainActor에서 다음 인덱스를 관리합니다.
 
 ```text
 sessionsByID
-sessionIDByTargetID 또는 active lease lookup
-generation source
+Registry 전체 generation source
+Target Store의 activeLease
 ```
 
 Registry 책임은 다음과 같습니다.
@@ -235,7 +237,7 @@ created
 created / waiting / scheduled / running
   → cancelled
 
-created / waiting
+created / waiting / scheduled / running
   → failed
 ```
 
@@ -323,11 +325,9 @@ Leak 테스트는 Target, Session, Scheduler Handle 각각에 weak Probe를 두�
 ### 수정
 
 - `Sources/Pulse/SwiftUI/PulseTarget.swift`
-- `Sources/Pulse/PlaybackRuntime.swift`
-- `Sources/Pulse/Pulse.swift`
 - `Sources/Pulse/SwiftUI/Pulse+SwiftUI.swift`
-- `Sources/Pulse/SwiftUI/Timeline+SwiftUI.swift`
 - `Sources/Pulse/SwiftUI/PulsePlayer.swift`
+- `Sources/Pulse/SwiftUI/View+PulseTarget.swift`
 
 ### 삭제
 
@@ -335,31 +335,43 @@ Leak 테스트는 Target, Session, Scheduler Handle 각각에 weak Probe를 두�
 
 ## 구현 체크리스트
 
-- [ ] Definition과 Binding Snapshot을 분리합니다.
-- [ ] weak Store 참조와 `ResolvedBindings`를 구현합니다.
-- [ ] Binding 누락, 해제, ID 불일치, Ambiguous Store 검증을 구현합니다.
-- [ ] Public Handle과 Target Store 책임을 분리합니다.
-- [ ] Target Store의 eager `PulsePlayer`를 V2 경로에서 사용하지 않습니다.
-- [ ] Session ID, Generation, Target Lease를 구현합니다.
-- [ ] Registry와 Session 상태 전이를 구현합니다.
-- [ ] 여러 Target Lease를 하나의 MainActor 구간에서 획득합니다.
-- [ ] Replay가 이전 Session의 Lease를 회수하도록 구현합니다.
-- [ ] Target Cancel과 Session Cancel을 분리합니다.
-- [ ] Target 해제와 종료 정리를 구현합니다.
+- [x] Definition과 Binding Snapshot을 분리합니다.
+- [x] weak Store 참조와 `ResolvedBindings`를 구현합니다.
+- [x] Binding 누락, 해제, ID 불일치, Ambiguous Store 검증을 구현합니다.
+- [x] Public Handle과 Target Store 책임을 분리합니다.
+- [x] Target Store에서 eager `PulsePlayer`를 제거합니다.
+- [x] Session ID, Generation, Target Lease를 구현합니다.
+- [x] Registry와 Session 상태 전이를 구현합니다.
+- [x] 여러 Target Lease를 하나의 MainActor 구간에서 획득합니다.
+- [x] Replay가 이전 Session의 Lease를 회수하도록 구현합니다.
+- [x] Target Cancel과 Session Cancel을 분리합니다.
+- [x] Target 해제와 종료 정리를 구현합니다.
 
 ## 검증 체크리스트
 
-- [ ] 필요한 Binding이 하나라도 없으면 Session을 시작하지 않습니다.
-- [ ] 해제된 Target에 접근하지 않고 재생 요청을 종료합니다.
-- [ ] 같은 ID의 서로 다른 Store를 거절합니다.
-- [ ] 같은 Store를 반복 참조하는 Binding은 하나로 정규화합니다.
-- [ ] 여러 Target Lease 획득 중 부분 성공 상태가 생기지 않습니다.
-- [ ] Replay 후 이전 Session이 Target 값을 쓸 권한을 잃습니다.
-- [ ] Target 하나를 취소해도 다른 Target Lease는 유지됩니다.
-- [ ] 모든 Target을 취소하면 Session이 종료됩니다.
-- [ ] 종료된 Session과 Lease가 Registry에 남지 않습니다.
-- [ ] Target, Session, Scheduler Handle 사이에 순환 참조가 없습니다.
-- [ ] `@PulseTarget`과 직접 생성 방식의 ID 안정성이 유지됩니다.
+- [x] 필요한 Binding이 하나라도 없으면 Session을 시작하지 않습니다.
+- [x] 해제된 Target에 접근하지 않고 재생 요청을 종료합니다.
+- [x] 같은 ID의 서로 다른 Store를 거절합니다.
+- [x] 같은 Store를 반복 참조하는 Binding은 하나로 정규화합니다.
+- [x] 여러 Target Lease 획득 중 부분 성공 상태가 생기지 않습니다.
+- [x] Replay 후 이전 Session이 Target 값을 쓸 권한을 잃습니다.
+- [x] Target 하나를 취소해도 다른 Target Lease는 유지됩니다.
+- [x] 모든 Target을 취소하면 Session이 종료됩니다.
+- [x] 종료된 Session과 Lease가 Registry에 남지 않습니다.
+- [x] Target, Session, Scheduler Handle 사이에 순환 참조가 없습니다.
+- [x] `@PulseTarget`과 직접 생성 방식의 ID 안정성이 유지됩니다.
+
+## 구현 결과와 검증 근거
+
+- `TargetBindingSnapshot`은 `Pulse`와 `Timeline`에서 TargetID와 weak Store 연결만 추출하며 Compiler의 Definition Snapshot과 분리됩니다.
+- `TargetBindingResolver`는 필요한 Binding 전체를 검사한 뒤에만 `ResolvedBindings`를 반환합니다. 누락, Store 해제, ID 불일치, Ambiguous Store를 구조화된 오류로 구분합니다.
+- `SwiftUITargetStore`는 V2 재생 소유권을 `TargetLease` 값으로 보관하며 Player나 Scheduler를 생성하거나 강하게 소유하지 않습니다.
+- `PlaybackSessionRegistry`는 Registry 전체에서 증가하는 Generation을 발급하고, 여러 Target Lease를 `await` 없는 하나의 MainActor 구간에서 기록합니다.
+- Replay는 새 SessionID와 Generation으로 Lease를 교체합니다. 이전 Session이 늦게 정리돼도 Lease 전체가 일치하지 않으면 새 Lease를 해제할 수 없습니다.
+- Target Cancel, Session Cancel, 정상 종료, 실패와 Target 해제는 자신이 가진 Lease만 조건부로 정리합니다.
+- Registry는 주입 가능한 인스턴스로 구현했습니다. 프로세스 전역 또는 SwiftUI 환경별 소유 위치는 WBS-06에서 결정합니다.
+- Runtime V2는 아직 공개 `play()` 경로에 연결하지 않았으며 Legacy Runtime이 기본 동작을 유지합니다.
+- Binding과 Registry 전용 테스트 18개를 추가했고 Debug·Release 전체 93개 테스트와 iOS Demo Release 빌드가 통과합니다.
 
 ## 완료 조건
 
@@ -375,6 +387,6 @@ V2 Registry와 Store 경로는 Feature Switch 뒤에 둡니다. Binding 또는 L
 
 ## 미결정 사항
 
-- 기본 Runtime Coordinator를 프로세스 내부 단일 인스턴스로 둘지 SwiftUI 환경별 인스턴스로 둘지는 다중 Scene과 테스트 격리 요구를 확인한 뒤 확정합니다.
-- Generation을 Target별로 증가시킬지 Registry 전체 단조 값으로 관리할지는 Lease 비교와 계측 단순성을 비교해 정합니다.
-- Target Store가 Cancel 요청을 Registry에 전달하는 구체적인 Port 형태는 순환 참조 테스트를 먼저 작성한 뒤 선택합니다.
+- 기본 Runtime Coordinator를 프로세스 내부 단일 인스턴스로 둘지 SwiftUI 환경별 인스턴스로 둘지는 WBS-06에서 다중 Scene과 테스트 격리 요구를 확인한 뒤 확정합니다. WBS-04의 Registry는 전역 상태 없이 주입할 수 있습니다.
+- Generation은 Target별 카운터 대신 Registry 전체에서 단조 증가하는 `UInt64`로 관리합니다.
+- Registry의 Target Cancel 입력은 Store의 현재 Lease 또는 명시적인 Lease입니다. `PulseTarget.cancel()`을 V2 Registry에 전달하는 공개 Bridge는 WBS-06에서 Runtime 소유 위치와 함께 연결합니다.

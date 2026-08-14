@@ -21,7 +21,7 @@ public extension Pulse {
                     throw PulsePlaybackFailure.releasedTarget
                 }
 
-                try storage.player.play(pulse, on: storage)
+                try PulsePlayer().play(pulse, on: storage)
             }
         )
     }

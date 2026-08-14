@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 import SwiftUI
 
 /// Pulse와 SwiftUI View를 연결하는 상태 핸들입니다.
@@ -52,7 +51,7 @@ public struct PulseTarget: DynamicProperty {
         }
     }
 
-    @State private var storage: PulseTargetStorage
+    @State private var storage: SwiftUITargetStore
     private let waitsForInitialPresentation: Bool
 
     /// 재생 전 표시 상태를 사용하는 Target을 만듭니다.
@@ -119,7 +118,7 @@ public struct PulseTarget: DynamicProperty {
     ) {
         self.waitsForInitialPresentation = waitsForInitialPresentation
         _storage = State(
-            initialValue: PulseTargetStorage(
+            initialValue: SwiftUITargetStore(
                 id: id,
                 values: values,
                 waitsForInitialPresentation: waitsForInitialPresentation
@@ -154,106 +153,11 @@ public struct PulseTarget: DynamicProperty {
         storage.isPlaying
     }
 
-    var resolvedStorage: PulseTargetStorage {
+    var resolvedStorage: SwiftUITargetStore {
         storage
     }
 
     var requiresInitialPresentationBarrier: Bool {
         waitsForInitialPresentation
-    }
-}
-
-@MainActor
-@Observable
-final class PulseTargetStorage: PulsePlaybackTarget {
-    let id: TargetID
-    private(set) var values: MotionValues
-    let player = PulsePlayer()
-
-    @ObservationIgnored
-    private weak var activeSession: (any PulsePlaybackSession)?
-
-    @ObservationIgnored
-    private var isReadyForPlayback: Bool
-
-    @ObservationIgnored
-    private var readyForPlaybackAction: (@MainActor () -> Void)?
-
-    init(
-        id: TargetID,
-        values: MotionValues,
-        waitsForInitialPresentation: Bool = false
-    ) {
-        self.id = id
-        self.values = values
-        isReadyForPlayback = !waitsForInitialPresentation
-    }
-
-    func performWhenReadyForPlayback(
-        _ action: @escaping @MainActor () -> Void
-    ) {
-        guard !isReadyForPlayback else {
-            action()
-            return
-        }
-
-        readyForPlaybackAction = action
-    }
-
-    func markReadyForPlayback() {
-        guard !isReadyForPlayback else {
-            return
-        }
-
-        isReadyForPlayback = true
-
-        let action = readyForPlaybackAction
-        readyForPlaybackAction = nil
-        action?()
-    }
-
-    func reset(using motion: Motion) {
-        applyWithoutAnimation { values in
-            values = MotionValues()
-            values.applyStartValues(of: motion)
-        }
-    }
-
-    func applyStartValues(of motion: Motion) {
-        applyWithoutAnimation { values in
-            values.applyStartValues(of: motion)
-        }
-    }
-
-    func applyEndValues(of motion: Motion) {
-        values.applyEndValues(of: motion)
-    }
-
-    func activate(_ session: any PulsePlaybackSession) {
-        guard activeSession !== session else {
-            return
-        }
-
-        activeSession?.cancel(target: id)
-        readyForPlaybackAction = nil
-        activeSession = session
-    }
-
-    func cancel() {
-        activeSession?.cancel(target: id)
-        readyForPlaybackAction = nil
-    }
-
-    var isPlaying: Bool {
-        activeSession?.isPlaying(target: id) ?? false
-    }
-
-    private func applyWithoutAnimation(_ update: (inout MotionValues) -> Void) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            update(&values)
-        }
     }
 }
