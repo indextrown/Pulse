@@ -291,29 +291,29 @@ Unit Test의 weak Probe와 Instruments Allocations를 함께 사용합니다.
 
 ## 구현 체크리스트
 
-- [ ] Benchmark 입력 생성기를 구현합니다.
-- [ ] Compiler 단계별 연산 Counter를 구현합니다.
-- [ ] Session, Task, Frame Waiter, Lease Probe를 구현합니다.
-- [ ] Replay 100회 Stress Test를 구현합니다.
-- [ ] Cancel 시점별 Stress Test를 구현합니다.
-- [ ] 상태 쓰기 횟수와 Batch 시작 편차를 계측합니다.
-- [ ] weak Probe 기반 해제 테스트를 추가합니다.
-- [ ] Instruments 측정 절차와 환경을 기록합니다.
-- [ ] Demo 네 화면을 Baseline과 같은 조건으로 촬영합니다.
-- [ ] 측정 결과를 근거로 V2 기본 전환 여부를 판정합니다.
+- [x] Benchmark 입력 생성기를 구현합니다.
+- [x] Compiler 단계별 연산 Counter를 구현합니다.
+- [x] Session, Task, Frame Waiter, Lease Probe를 구현합니다.
+- [x] Replay 100회 Stress Test를 구현합니다.
+- [x] Cancel 시점별 Stress Test를 구현합니다.
+- [x] 상태 쓰기 횟수와 Batch 시작 편차를 계측합니다.
+- [x] weak Probe 기반 해제 테스트를 추가합니다.
+- [x] Instruments 측정 절차와 Simulator 지원 범위를 기록합니다.
+- [x] Demo 네 화면을 Baseline과 같은 조건으로 촬영합니다.
+- [x] 측정 결과를 근거로 V2 기본 전환 여부를 판정합니다.
 
 ## 검증 체크리스트
 
-- [ ] 충돌 비교 횟수가 `n - t` 이하입니다.
-- [ ] 정렬 외 Compiler 단계가 선형 방문 수를 가집니다.
-- [ ] Session당 Scheduler Task가 정확히 하나입니다.
-- [ ] 한 표시 Batch가 Frame Waiter 하나를 사용합니다.
-- [ ] 종료 뒤 Registry Session과 Lease가 0개입니다.
-- [ ] Cancel 뒤 상태 쓰기가 발생하지 않습니다.
-- [ ] Replay 100회 뒤 최신 최종값만 남습니다.
-- [ ] 화면 종료 뒤 Target Store와 Session이 해제됩니다.
-- [ ] Demo 네 화면에서 필수 시각 회귀가 없습니다.
-- [ ] 결과 표에 환경, 커밋, 반복 방식이 기록됩니다.
+- [x] 충돌 비교 횟수가 `n - t` 이하입니다.
+- [x] 정렬 외 Compiler 단계가 선형 방문 수를 가집니다.
+- [x] Session당 Scheduler Task가 정확히 하나입니다.
+- [x] 한 표시 Batch가 Frame Waiter 하나를 사용합니다.
+- [x] 종료 뒤 Registry Session과 Lease가 0개입니다.
+- [x] Cancel 뒤 상태 쓰기가 발생하지 않습니다.
+- [x] Replay 100회 뒤 최신 최종값만 남습니다.
+- [x] 화면 종료 뒤 Target Store와 Session이 해제됩니다.
+- [x] Demo 네 화면에서 필수 시각 회귀가 없습니다.
+- [x] 결과 표에 환경, 커밋, 반복 방식이 기록됩니다.
 
 ## 완료 조건
 
@@ -325,12 +325,18 @@ Unit Test의 weak Probe와 Instruments Allocations를 함께 사용합니다.
 
 `Revise` 판정이면 WBS-08로 넘어가지 않습니다. 원인이 속한 WBS-02부터 WBS-06 중 하나로 돌아가 수정하고 전체 WBS-07을 다시 실행합니다.
 
+## 검증 결과
+
+판정은 **Ready**입니다. Runtime V2를 기본 경로로 전환하고 WBS-08 전까지 Legacy 롤백 Switch를 유지합니다.
+
+측정 환경, 자동 계측 결과, Release Benchmark, Demo 영상과 Instruments 지원 범위는 [WBS-07 검증 결과](evidence/wbs-07-performance-and-regression.md)에 기록했습니다.
+
 ## 롤백
 
 V2를 기본값으로 바꾼 뒤 회귀가 발견되면 Feature Switch를 Legacy로 되돌립니다. 성능 최적화 PR은 Runtime 연결 PR과 분리해 개별 되돌림이 가능해야 합니다. 최적화 때문에 계약 또는 시각 결과가 바뀌면 최적화를 제거하고 정확한 V2 구현을 유지합니다.
 
 ## 미결정 사항
 
-- 절대 Compile 시간과 Batch 시작 편차의 합격 수치는 WBS-01과 동일 환경의 측정값을 얻은 뒤 확정합니다.
-- Benchmark를 CI 필수 Check로 실행할지는 실행 시간과 Runner 변동 폭을 확인한 뒤 결정합니다. 구조적 Counter Test는 CI 필수 대상으로 둡니다.
-- Instruments Trace 원본 보관 위치는 저장소 크기와 GitHub Artifact 정책을 확인한 뒤 정합니다.
+- 절대 Compile 시간은 고정 임곗값 대신 동일 환경의 중앙값과 구조 Counter를 함께 사용합니다. 같은 Batch 쓰기는 60Hz Frame Budget인 16ms 안에서 끝나야 합니다.
+- Benchmark는 CI Runner 변동 폭 때문에 필수 Check로 두지 않습니다. 구조 Counter Test는 일반 테스트에 포함합니다.
+- 영상과 Trace 원본은 저장소에 보관하지 않습니다. 실제 기기 Instruments 결과가 필요한 Release 검증에서는 CI Artifact 또는 PR 첨부를 사용합니다.

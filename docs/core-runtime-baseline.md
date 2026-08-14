@@ -125,3 +125,9 @@ xcodebuild \
 - Replay와 Cancel은 최종값만 보지 않고 이전 예약이 뒤늦게 값을 덮는지도 확인합니다.
 - Demo는 첫 진입과 Replay를 분리해 관찰합니다.
 - 수치나 시각 결과가 달라지면 최적화로 간주하기 전에 계약 변경 여부를 먼저 기록합니다.
+
+## WBS-07 비교 결과
+
+2026년 8월 15일에 같은 Mac과 Toolchain에서 Runtime V2를 다시 측정했습니다. WBS-01과 같은 모양의 10,000개 입력에서 충돌 없음은 104.903ms에서 8.111ms로, 마지막 충돌은 102.597ms에서 4.594ms로 줄었습니다. 구조 Counter는 충돌 비교가 Motion `n`과 활성 Target `t`에 대해 `n - t`번임을 확인합니다.
+
+21개 Suite의 125개 테스트와 Release Demo 네 화면의 첫 진입·Replay 검증을 통과해 Runtime V2를 기본 경로로 전환했습니다. 전체 환경, 입력 매트릭스와 제한 사항은 [WBS-07 검증 결과](core-runtime-wbs/evidence/wbs-07-performance-and-regression.md)에서 확인합니다.
