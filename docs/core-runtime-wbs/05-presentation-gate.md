@@ -303,10 +303,10 @@ WBS-08에서 다음 Legacy 파일과 필드를 삭제합니다.
 다음 항목은 Gate 자체가 아니라 Renderer와 Runtime Orchestrator 연결이 필요하므로
 [WBS-06 SwiftUI Runtime Integration](06-swiftui-runtime-integration.md)에서 검증합니다.
 
-- [ ] Prime한 Scale과 Translate가 Animation 없이 먼저 적용됩니다.
+- [x] Prime한 Scale과 Translate가 Animation 없이 먼저 적용됩니다.
 - [ ] Root, NavigationStack, Sheet, Tab, 조건부 삽입에서 완성 상태가 먼저 보이지 않습니다.
-- [ ] Navigation 전환 완료를 기다리지 않고 다음 Frame부터 재생할 수 있습니다.
-- [ ] V2 공개 재생 경로에서 Legacy 준비용 추가 Opacity Layer를 사용하지 않습니다.
+- [x] Navigation 전환 완료를 기다리지 않고 다음 Frame부터 재생할 수 있습니다.
+- [x] V2 공개 재생 경로에서 Legacy 준비용 추가 Opacity Layer를 사용하지 않습니다.
 
 ## Demo 확인 항목
 
