@@ -107,7 +107,14 @@ public struct Pulse: Hashable {
         }
 
         do {
-            try playback(self)
+            try PlaybackRuntimeSelector.run(
+                legacy: {
+                    try playback(self)
+                },
+                runtimeV2: {
+                    throw PlaybackRuntimeSelectionError.unavailable(.runtimeV2)
+                }
+            )
         } catch PulsePlaybackFailure.releasedTarget {
             return
         } catch {
