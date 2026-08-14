@@ -145,6 +145,23 @@ final class PlaybackRuntime {
         sessionRegistry.activeSessionCount
     }
 
+    var activeLeaseCount: Int {
+        sessionRegistry.activeLeaseCount
+    }
+
+    var activeStartupTaskCount: Int {
+        sessionRegistry.activeStartupTaskCount
+    }
+
+    var activeSchedulerTaskCount: Int {
+        sessionRegistry.activeSchedulerTaskCount
+    }
+
+    /// 테스트에서 Session 해제를 weak 참조로 확인할 수 있게 현재 Session을 반환합니다.
+    func session(for id: PlaybackSessionID) -> PlaybackSession? {
+        sessionRegistry.session(for: id)
+    }
+
     private func presentationKeys(
         for session: PlaybackSession
     ) -> Set<PresentationTargetKey> {

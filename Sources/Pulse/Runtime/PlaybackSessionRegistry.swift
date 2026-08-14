@@ -14,6 +14,27 @@ final class PlaybackSessionRegistry {
         sessionsByID.count
     }
 
+    /// 현재 Session이 소유한 Target Lease의 합계입니다.
+    var activeLeaseCount: Int {
+        sessionsByID.values.reduce(into: 0) { count, session in
+            count += session.activeTargetIDs.count
+        }
+    }
+
+    /// Presentation 준비를 기다리는 시작 Task의 합계입니다.
+    var activeStartupTaskCount: Int {
+        sessionsByID.values.reduce(into: 0) { count, session in
+            count += session.activeStartupTaskCount
+        }
+    }
+
+    /// 현재 Session이 보관 중인 Scheduler Task의 합계입니다.
+    var activeSchedulerTaskCount: Int {
+        sessionsByID.values.reduce(into: 0) { count, session in
+            count += session.activeSchedulerTaskCount
+        }
+    }
+
     /// Plan의 모든 Target Lease를 원자적으로 획득하고 새 Session을 등록합니다.
     func register(
         plan: CompiledPlaybackPlan,

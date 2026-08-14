@@ -16,6 +16,24 @@ protocol PlaybackRenderer: AnyObject {
     )
 }
 
+/// SwiftUI Renderer가 기록한 Motion 경계를 구분합니다.
+enum SwiftUIRendererWritePhase: Equatable {
+    case prime
+    case start
+    case end
+}
+
+/// 테스트와 수동 계측에서 Renderer 상태 쓰기를 관찰하는 내부 Hook입니다.
+@MainActor
+protocol SwiftUIRendererObserving: AnyObject {
+    func rendererDidWrite(
+        targetID: TargetID,
+        declarationIndex: Int,
+        phase: SwiftUIRendererWritePhase,
+        batchOffset: Duration?
+    )
+}
+
 /// SwiftUI Renderer가 Target 값을 준비할 수 없는 이유입니다.
 enum SwiftUIRendererError: Error, Equatable {
     case missingTrack(TargetID)
@@ -31,13 +49,23 @@ enum SwiftUIRendererError: Error, Equatable {
 /// Start, 각 Motion의 End에서만 Target 값을 기록합니다.
 @MainActor
 final class SwiftUIRenderer: PlaybackRenderer {
+    private let observer: (any SwiftUIRendererObserving)?
+
+    init(observer: (any SwiftUIRendererObserving)? = nil) {
+        self.observer = observer
+    }
+
     /// 모든 Target의 첫 Motion 시작값을 하나의 비활성 Animation Transaction으로 기록합니다.
     func prime(
         plan: CompiledPlaybackPlan,
         session: PlaybackSession,
         registry: PlaybackSessionRegistry
     ) throws {
-        var writes: [(store: SwiftUITargetStore, values: MotionValues)] = []
+        var writes: [(
+            store: SwiftUITargetStore,
+            values: MotionValues,
+            motion: CompiledMotion
+        )] = []
         writes.reserveCapacity(plan.targetIDs.count)
 
         for targetID in plan.targetIDs.sorted(by: Self.sortTargetIDs) {
@@ -52,7 +80,7 @@ final class SwiftUIRenderer: PlaybackRenderer {
             )
             var values = MotionValues()
             values.applyStartValues(of: track.firstMotion.motion)
-            writes.append((store, values))
+            writes.append((store, values, track.firstMotion))
         }
 
         var transaction = Transaction()
@@ -61,6 +89,12 @@ final class SwiftUIRenderer: PlaybackRenderer {
         withTransaction(transaction) {
             for write in writes {
                 write.store.setValues(write.values)
+                observer?.rendererDidWrite(
+                    targetID: write.motion.targetID,
+                    declarationIndex: write.motion.declarationIndex,
+                    phase: .prime,
+                    batchOffset: nil
+                )
             }
         }
     }
@@ -86,6 +120,12 @@ final class SwiftUIRenderer: PlaybackRenderer {
                 var startValues = store.values
                 startValues.applyStartValues(of: compiledMotion.motion)
                 applyWithoutAnimation(startValues, to: store)
+                observer?.rendererDidWrite(
+                    targetID: compiledMotion.targetID,
+                    declarationIndex: compiledMotion.declarationIndex,
+                    phase: .start,
+                    batchOffset: batch.offset
+                )
             }
 
             var endValues = store.values
@@ -97,6 +137,12 @@ final class SwiftUIRenderer: PlaybackRenderer {
                 )
             ) {
                 store.setValues(endValues)
+                observer?.rendererDidWrite(
+                    targetID: compiledMotion.targetID,
+                    declarationIndex: compiledMotion.declarationIndex,
+                    phase: .end,
+                    batchOffset: batch.offset
+                )
             }
         }
     }

@@ -34,6 +34,7 @@ struct PlaybackSessionTransitionError: Error, Equatable {
 /// Session이 Scheduler 구현에 요구하는 취소 계약입니다.
 @MainActor
 protocol PlaybackSchedulingHandle: AnyObject {
+    var activeTaskCount: Int { get }
     func cancel()
 }
 
@@ -70,6 +71,16 @@ final class PlaybackSession {
 
     var hasActiveTargets: Bool {
         !leasesByTargetID.isEmpty
+    }
+
+    /// Presentation 준비를 기다리는 시작 Task가 남아 있는지 반환합니다.
+    var activeStartupTaskCount: Int {
+        startupTask == nil ? 0 : 1
+    }
+
+    /// Session이 보관 중인 Scheduler Task 수를 반환합니다.
+    var activeSchedulerTaskCount: Int {
+        schedulerHandle?.activeTaskCount ?? 0
     }
 
     func lease(for targetID: TargetID) -> TargetLease? {

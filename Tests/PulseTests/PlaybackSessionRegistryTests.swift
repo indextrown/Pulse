@@ -311,6 +311,10 @@ struct PlaybackSessionRegistryTests {
 private final class SchedulingHandleProbe: PlaybackSchedulingHandle {
     private(set) var cancelCount = 0
 
+    var activeTaskCount: Int {
+        cancelCount == 0 ? 1 : 0
+    }
+
     func cancel() {
         cancelCount += 1
     }
