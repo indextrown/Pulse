@@ -69,77 +69,28 @@ public extension Pulse {
     /// - Returns: Motion의 시작·종료 시점을 담은 시간표입니다.
     /// - Throws: Motion의 Property 또는 시간 값이 유효하지 않을 때 `PulseScheduleError`를 던집니다.
     func makeSchedule() throws -> PulseSchedule {
-        var cursor: TimeInterval = 0
-        var resolvedMotions: [ResolvedMotion] = []
+        let plan: CompiledPlaybackPlan
 
-        for (index, motion) in motions.enumerated() {
-            guard !motion.properties.isEmpty else {
-                throw PulseScheduleError.emptyProperties(motionIndex: index)
-            }
-
-            var propertyKinds = Set<MotionProperty.Kind>()
-
-            for property in motion.properties {
-                guard propertyKinds.insert(property.kind).inserted else {
-                    throw PulseScheduleError.duplicateProperty(
-                        motionIndex: index,
-                        property: property.kind
-                    )
-                }
-
-                guard property.hasFiniteValues else {
-                    throw PulseScheduleError.invalidPropertyValue(
-                        motionIndex: index,
-                        property: property.kind
-                    )
-                }
-            }
-
-            guard motion.delay.isFinite, motion.delay >= 0 else {
-                throw PulseScheduleError.invalidDelay(motionIndex: index)
-            }
-
-            let duration = resolvedDuration(for: motion)
-
-            guard duration.isFinite, duration > 0 else {
-                throw PulseScheduleError.invalidDuration(motionIndex: index)
-            }
-
-            let startTime = cursor + motion.delay
-            resolvedMotions.append(
-                ResolvedMotion(
-                    motion: motion,
-                    startTime: startTime,
-                    duration: duration
-                )
+        do {
+            plan = try PlaybackPlanCompiler.compile(
+                PlaybackDefinitionSnapshot(pulse: self)
             )
-            cursor = startTime + duration
+        } catch let error as PlaybackPlanCompilerError {
+            guard case .invalidMotion(_, let scheduleError) = error else {
+                preconditionFailure("Pulse compilation returned an unexpected error: \(error)")
+            }
+
+            throw scheduleError
         }
+
+        let resolvedMotions = plan.tracks[target]?.motions.map {
+            ResolvedMotion(
+                motion: $0.motion,
+                startTime: $0.startOffset.timeInterval,
+                duration: $0.duration.timeInterval
+            )
+        } ?? []
 
         return PulseSchedule(target: target, motions: resolvedMotions)
-    }
-
-    private func resolvedDuration(for motion: Motion) -> TimeInterval {
-        if let duration = motion.duration {
-            return duration
-        }
-
-        guard case .spring(let spring) = motion.easing else {
-            preconditionFailure("Bezier Motion requires an explicit duration.")
-        }
-
-        return spring.defaultDuration
-    }
-}
-
-private extension MotionProperty {
-    var hasFiniteValues: Bool {
-        switch self {
-        case .opacity(let from, let to),
-             .scale(let from, let to),
-             .translateX(let from, let to),
-             .translateY(let from, let to):
-            from.isFinite && to.isFinite
-        }
     }
 }
