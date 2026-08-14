@@ -1,6 +1,6 @@
 ---
 title: Pulse Core Runtime Redesign Plan
-description: 공개 DSL을 유지하면서 Pulse의 컴파일, 스케줄링, Target 준비, SwiftUI 재생 코어를 다시 설계하는 구현 계획
+description: 공개 DSL을 유지하면서 Pulse Core Runtime의 목표 아키텍처, 책임 경계, 구현 WBS와 완료 기준을 정의합니다.
 ---
 
 # Pulse Core Runtime Redesign Plan
@@ -11,7 +11,7 @@ description: 공개 DSL을 유지하면서 Pulse의 컴파일, 스케줄링, Tar
 
 현재 런타임은 `Pulse`, `Timeline`, `PulseTarget`, SwiftUI 재생을 단계적으로 연결하며 만들어졌습니다. 기능은 동작하지만 Timeline 해석, Target 준비, 화면 전환 대기, 프레임 동기화, Task 예약, SwiftUI 상태 갱신 책임이 서로 가까이 결합되어 있습니다. 새로운 기능을 추가하기 전에 내부 책임과 데이터 흐름을 다시 나눕니다.
 
-이번 문서 작업에서는 런타임 코드를 삭제하거나 수정하지 않습니다. 구현 단계에서는 이 문서가 정한 순서에 따라 새 코어를 병렬로 만든 뒤, 동작과 성능을 검증하고 기존 런타임을 제거합니다.
+이 문서는 목표 아키텍처와 구현 WBS를 함께 관리합니다. 아래 Work Package 순서에 따라 새 코어를 병렬로 만든 뒤, 동작과 성능을 검증하고 기존 런타임을 제거합니다. 각 Work Package의 상세 Tech Spec은 `core-runtime-wbs/` 하위 문서에서 확인합니다.
 
 관련 작업은 [GitHub Issue #1](https://github.com/indextrown/Pulse/issues/1)에서 추적합니다.
 
@@ -993,207 +993,110 @@ Sources/Pulse/
 
 기존 `PulseSchedule`과 `TimelineSchedule` 파일은 새 Compiler 결과를 공개 호환 타입으로 변환하는 Facade로 축소합니다.
 
-## 단계별 구현 계획
 
-### 0단계: Baseline과 계약 고정
+## 구현 WBS
 
-목적은 기존 코드를 제거하기 전에 잃으면 안 되는 동작을 기록하는 것입니다.
+이 절은 코어 교체의 전체 순서, 의존성, 상태를 관리합니다. 각 Work Package 문서는 이 설계서의 관련 절을 참조하고, 해당 단계의 구현 범위와 검증 방법, 완료 조건을 구체화합니다.
 
-작업:
+문서 책임은 다음과 같이 나눕니다.
 
-1. 공개 DSL Compile Fixture를 추가합니다.
-2. 기존 45개 테스트가 설명하는 동작을 계약 목록으로 연결합니다.
-3. Serial, Parallel, Stagger Schedule을 Golden Data로 저장합니다.
-4. Timeline Preview와 Success Timeline 첫 진입 영상을 Baseline으로 기록합니다.
-5. Compiler와 Replay의 성능 Baseline을 기록합니다.
-6. Runtime V2를 선택할 내부 Feature Switch를 추가합니다.
+- 이 문서는 목표 아키텍처, 코어 계약, Work Package 순서와 상태를 관리합니다.
+- Work Package 문서는 해당 단계의 Tech Spec과 구현·검증 체크리스트를 관리합니다.
+- 하위 문서의 세부 설계를 이 문서에 반복해서 적지 않습니다.
 
-완료 기준:
+### WBS 목록
 
-- DSL 호환성을 자동으로 검사할 수 있습니다.
-- Legacy Runtime의 Schedule과 사용자에게 보이는 동작을 비교할 기준이 있습니다.
-- 새 Runtime을 활성화하지 않은 상태에서 기존 테스트와 Demo가 그대로 동작합니다.
+| WBS | Work Package | 구현 결과 | 선행 작업 | 상태 |
+| --- | --- | --- | --- | --- |
+| 01 | [Contract와 Baseline](core-runtime-wbs/01-contract-and-baseline.md) | 공개 DSL과 Legacy 동작을 자동 회귀 기준으로 고정 | 없음 | 예정 |
+| 02 | [Playback Plan Compiler](core-runtime-wbs/02-playback-plan-compiler.md) | DSL을 결정론적인 불변 실행 계획으로 변환 | 01 | 예정 |
+| 03 | [Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md) | 절대 Deadline을 사용하는 Session당 단일 Scheduler 구현 | 02 | 예정 |
+| 04 | [Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md) | Target 생명주기, Session 소유권, Replay와 Cancel을 일관되게 관리 | 02 | 예정 |
+| 05 | [Presentation Gate](core-runtime-wbs/05-presentation-gate.md) | 초기 상태와 첫 Frame을 표시 주기 단위로 동기화 | 04 | 예정 |
+| 06 | [SwiftUI Runtime Integration](core-runtime-wbs/06-swiftui-runtime-integration.md) | 새 Compiler와 Runtime을 기존 SwiftUI 공개 API에 연결 | 03, 04, 05 | 예정 |
+| 07 | [Performance와 Regression](core-runtime-wbs/07-performance-and-regression.md) | 복잡도, Task, 메모리, 시각 동작의 회귀 여부를 계측 | 06 | 예정 |
+| 08 | [Legacy Runtime 제거](core-runtime-wbs/08-legacy-runtime-removal.md) | 중복 재생 경로와 임시 Feature Switch 제거 | 07 | 예정 |
+| 09 | [문서와 Release 준비](core-runtime-wbs/09-documentation-and-release.md) | 코드·문서·Demo가 최종 Runtime을 같은 방식으로 설명 | 08 | 예정 |
 
-### 1단계: 순수 Plan Compiler 구현
+### 의존 관계
 
-목적은 플랫폼과 재생기를 참조하지 않는 시간표 Compiler를 완성하는 것입니다.
+```text
+WBS-01 Contract와 Baseline
+  └── WBS-02 Playback Plan Compiler
+      ├── WBS-03 Clock과 Scheduler ──────────┐
+      └── WBS-04 Target Binding과 Lease      │
+          └── WBS-05 Presentation Gate       │
+                                             ▼
+                         WBS-06 SwiftUI Runtime Integration
+                                             │
+                                             ▼
+                         WBS-07 Performance와 Regression
+                                             │
+                                             ▼
+                         WBS-08 Legacy Runtime 제거
+                                             │
+                                             ▼
+                         WBS-09 문서와 Release 준비
+```
 
-작업:
+WBS-03과 WBS-04는 WBS-02가 끝난 뒤 병렬로 구현할 수 있습니다. WBS-05는 Target Store와 Lease 계약을 사용하므로 WBS-04가 먼저 끝나야 합니다. WBS-06은 Clock, Session, Presentation 계약을 모두 사용합니다.
 
-1. `CompiledMotion`, `CompiledTargetTrack`, `PlaybackStartBatch`, `CompiledPlaybackPlan`을 추가합니다.
-2. Motion Validator와 Duration Resolver를 구현합니다.
-3. Serial, Parallel, Stagger Tree Resolver를 구현합니다.
-4. 안정 정렬과 O(n) Conflict Validator를 구현합니다.
-5. Track과 StartBatch Index를 한 번의 순회로 만듭니다.
-6. 기존 `PulseSchedule`과 `TimelineSchedule`을 새 Plan에서 변환합니다.
-7. Legacy와 V2 Schedule을 같은 입력으로 비교합니다.
+### 상태 정의
 
-완료 기준:
+상태는 다음 네 가지만 사용합니다.
 
-- 실제 시간과 SwiftUI 없이 모든 Compile 테스트가 통과합니다.
-- 기존 Schedule 테스트가 새 Compiler 결과로 통과합니다.
-- 충돌 검사는 정렬 이후 한 번의 순회만 사용합니다.
+| 상태 | 기준 |
+| --- | --- |
+| 예정 | Tech Spec은 준비됐지만 구현을 시작하지 않았습니다. |
+| 진행 중 | 구현 또는 검증이 진행 중이며 완료 조건을 아직 모두 통과하지 않았습니다. |
+| 완료 | 구현, 자동 테스트, 수동 확인, 문서 영향 점검을 모두 끝냈습니다. |
+| 보류 | 외부 결정이나 선행 작업 때문에 시작하거나 완료할 수 없습니다. |
 
-### 2단계: Clock과 단일 Scheduler 구현
+문서 작성 완료를 Work Package 구현 완료로 보지 않습니다. WBS 표의 상태는 코드와 검증 결과를 기준으로 바꿉니다.
 
-목적은 상대 시간 대기와 Target별 Task를 제거하는 것입니다.
+### Work Package 관리 규칙
 
-작업:
+#### 번호를 유지합니다
 
-1. `PlaybackClock`과 수동 `TestPlaybackClock`을 만듭니다.
-2. Session 상태 모델을 구현합니다.
-3. StartBatch를 절대 Deadline으로 실행하는 Scheduler를 구현합니다.
-4. Session당 하나의 Task만 생성합니다.
-5. 취소와 종료 시 Task와 Session을 정리합니다.
-6. Generation 검증으로 오래된 Wake-up을 차단합니다.
+구현을 시작한 뒤에는 기존 WBS 번호를 다시 매기지 않습니다. 범위가 커지면 `WBS-05.1`, `WBS-05.2`처럼 하위 Work Package로 나누고 WBS 표에 추가합니다.
 
-완료 기준:
+#### 하나의 결과를 만듭니다
 
-- Scheduler 테스트가 실제 시간을 기다리지 않고 통과합니다.
-- Motion 수와 Target 수를 늘려도 Session당 Task 수는 1개입니다.
-- 긴 Timeline에서 이전 Event 지연이 다음 Deadline을 변경하지 않습니다.
+각 Work Package는 독립적으로 검증할 수 있는 결과를 하나만 만듭니다. 하나의 완료 조건이 서로 독립적인 결과를 요구하면 Work Package를 나눕니다.
 
-### 3단계: Target Binding과 Lease 구현
+#### 선행 계약을 먼저 갱신합니다
 
-목적은 Target 생명주기와 재생 소유권을 Session에서 일관되게 관리하는 것입니다.
+후속 Work Package에서 앞 단계의 공개 계약이나 불변 조건을 바꿔야 한다면 이 설계서와 선행 Work Package를 먼저 갱신합니다. 구현 편의를 위해 완료된 계약을 암묵적으로 바꾸지 않습니다.
 
-작업:
+#### 상태와 근거를 함께 갱신합니다
 
-1. Binding Snapshot과 Resolver를 구현합니다.
-2. Target Store에서 eager `PulsePlayer` 소유를 제거합니다.
-3. Session Registry와 Target Lease를 구현합니다.
-4. Replay가 기존 Lease를 회수하도록 합니다.
-5. Target별 취소와 전체 Session 취소를 분리합니다.
-6. weak Target 해제 경로를 테스트합니다.
+Work Package를 완료하는 PR은 다음 항목을 함께 갱신합니다.
 
-완료 기준:
+- 이 문서의 WBS 상태
+- Work Package 구현·검증 체크리스트
+- 완료 조건을 확인한 테스트 또는 계측 근거
+- 새롭게 확인하거나 해결한 미결정 사항
+- 기준 설계서와 사용자 문서에 미친 영향
 
-- 같은 ID의 서로 다른 Target을 거절합니다.
-- Replay 후 이전 Session이 값을 쓰지 못합니다.
-- Target 하나를 취소해도 나머지 Timeline은 유지됩니다.
-- Target과 Session이 해제된 뒤 순환 참조가 남지 않습니다.
+#### PR 크기와 WBS 크기를 분리합니다
 
-### 4단계: Presentation Gate 구현
+하나의 Work Package는 여러 개의 작은 PR로 구현할 수 있습니다. 각 PR은 빌드와 테스트가 가능한 상태로 끝나야 합니다. Work Package 상태는 마지막 완료 조건을 통과할 때만 `완료`로 바꿉니다.
 
-목적은 첫 표시 깜빡임을 막으면서 Target별 화면 전환 대기를 제거하는 것입니다.
+### 공통 품질 게이트
 
-작업:
+모든 Work Package는 다음 조건을 지킵니다.
 
-1. Target Store의 Presentation 상태를 구현합니다.
-2. Session이 첫 Motion 시작값으로 Target을 Prime하는 경로를 연결합니다.
-3. SwiftUI Adapter가 Mount와 Unmount를 전달합니다.
-4. 같은 표시 주기의 Target을 하나의 Ready Batch로 묶습니다.
-5. iOS와 macOS Frame Boundary Provider를 구현합니다.
-6. Navigation 전환 탐색과 Target별 DisplayLink를 제거합니다.
-7. Root, NavigationStack, Sheet, Tab 경로를 테스트합니다.
+- `swift test`가 통과합니다.
+- 기존 공개 DSL Compile Fixture가 통과합니다.
+- Legacy와 새 Runtime을 함께 유지하는 동안 Legacy 기본 동작을 깨지 않습니다.
+- 공개 API 변경이 필요하면 별도 승인과 호환성 계획을 먼저 받습니다.
+- 새 내부 타입은 맡은 책임과 Actor 격리를 문서화합니다.
+- Task, Session, Target Store가 종료 뒤 남지 않는 경로를 테스트합니다.
+- 성능 수치는 측정 결과로 정하고 근거 없는 절대 기준을 만들지 않습니다.
 
-완료 기준:
+### 다음 작업
 
-- `.hidden` Target은 첫 표시부터 보이지 않습니다.
-- 첫 Motion의 Opacity, Scale, Translate 시작값이 Frame 전에 적용됩니다.
-- 한 화면의 여러 Target은 Frame Waiter 하나를 공유합니다.
-- Navigation 전환 완료를 기다리지 않아도 첫 Motion이 중간부터 보이지 않습니다.
-- 첫 진입과 Replay가 같은 Motion 순서를 보입니다.
-
-### 5단계: SwiftUI Renderer 연결
-
-목적은 새 Scheduler Event를 기존 SwiftUI DSL에 연결하는 것입니다.
-
-작업:
-
-1. `SwiftUIRenderer`를 구현합니다.
-2. Batch 초기화와 Motion별 Transaction을 구현합니다.
-3. `Pulse.play()`, `Timeline.play()`, `PulsePlayer` Facade를 새 Session Factory에 연결합니다.
-4. Runtime V2 Feature Switch로 Demo를 전환합니다.
-5. Legacy와 V2의 최종 MotionValues를 비교합니다.
-6. Serial과 Parallel Demo의 시각 결과를 비교합니다.
-
-완료 기준:
-
-- 기존 DSL 코드를 바꾸지 않고 Runtime V2로 재생됩니다.
-- 기존 단위 테스트와 SwiftUI 통합 테스트가 통과합니다.
-- Demo의 첫 진입, Replay, Cancel이 모두 정상입니다.
-
-### 6단계: 성능 검증과 튜닝
-
-목적은 구조적 개선이 실제 실행 비용을 줄였는지 확인하는 것입니다.
-
-작업:
-
-1. Compiler Benchmark를 10개부터 10,000개 Motion까지 실행합니다.
-2. Target 준비와 Session 시작 비용을 측정합니다.
-3. Replay Stress Test를 실행합니다.
-4. Instruments로 Hitch, Allocation, SwiftUI Update를 확인합니다.
-5. 결과가 기준을 넘을 때만 Plan Cache나 Compile Offloading을 검토합니다.
-
-완료 기준:
-
-- 충돌 검사 시간이 입력의 제곱으로 증가하지 않습니다.
-- Session당 Task 1개 정책이 계측으로 확인됩니다.
-- Replay 뒤 종료되지 않은 Session과 Task가 남지 않습니다.
-- 첫 진입에 새 Animation Hitch가 생기지 않습니다.
-
-### 7단계: Legacy Runtime 제거
-
-목적은 V2가 모든 계약을 통과한 뒤 중복 구현을 제거하는 것입니다.
-
-삭제 또는 축소 대상:
-
-- 기존 `MotionPlaybackSession`
-- 기존 `PlaybackReadinessBarrier`
-- Target별 상대 시간 Task 로직
-- Target Store의 eager `PulsePlayer`
-- Target별 `readyForPlaybackAction`
-- ViewController Tree 기반 전환 대기
-- Target별 `DisplayRefreshWaiter`
-- Timeline 재생 시 중복 Track 조립 로직
-- O(n²) Conflict Validator
-
-유지 대상:
-
-- 공개 DSL 타입과 Initializer
-- 공개 Schedule과 Error 타입의 의미
-- SwiftUI Adapter의 공개 이름
-- README와 Demo의 사용 코드
-
-완료 기준:
-
-- Runtime Feature Switch 없이 새 코어만 사용합니다.
-- Legacy 파일과 분기가 제거됩니다.
-- 전체 테스트, Benchmark, Demo 검증이 통과합니다.
-
-### 8단계: 문서와 개발 체크리스트 갱신
-
-목적은 구현과 문서가 같은 구조를 설명하게 만드는 것입니다.
-
-작업:
-
-1. Core Philosophy의 실행 계층을 새 구조로 갱신합니다.
-2. Timeline 최초 진입 Troubleshooting 문서를 Presentation Gate 기준으로 다시 씁니다.
-3. Development Checklist에 각 재설계 단계를 연결합니다.
-4. README의 내부 설명과 구현 범위를 갱신합니다.
-5. 공개 타입의 문서화 주석을 새 책임에 맞춥니다.
-
-완료 기준:
-
-- 문서가 제거된 Legacy 타입을 현재 구조로 설명하지 않습니다.
-- 공개 DSL 예제가 실제 코드와 일치합니다.
-
-## 구현 이슈 분할안
-
-코어 교체를 하나의 큰 PR로 만들지 않습니다. 다음 순서로 이슈와 PR을 나눕니다.
-
-1. DSL Compile Contract와 Baseline을 추가합니다.
-2. Playback Plan Compiler를 구현합니다.
-3. Virtual Clock 기반 Scheduler를 구현합니다.
-4. Target Binding과 Session Lease를 구현합니다.
-5. Presentation Gate를 구현합니다.
-6. SwiftUI Renderer를 새 Runtime에 연결합니다.
-7. 성능 Benchmark와 시각 회귀 검증을 추가합니다.
-8. Legacy Runtime을 제거합니다.
-9. Core 문서와 README를 갱신합니다.
-
-각 PR은 앞 단계의 결과를 사용하지만 독립적으로 테스트하고 되돌릴 수 있어야 합니다.
+첫 구현 대상은 [WBS-01 Contract와 Baseline](core-runtime-wbs/01-contract-and-baseline.md)입니다. 이 단계에서 현재 45개 테스트, 공개 DSL Compile Fixture, Schedule Golden Data, Demo 영상과 초기 성능 수치를 고정한 뒤 새 Compiler 구현을 시작합니다. 앞 Work Package의 완료 조건을 통과하기 전에는 해당 결과에 의존하는 다음 Work Package를 시작하지 않습니다.
 
 ## 롤백 전략
 
@@ -1232,73 +1135,10 @@ Legacy 제거 PR은 새 Runtime 연결 PR과 분리합니다. 문제가 발견�
 
 첫 구현에서는 순수 Compiler, Session당 단일 Scheduler, 공유 Presentation Gate만으로 구조를 단순하게 유지합니다.
 
-## 구현 완료 체크리스트
+## 설계서 관리 원칙
 
-### DSL 호환성
-
-- [ ] README와 Demo의 공개 DSL 코드가 수정 없이 컴파일됩니다.
-- [ ] Easing, Motion, Pulse, Timeline 의미가 바뀌지 않습니다.
-- [ ] `@PulseTarget`과 `@PulseTarget(.hidden)` 사용법이 유지됩니다.
-- [ ] 공개 Schedule과 Error 의미가 유지됩니다.
-
-### Compiler
-
-- [ ] Compile이 SwiftUI와 실제 Clock을 참조하지 않습니다.
-- [ ] Serial, Parallel, Stagger 중첩을 결정론적으로 해석합니다.
-- [ ] 충돌 검사는 정렬 이후 O(n)입니다.
-- [ ] Track과 Batch를 중복 순회 없이 구성합니다.
-
-### Runtime
-
-- [ ] Session당 Scheduler Task는 하나입니다.
-- [ ] 모든 Deadline은 공통 Origin을 기준으로 합니다.
-- [ ] Replay가 이전 Generation의 상태 쓰기를 막습니다.
-- [ ] Target 취소와 Session 취소가 분리됩니다.
-- [ ] 종료된 Session과 Task가 Registry에 남지 않습니다.
-
-### Presentation
-
-- [ ] `.hidden` 초기값을 첫 Body부터 적용합니다.
-- [ ] 첫 Motion의 전체 시작값을 공유 Frame Boundary 전에 Prime합니다.
-- [ ] 같은 표시 주기의 Target이 Frame Waiter를 공유합니다.
-- [ ] Navigation 전환 완료를 Target마다 기다리지 않습니다.
-- [ ] Root, NavigationStack, Sheet, Tab 진입을 검증합니다.
-
-### SwiftUI
-
-- [ ] Motion 경계에서만 `MotionValues`를 씁니다.
-- [ ] 같은 Offset Batch를 한 MainActor 실행 구간에서 시작합니다.
-- [ ] 첫 Motion 초기값을 Animation 없이 적용합니다.
-- [ ] Animation 중간 Frame은 SwiftUI에 맡깁니다.
-
-### 검증
-
-- [ ] 기존 테스트가 모두 통과합니다.
-- [ ] Virtual Clock 테스트가 실제 시간을 기다리지 않습니다.
-- [ ] Compiler Benchmark가 목표 복잡도를 확인합니다.
-- [ ] Replay Stress Test에서 Leak이 없습니다.
-- [ ] 첫 진입과 Replay 영상을 비교합니다.
-- [ ] README, Core Philosophy, Troubleshooting이 새 구조와 일치합니다.
-
-## Reviewer 검토 결과
-
-### 확인한 항목
-
-- 공개 DSL 보존 범위와 내부 교체 범위를 분리했습니다.
-- 기존 런타임을 바로 삭제하지 않고 계약을 먼저 고정합니다.
-- Compiler, Scheduler, Target, Presentation, Renderer 책임을 각각 나눴습니다.
-- 시간복잡도, Task 수, 상태 쓰기, 프레임 정책에 검증 가능한 목표를 설정했습니다.
-- 실패, 취소, Replay, Target 해제, 롤백 경로를 포함했습니다.
-- 구현을 되돌릴 수 있도록 PR을 단계별로 나눴습니다.
-
-### 남은 확인 사항
-
-절대 성능 기준은 Baseline을 측정한 뒤 각 구현 이슈에서 확정합니다. 현재 문서에서는 알고리즘 복잡도와 계측 항목만 계약으로 정합니다.
-
-Background 복귀 정책은 현재 동작을 유지합니다. 자동 Pause와 Resume은 이번 범위에 포함하지 않습니다.
-
-### 판정
-
-`Ready`
-
-이 문서가 리뷰되면 0단계인 DSL Compile Contract와 Baseline 추가부터 시작할 수 있습니다.
+- 공개 DSL이나 코어 불변 조건이 바뀌면 이 문서를 먼저 갱신합니다.
+- 구현 순서나 Work Package 상태가 바뀌면 이 문서의 구현 WBS를 갱신합니다.
+- 하나의 Work Package 안에서만 필요한 세부 설계와 체크리스트는 해당 하위 문서에 기록합니다.
+- 구현 중 새 제약이 확인되면 관련 Work Package에 근거를 기록하고, 여러 Work Package에 영향을 주는 결정만 이 문서에 반영합니다.
+- Legacy Runtime을 제거한 뒤에는 현재 런타임 진단을 역사적 배경으로 표시하거나 별도 결정 기록으로 옮깁니다.
