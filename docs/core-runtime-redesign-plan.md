@@ -1010,7 +1010,7 @@ Sources/Pulse/
 | --- | --- | --- | --- | --- |
 | 01 | [Contract와 Baseline](core-runtime-wbs/01-contract-and-baseline.md) | 공개 DSL과 Legacy 동작을 자동 회귀 기준으로 고정 | 없음 | 완료 |
 | 02 | [Playback Plan Compiler](core-runtime-wbs/02-playback-plan-compiler.md) | DSL을 결정론적인 불변 실행 계획으로 변환 | 01 | 완료 |
-| 03 | [Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md) | 절대 Deadline을 사용하는 Session당 단일 Scheduler 구현 | 02 | 예정 |
+| 03 | [Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md) | 절대 Deadline을 사용하는 Session당 단일 Scheduler 구현 | 02 | 완료 |
 | 04 | [Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md) | Target 생명주기, Session 소유권, Replay와 Cancel을 일관되게 관리 | 02 | 예정 |
 | 05 | [Presentation Gate](core-runtime-wbs/05-presentation-gate.md) | 초기 상태와 첫 Frame을 표시 주기 단위로 동기화 | 04 | 예정 |
 | 06 | [SwiftUI Runtime Integration](core-runtime-wbs/06-swiftui-runtime-integration.md) | 새 Compiler와 Runtime을 기존 SwiftUI 공개 API에 연결 | 03, 04, 05 | 예정 |
@@ -1096,7 +1096,7 @@ Work Package를 완료하는 PR은 다음 항목을 함께 갱신합니다.
 
 ### 다음 작업
 
-[WBS-02 Playback Plan Compiler](core-runtime-wbs/02-playback-plan-compiler.md)가 완료되어 [WBS-03 Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md)와 [WBS-04 Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md)를 시작할 수 있습니다. 두 Work Package는 같은 `CompiledPlaybackPlan`을 사용하지만 서로 독립적으로 구현할 수 있습니다. WBS-05는 Target 소유권 계약에 의존하므로 WBS-04를 먼저 완료합니다.
+[WBS-03 Clock과 Scheduler](core-runtime-wbs/03-clock-and-scheduler.md)까지 완료했습니다. 다음은 [WBS-04 Target Binding과 Lease](core-runtime-wbs/04-target-binding-and-lease.md)에서 Target 생명주기, Session 소유권, Replay와 Cancel 계약을 구현합니다. 이후 WBS-05에서 이 소유권 계약을 사용해 Presentation Gate를 구성합니다.
 
 ## 롤백 전략
 
