@@ -1,6 +1,13 @@
 import Observation
 import SwiftUI
 
+/// SwiftUI Target이 현재 표시 계층에 연결된 상태입니다.
+enum TargetPresentationState: Equatable {
+    case unmounted
+    case mountedWaitingForFrame
+    case ready
+}
+
 /// SwiftUI View에 적용할 값과 Target의 현재 재생 소유권을 보관합니다.
 ///
 /// Store는 Player, Session 또는 Scheduler를 강하게 소유하지 않습니다. Legacy Runtime을
@@ -23,6 +30,12 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
 
     @ObservationIgnored
     private var readyForPlaybackAction: (@MainActor () -> Void)?
+
+    @ObservationIgnored
+    private(set) var presentationState = TargetPresentationState.unmounted
+
+    @ObservationIgnored
+    private var mountTokens: Set<TargetMountToken> = []
 
     init(
         id: TargetID,
@@ -70,6 +83,55 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
         let action = readyForPlaybackAction
         readyForPlaybackAction = nil
         action?()
+    }
+
+    /// Adapter Mount를 기록하고 Frame Boundary가 필요한지 반환합니다.
+    @discardableResult
+    func mount(
+        token: TargetMountToken,
+        requiresFrameBoundary: Bool
+    ) -> Bool {
+        let wasUnmounted = mountTokens.isEmpty
+        mountTokens.insert(token)
+
+        guard requiresFrameBoundary else {
+            presentationState = .ready
+            return false
+        }
+
+        if wasUnmounted {
+            presentationState = .mountedWaitingForFrame
+        }
+
+        return presentationState != .ready
+    }
+
+    /// Adapter Unmount를 기록하고 마지막 연결이 제거됐는지 반환합니다.
+    @discardableResult
+    func unmount(token: TargetMountToken) -> Bool {
+        mountTokens.remove(token)
+
+        guard mountTokens.isEmpty else {
+            return false
+        }
+
+        presentationState = .unmounted
+        return true
+    }
+
+    /// Batch가 Snapshot한 Mount 중 하나가 여전히 유효할 때만 Ready로 전이합니다.
+    @discardableResult
+    func markPresentationReady(
+        ifMountedWithAny tokens: Set<TargetMountToken>
+    ) -> Bool {
+        guard presentationState == .mountedWaitingForFrame,
+            !mountTokens.isDisjoint(with: tokens)
+        else {
+            return false
+        }
+
+        presentationState = .ready
+        return true
     }
 
     func reset(using motion: Motion) {
