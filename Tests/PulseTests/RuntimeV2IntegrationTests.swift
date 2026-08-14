@@ -68,6 +68,44 @@ struct RuntimeV2IntegrationTests {
         #expect(store.values.opacity == 1)
     }
 
+    @Test("활성 Container Transition에서는 Frame 없이 Scheduler를 시작한다")
+    @MainActor
+    func activeContainerTransitionStartsSchedulerWithoutFrame() async throws {
+        let clock = TestPlaybackClock()
+        let frameProvider = TestFrameBoundaryProvider()
+        let transitionProvider = TestContainerTransitionProvider(
+            result: .started
+        )
+        let gate = SwiftUIPresentationGate(
+            frameBoundaryProvider: frameProvider,
+            containerTransitionProvider: transitionProvider
+        )
+        let runtime = makeRuntime(clock: clock, presentationGate: gate)
+        let store = makeStore(id: "transition", opacity: 0, hidden: true)
+        let pulse = Pulse(target: store.id) {
+            opacityMotion(from: 0, to: 1, duration: 0.2)
+        }
+
+        _ = try runtime.play(
+            definition: PlaybackDefinitionSnapshot(pulse: pulse),
+            bindings: bindingSnapshot(stores: [store])
+        )
+        gate.mount(
+            store: store,
+            token: TargetMountToken(),
+            requiresFrameBoundary: true
+        )
+
+        await waitUntil { store.values.opacity == 1 }
+        await clock.waitUntilSleeping(at: .seconds(0.2))
+
+        #expect(transitionProvider.requestCount == 1)
+        #expect(frameProvider.requestCount == 0)
+
+        await clock.advance(to: .seconds(0.2))
+        await waitUntil { runtime.activeSessionCount == 0 }
+    }
+
     @Test("Presentation 대기 중 Cancel은 Waiter와 Session을 함께 제거한다")
     @MainActor
     func cancellationWhileWaitingRemovesStartupWork() async throws {

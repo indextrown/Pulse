@@ -5,14 +5,17 @@ enum SwiftUIPresentationGateError: Error, Equatable {
     case releasedTarget(TargetID)
 }
 
-/// SwiftUI Target의 Mount 상태와 첫 Frame 준비를 표시 주기 단위로 동기화합니다.
+/// SwiftUI Target의 Mount 상태와 최초 재생 시작을 표시 주기 단위로 동기화합니다.
 ///
 /// Gate는 Motion 값을 변경하지 않습니다. 같은 표시 주기에 Mount된 Target을 하나의
-/// Batch로 묶고, 공유 Frame Boundary 뒤 준비 신호를 기다리는 Session에 전달합니다.
+/// Batch로 묶고, Container Transition 또는 공유 Frame Boundary에서 준비 신호를
+/// 기다리는 Session에 전달합니다.
 @MainActor
 final class SwiftUIPresentationGate {
     static let shared = SwiftUIPresentationGate(
-        frameBoundaryProvider: SystemSwiftUIFrameBoundaryProvider()
+        frameBoundaryProvider: SystemSwiftUIFrameBoundaryProvider(),
+        containerTransitionProvider:
+            SystemSwiftUIContainerTransitionProvider()
     )
 
     private struct PendingTarget {
@@ -26,15 +29,21 @@ final class SwiftUIPresentationGate {
     }
 
     private let frameBoundaryProvider: any SwiftUIFrameBoundaryProvider
+    private let containerTransitionProvider: any SwiftUIContainerTransitionProvider
     private var storeReferences: [PresentationTargetKey: WeakSwiftUITargetStoreReference] = [:]
     private var pendingTargets: [PresentationTargetKey: PendingTarget] = [:]
     private var readyTargets: Set<PresentationTargetKey> = []
     private var waiterIDsByTarget: [PresentationTargetKey: Set<UUID>] = [:]
     private var waitersByID: [UUID: ReadinessWaiter] = [:]
-    private var inFlightFrameTask: Task<Void, Never>?
+    private var inFlightPresentationTask: Task<Void, Never>?
 
-    init(frameBoundaryProvider: any SwiftUIFrameBoundaryProvider) {
+    init(
+        frameBoundaryProvider: any SwiftUIFrameBoundaryProvider,
+        containerTransitionProvider: any SwiftUIContainerTransitionProvider =
+            UnavailableSwiftUIContainerTransitionProvider()
+    ) {
         self.frameBoundaryProvider = frameBoundaryProvider
+        self.containerTransitionProvider = containerTransitionProvider
     }
 
     /// Store를 강하게 보관하지 않는 Presentation 식별자로 변환합니다.
@@ -44,7 +53,7 @@ final class SwiftUIPresentationGate {
         return key
     }
 
-    /// Adapter의 Mount를 등록하고 필요한 경우 공유 Frame Batch에 추가합니다.
+    /// Adapter의 Mount를 등록하고 필요한 경우 공유 Presentation Batch에 추가합니다.
     func mount(
         store: SwiftUITargetStore,
         token: TargetMountToken,
@@ -75,7 +84,7 @@ final class SwiftUIPresentationGate {
         }
 
         pendingTargets[key]?.mountTokens.insert(token)
-        startFrameTaskIfNeeded()
+        startPresentationTaskIfNeeded()
     }
 
     /// Adapter의 Unmount를 등록하고 마지막 연결이 사라지면 Ready 상태를 초기화합니다.
@@ -154,25 +163,30 @@ final class SwiftUIPresentationGate {
         waitersByID.count
     }
 
-    var hasInFlightFrame: Bool {
-        inFlightFrameTask != nil
+    var hasInFlightPresentationBatch: Bool {
+        inFlightPresentationTask != nil
     }
 
-    private func startFrameTaskIfNeeded() {
-        guard inFlightFrameTask == nil, !pendingTargets.isEmpty else {
+    private func startPresentationTaskIfNeeded() {
+        guard inFlightPresentationTask == nil, !pendingTargets.isEmpty else {
             return
         }
 
-        inFlightFrameTask = Task { @MainActor [weak self] in
-            await self?.processNextFrameBatch()
+        inFlightPresentationTask = Task { @MainActor [weak self] in
+            await self?.processNextPresentationBatch()
         }
     }
 
-    private func processNextFrameBatch() async {
+    private func processNextPresentationBatch() async {
         let batch = pendingTargets
         pendingTargets.removeAll(keepingCapacity: true)
 
-        await frameBoundaryProvider.nextFrame()
+        let transitionStart =
+            await containerTransitionProvider.awaitActiveTransitionStart()
+
+        if transitionStart == .unavailable {
+            await frameBoundaryProvider.nextFrame()
+        }
 
         for (key, pendingTarget) in batch {
             guard let store = pendingTarget.storeReference.store,
@@ -188,8 +202,8 @@ final class SwiftUIPresentationGate {
         }
 
         pruneReleasedTargets()
-        inFlightFrameTask = nil
-        startFrameTaskIfNeeded()
+        inFlightPresentationTask = nil
+        startPresentationTaskIfNeeded()
     }
 
     private func notifyReady(_ key: PresentationTargetKey) {

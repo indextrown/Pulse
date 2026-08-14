@@ -4,7 +4,7 @@ import SwiftUI
 /// SwiftUI Target이 현재 표시 계층에 연결된 상태입니다.
 enum TargetPresentationState: Equatable {
     case unmounted
-    case mountedWaitingForFrame
+    case mountedWaitingForPresentation
     case ready
 }
 
@@ -104,7 +104,7 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
         }
 
         if wasUnmounted {
-            presentationState = .mountedWaitingForFrame
+            presentationState = .mountedWaitingForPresentation
         }
 
         return presentationState != .ready
@@ -128,7 +128,7 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
     func markPresentationReady(
         ifMountedWithAny tokens: Set<TargetMountToken>
     ) -> Bool {
-        guard presentationState == .mountedWaitingForFrame,
+        guard presentationState == .mountedWaitingForPresentation,
             !mountTokens.isDisjoint(with: tokens)
         else {
             return false

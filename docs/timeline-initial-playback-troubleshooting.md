@@ -1,94 +1,137 @@
 ---
 title: Timeline 최초 진입 애니메이션 동기화
-description: NavigationStack 진입 때 Timeline이 깜빡이거나 Target별 재생 시점이 어긋나는 원인과 해결 방식을 설명합니다.
+description: NavigationStack 최초 진입에서 Timeline 앞부분이 보이지 않는 원인과 Presentation Start 정책을 설명합니다.
 ---
 
 # Timeline 최초 진입 애니메이션 동기화
 
-`NavigationStack`으로 화면에 처음 진입할 때 Timeline이 이미 보였다가 사라지거나, 제목과 카드가 서로 다른 시점에 움직일 수 있었습니다. 같은 화면에서 Replay를 누르면 자연스럽게 재생됐기 때문에 Motion 정의보다 최초 표시와 재생을 연결하는 시점이 문제였습니다.
+`NavigationStack`으로 Timeline 화면에 진입할 때 실기기에서 검은 화면이 먼저 보이고 제목과 콘텐츠가 뒤늦게 나타나는 문제가 있었습니다. 같은 화면에서 Replay하면 자연스럽게 재생됐습니다.
 
-Pulse는 숨겨진 Target을 첫 프레임에 표시하지 않고, 화면 전환과 모든 Target의 준비가 끝난 뒤 Timeline을 한 시점에서 시작합니다.
+Motion 정의나 SwiftUI 렌더링 시간이 느린 문제가 아니었습니다. 최초 재생이 Navigation Push 안에서 너무 늦게 시작돼, 사용자가 화면을 보기 전에 애니메이션 앞부분이 소비되는 것이 원인이었습니다.
 
 ## 증상
 
 다음 조건에서 문제가 나타났습니다.
 
-- `@PulseTarget(.hidden)`으로 선언한 Target을 `NavigationStack`의 목적지 화면에서 사용합니다.
-- 목적지 화면의 `.task` 또는 `onAppear`에서 `Timeline.play()`를 호출합니다.
-- Timeline이 제목, 카드, 목록처럼 여러 Target을 함께 재생합니다.
-
-첫 진입에서는 다음 현상이 보였습니다.
-
-- 완성된 View가 잠깐 보인 뒤 숨겨집니다.
-- 진입 전환 중에 애니메이션 앞부분이 재생됩니다.
-- 제목과 카드가 서로 다른 시점에 출발합니다.
+- 목적지 화면이 `@PulseTarget(.hidden)`을 사용합니다.
+- 목적지의 `onAppear`에서 `Timeline.play()`를 호출합니다.
+- 첫 Motion이 `opacity`나 `translateY`로 콘텐츠를 나타냅니다.
+- Simulator에서는 자연스럽지만 실제 기기에서는 콘텐츠가 늦게 나타납니다.
 - 같은 화면에서 Replay하면 정상적으로 보입니다.
 
-## 원인
+## 실기기 계측 결과
 
-### `onAppear`는 첫 화면 표시보다 빠를 수 있습니다
+iPhone 15 Pro Max에서 Instruments와 Signpost로 Navigation Push와 첫 Scheduler Batch를 비교했습니다.
 
-`onAppear`와 `.task`는 View가 화면에 보일 준비를 시작했다는 신호입니다. 초기 숨김 상태가 실제 화면에 그려졌거나 `NavigationStack`의 전환이 끝났다는 뜻은 아닙니다.
+| 진입 | Navigation Push 시작 후 첫 Motion 시작 |
+| --- | ---: |
+| 1차 | 약 37.6ms |
+| 2차 | 약 34.2ms |
+| 3차 | 약 37.7ms |
+| 4차 | 약 35.6ms |
 
-이 시점에 Timeline을 바로 재생하면 SwiftUI가 초기 숨김 상태와 첫 애니메이션 상태를 같은 렌더링 작업에 합칠 수 있습니다. 목적지 화면은 전환 중이므로 사용자는 애니메이션 앞부분을 보지 못하고 중간 상태부터 보게 됩니다.
+첫 제목 Motion의 재생 시간은 약 0.20초였습니다. Motion이 Push 시작 후 약 35ms 뒤에 실행되면 Navigation 전환과 목적지 합성 중에 앞부분이 지나갑니다. Replay에는 Container Transition이 없으므로 같은 지연이 나타나지 않았습니다.
 
-### Target마다 준비 시점이 달랐습니다
+문제 Push 구간에서는 장시간 SwiftUI Update, Hang, Animation Hitch가 확인되지 않았습니다. Target Prime도 Push 시작 전에 끝났습니다. 따라서 원인은 CPU 부하나 Prime 비용이 아니라 Presentation 시작 신호였습니다.
 
-기존 재생기는 Target이 준비되는 즉시 해당 트랙을 시작했습니다. SwiftUI가 여러 View의 modifier와 `.task`를 처리하는 순서는 첫 진입마다 조금씩 달라질 수 있습니다.
+## 기존 방식의 문제
 
-그 결과 Timeline에 같은 시작 시각을 선언해도 각 Target은 서로 다른 실제 시각에 출발했습니다. Replay에서는 모든 Target이 이미 준비된 상태라 이 차이가 드러나지 않았습니다.
-
-## 해결 방법
-
-Pulse는 최초 재생을 두 단계로 동기화합니다.
-
-### 1. 초기 숨김 상태를 먼저 표시합니다
-
-`.pulseTarget(_:)`은 `.hidden` Target의 콘텐츠를 첫 렌더링부터 숨깁니다. 이후 활성화된 iOS 화면 전환이 끝날 때까지 기다리고, `CADisplayLink`로 두 번의 화면 갱신을 확인합니다.
-
-이 과정은 초기 숨김 상태가 실제 화면에 반영되기 전에 재생이 시작되는 문제를 막습니다.
+기존 V2 Presentation Gate는 다음 순서로 시작했습니다.
 
 ```text
-View 생성
-  → 초기 숨김 상태 적용
-  → NavigationStack 화면 전환 완료
-  → 두 번의 화면 갱신 확인
-  → Target 준비 완료
+Target Mount
+  → 다음 CADisplayLink Callback 대기
+  → Target Ready
+  → Scheduler 시작
 ```
 
-### 2. 모든 Target을 같은 시점에 시작합니다
+`CADisplayLink`는 화면 주사율에 맞춰 작업할 수 있게 해주는 신호입니다. Navigation 목적지의 콘텐츠가 사용자에게 보이기 시작했다는 의미는 아닙니다.
 
-`Timeline.play()`는 Target별 트랙을 먼저 준비합니다. 하나라도 준비되지 않았다면 전체 Timeline을 시작하지 않습니다.
+기다리는 Frame 수를 늘려도 Navigation 전환 내부에서 시작 시점만 더 늦어졌습니다. 반대로 모든 화면에서 대기를 제거하면 Root View나 조건부 View 삽입에서 Prime 시작값과 첫 Motion 끝값이 같은 렌더링 작업에 합쳐질 수 있습니다.
 
-모든 Target이 준비되면 각 트랙을 시작값으로 초기화하고 같은 MainActor 실행 시점에서 재생합니다. Timeline의 `serial`, `parallel`, `stagger` 시간 관계는 이 공통 시작 시점을 기준으로 계산됩니다.
+## 해결 방식
+
+Pulse는 초기 상태 준비와 재생 시작 정책을 분리합니다.
+
+### 1. 초기 상태를 먼저 Prime합니다
+
+Runtime은 Binding과 Lease를 검증한 뒤 첫 Motion의 모든 시작값을 Animation 없이 적용합니다.
 
 ```text
-제목 Target 준비 ─┐
-카드 Target 준비 ─┼→ 모든 Target 준비 → 공통 시점에서 Timeline 시작
-목록 Target 준비 ─┘
+opacity     0
+scale       0.9
+translateY  8
 ```
 
-## 정상 동작 확인
+`.hidden` Target은 Store 생성 시점부터 `opacity: 0`이므로 완성 상태가 먼저 나타나지 않습니다.
 
-수정한 뒤에는 첫 진입과 Replay에서 같은 순서로 보여야 합니다.
+### 2. 현재 Presentation 환경에 맞는 시작 경계를 선택합니다
 
-- 화면 전환 중에는 `.hidden` Target이 보이지 않습니다.
-- 화면 전환이 끝난 뒤 Timeline이 처음부터 시작합니다.
-- 같은 시작 시각을 가진 Target은 함께 움직입니다.
-- `serial`과 `stagger`의 간격이 첫 진입과 Replay에서 같게 보입니다.
-- 재생 중 Replay하면 이전 작업을 취소하고 새 Timeline만 실행합니다.
+```text
+Presentation Batch
+  ├─ 활성 Container Transition 있음
+  │    └─ Transition의 alongside 구간에서 시작
+  ├─ 활성 Transition 없음
+  │    └─ 다음 Frame Boundary 뒤 시작
+  └─ 이미 Ready인 Replay
+       └─ 즉시 시작
+```
 
-단위 테스트에서는 일부 Target만 준비된 상태에서 아무 트랙도 시작하지 않는지 확인합니다. 마지막 Target이 준비된 뒤에는 모든 트랙이 함께 시작해야 합니다.
+iOS에서는 표시 Batch당 한 번 활성 `UIViewControllerTransitionCoordinator`를 찾습니다. Coordinator가 있으면 `animate(alongsideTransition:completion:)`의 animation 구간을 시작 신호로 사용합니다. Navigation 전환 완료는 기다리지 않습니다.
+
+SwiftUI의 `onAppear`가 UIKit의 전환 생성보다 먼저 호출될 수 있으므로 즉시 확인한 뒤 다음 Main RunLoop 기회에서 한 번 더 확인합니다. 활성 전환이 없을 때만 기존 공유 `CADisplayLink` 경로를 사용합니다.
+
+### 3. 같은 Batch의 Target을 함께 시작합니다
+
+제목, 카드, 목록 Target은 각각 Transition이나 DisplayLink를 만들지 않습니다. 같은 표시 주기의 Target을 하나의 Batch로 묶고 하나의 시작 결정을 공유합니다.
+
+```text
+제목 Target ─┐
+카드 Target ─┼→ Presentation Start → 공통 Scheduler Origin
+목록 Target ─┘
+```
+
+## 사용자가 바꿔야 하는 코드
+
+공개 DSL은 바뀌지 않습니다.
+
+```swift
+@PulseTarget(.hidden)
+private var titleTarget
+
+Text("Timeline Playback")
+    .pulseTarget(titleTarget)
+    .onAppear {
+        timeline.play()
+    }
+```
+
+사용자가 Navigation 여부, Frame 수, 지연 시간을 지정하지 않습니다. SwiftUI Adapter와 Presentation Gate가 내부에서 시작 경계를 선택합니다.
 
 ## 구현 위치
 
-- `PulseInitialPresentationBarrier`가 화면 전환과 화면 갱신을 기다립니다.
-- `PulseTargetStorage`가 숨겨진 Target의 최초 재생 요청을 보관합니다.
-- `PlaybackReadinessBarrier`가 Timeline에 연결된 모든 Target의 준비를 모읍니다.
-- `MotionPlaybackSession`이 준비된 트랙을 같은 시점에서 시작합니다.
+- `SwiftUIContainerTransitionProvider`: 활성 iOS Container Transition의 시작 구간을 제공합니다.
+- `SwiftUIFrameBoundaryProvider`: 활성 전환이 없을 때 다음 화면 갱신을 제공합니다.
+- `SwiftUIPresentationGate`: 같은 표시 주기의 Target을 Batch로 묶고 시작 정책을 선택합니다.
+- `PlaybackRuntime`: 모든 Target이 Ready가 되면 하나의 Scheduler Origin으로 재생합니다.
+- `SwiftUITargetStore`: `.hidden` 초기값과 Mount별 Presentation 상태를 보관합니다.
 
-## 적용 범위
+## 회귀 확인
 
-화면 전환 대기는 UIKit을 사용하는 iOS에서만 적용합니다. macOS를 포함한 다른 플랫폼은 초기 숨김 상태가 화면에 반영되도록 화면 갱신만 기다립니다.
+실기기 Debug와 Release에서 다음 항목을 확인합니다.
 
-이 동기화는 최초 표시가 `.hidden`인 Target에만 필요합니다. 이미 화면에 표시된 Target을 Replay할 때는 준비 과정을 다시 기다리지 않고 즉시 재생합니다.
+- Timeline Preview에 두 번 진입합니다.
+- Success Timeline에 두 번 진입합니다.
+- 각 화면에서 Replay를 두 번 실행합니다.
+- 뒤로 이동한 뒤 다시 진입합니다.
+- 첫 진입에서 검은 정지 화면이나 완성 상태 Flash가 없는지 확인합니다.
+- 제목, 카드, 목록이 선언한 `serial`, `parallel`, `stagger` 순서를 유지하는지 확인합니다.
+- Replay가 첫 진입과 같은 Property 순서를 사용하는지 확인합니다.
+
+## 사용하지 않는 해결책
+
+- `refreshCount`를 0, 1, 2로 화면마다 조절하지 않습니다.
+- `DispatchQueue.main.asyncAfter`로 Navigation Duration을 추측하지 않습니다.
+- 모든 화면에서 Frame 대기를 제거하지 않습니다.
+- Navigation 전환 완료까지 콘텐츠를 숨기지 않습니다.
+- Target마다 ViewController Tree나 Transition Coordinator를 탐색하지 않습니다.

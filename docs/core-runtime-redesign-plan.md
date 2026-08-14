@@ -258,7 +258,7 @@ SwiftUI Target Binding과 MotionValues 변경은 MainActor에서 실행합니다
 
 ### 최초 표시 정책은 재생 시간표와 분리합니다
 
-NavigationStack 전환 완료 여부는 Timeline 시간 계산과 관계가 없습니다. Presentation Gate는 View가 초기 상태로 표시될 준비만 보장하고, Scheduler는 준비가 끝난 이후의 절대 시간만 관리합니다.
+NavigationStack 전환 완료 여부는 Timeline 시간 계산과 관계가 없습니다. 다만 활성 Container Transition은 최초 Motion을 언제 시작할지 결정하는 Presentation 입력입니다. Presentation Gate는 전환 완료를 기다리지 않고 전환 시작 구간에 Scheduler를 연결하며, 활성 전환이 없는 화면에서만 다음 Frame Boundary를 사용합니다.
 
 ### 오래된 작업은 값을 쓸 수 없습니다
 
@@ -281,7 +281,7 @@ Public DSL
          ┌────────┴────────┐
          ▼                 ▼
    Binding Resolver   Presentation Gate
-   TargetID → Store   Mount → Frame Boundary
+   TargetID → Store   Mount → Start Policy
          └────────┬────────┘
                   ▼
            Playback Session
@@ -568,11 +568,12 @@ Target 검증이 하나라도 실패하면 일부 Track만 실행하지 않습�
 2. `.pulseTarget(_:)`은 View의 첫 `body` 계산부터 이 값을 적용합니다.
 3. Binding 검증을 마친 Session은 첫 Motion의 모든 시작값을 Animation 없이 Target에 미리 적용합니다.
 4. View Adapter가 Mount를 알리면 Presentation Gate에 Target을 등록합니다.
-5. 같은 표시 주기에 등록된 Target은 하나의 Frame Boundary를 공유합니다.
-6. 다음 화면 갱신이 시작되면 해당 Batch의 모든 Target을 Ready로 표시합니다.
-7. Scheduler는 Navigation 전환 완료를 기다리지 않고 Ready 직후 시작할 수 있습니다.
+5. 같은 표시 주기에 등록된 Target은 하나의 Presentation Start 결정을 공유합니다.
+6. 활성 Container Transition이 있으면 전환과 함께 Batch를 Ready로 표시합니다.
+7. 활성 전환이 없으면 다음 Frame Boundary에서 Batch를 Ready로 표시합니다.
+8. Scheduler는 Navigation 전환 완료를 기다리지 않고 Ready 직후 시작합니다.
 
-이 정책은 Opacity뿐 아니라 Scale과 Translate를 포함한 첫 Motion의 전체 시작 상태를 화면에 먼저 반영합니다. 콘텐츠 Motion은 그다음 Frame부터 Navigation 전환과 자연스럽게 겹쳐 실행할 수 있습니다.
+이 정책은 Opacity뿐 아니라 Scale과 Translate를 포함한 첫 Motion의 전체 시작 상태를 먼저 Prime합니다. NavigationStack에서는 콘텐츠 Motion을 화면 전환과 자연스럽게 겹쳐 실행하고, Root와 조건부 삽입에서는 Prime 결과가 한 Frame 반영된 뒤 실행합니다.
 
 ### 제거할 동작
 
@@ -589,11 +590,14 @@ PresentationGate
   ├── unregister(targetID)
   └── awaitReady(targetIDs)
 
+ContainerTransitionProvider
+  └── awaitActiveTransitionStart() async
+
 FrameBoundaryProvider
   └── nextFrame() async
 ```
 
-iOS와 macOS 구현은 하나의 화면 갱신 신호를 제공합니다. 테스트 구현은 수동으로 Frame을 진행합니다.
+iOS Provider는 활성 ViewController 전환이 있으면 `UIViewControllerTransitionCoordinator`의 alongside 구간을 전달합니다. 활성 전환이 없으면 iOS와 macOS Adapter가 하나의 화면 갱신 신호를 제공합니다. 테스트 구현은 전환 결과와 Frame을 독립적으로 제어합니다.
 
 ### Ready Batch 합치기
 
@@ -601,23 +605,30 @@ Presentation Gate는 다음 상태를 가집니다.
 
 ```text
 pendingTargetIDs
-inFlightFrameTask
+inFlightPresentationTask
 readyTargetIDs
 ```
 
-Target을 등록할 때 `pendingTargetIDs`에 추가합니다. 실행 중인 Frame Task가 없다면 하나를 시작합니다. Frame Boundary가 도착하면 그 시점의 Pending Target을 하나의 Batch로 가져와 Ready로 바꾸고 Pending에서 제거합니다.
+Target을 등록할 때 `pendingTargetIDs`에 추가합니다. 실행 중인 Presentation Task가 없다면 하나를 시작합니다. Task는 활성 전환을 한 번 확인하고, 전환이 없을 때만 Frame Boundary를 기다립니다. 선택한 시작 경계에 도달하면 Snapshot한 Target을 Ready로 바꾸고 Pending에서 제거합니다.
 
 Frame 처리 중 새 Target이 등록되면 다음 Batch에 포함합니다. Unmount된 Target은 Pending과 Ready에서 제거합니다. 여러 Session이 같은 Target 준비를 기다리더라도 Gate는 Target별 Ready 상태만 한 번 변경하고, 각 Session의 Readiness Gate가 필요한 Target 집합을 별도로 확인합니다.
 
-### Frame 정책
+### 시작 경계 정책
 
-기본값은 공유된 다음 화면 갱신 1회입니다. 다음 이유로 0회를 기본값으로 사용하지 않습니다.
+시작 경계는 다음 순서로 선택합니다.
+
+1. 활성 Container Transition이 있으면 alongside 시작 구간을 사용합니다.
+2. 활성 전환이 있지만 등록이 거절되면 추가 Frame 없이 즉시 시작합니다.
+3. 활성 전환이 없으면 공유된 다음 화면 갱신 1회를 기다립니다.
+4. 이미 Ready인 Replay는 새 경계를 기다리지 않습니다.
+
+전환이 없는 환경에서 0회를 기본값으로 사용하지 않는 이유는 다음과 같습니다.
 
 - Navigation 전환이 없는 Root View에서도 초기 숨김 상태를 먼저 표시해야 합니다.
 - Sheet, Tab 전환, 조건부 View 삽입에서도 같은 규칙을 적용해야 합니다.
 - 테스트가 Frame 진행 전과 후의 상태를 명확하게 구분할 수 있습니다.
 
-Navigation 전환 완료 대기는 제거하므로 추가 비용은 60Hz에서 최대 한 Frame, 120Hz에서 최대 한 Frame입니다. 실제 수치는 Benchmark와 시각 테스트에서 기록합니다.
+Navigation 전환에서는 DisplayLink 대기를 추가하지 않습니다. Root와 조건부 삽입에서는 주사율과 관계없이 최대 한 Frame Boundary만 사용합니다. 고정된 지연 시간이나 전환 Duration 추정값은 사용하지 않습니다.
 
 ## Target Store와 소유권 설계
 
@@ -641,12 +652,12 @@ Target Store는 자체 `PulsePlayer`나 Scheduler를 즉시 생성하지 않습�
 
 ```text
 unmounted
-  → mountedWaitingForFrame
+  → mountedWaitingForPresentation
   → ready
   → unmounted
 ```
 
-`.visible` Target은 Mount 즉시 Ready로 처리할 수 있습니다. `.hidden` Target은 Frame Boundary를 통과해야 Ready가 됩니다.
+`.visible` Target은 Mount 즉시 Ready로 처리할 수 있습니다. `.hidden` Target은 선택된 Presentation Start 경계를 통과해야 Ready가 됩니다.
 
 ### Playback Lease
 
@@ -709,7 +720,7 @@ created / waiting
 3. 필요한 Target Lease를 원자적으로 가져옵니다.
 4. 기존 Session에 Lease 상실을 알립니다.
 5. 새 Session이 첫 Motion의 시작값으로 Target을 Prime합니다.
-6. `.hidden` Target이 아직 Ready가 아니라면 공유 Frame Boundary를 기다립니다.
+6. `.hidden` Target이 아직 Ready가 아니라면 활성 전환 또는 공유 Frame Boundary를 기다립니다.
 7. 새 Origin을 기준으로 재생합니다.
 
 기존 Session의 Task가 늦게 깨어나도 Lease 검증에서 차단됩니다.
@@ -792,7 +803,7 @@ Renderer는 Serial, Parallel, Stagger를 알지 않습니다. Batch Offset도 �
 
 Binding과 Lease 검증을 마친 Session은 Presentation Gate를 기다리기 전에 모든 Target의 첫 Motion 시작값을 Animation 없이 적용합니다. 여러 Target의 초기화는 하나의 `Transaction(disablesAnimations: true)` 안에서 수행합니다.
 
-이 단계를 `prime`이라고 부릅니다. `.hidden` Target은 Prime된 전체 시작 상태를 Frame Boundary에서 한 번 표시합니다. Scheduler가 공통 Origin을 정한 뒤 첫 Batch의 끝값을 각 Motion의 Animation으로 적용합니다.
+이 단계를 `prime`이라고 부릅니다. 활성 Container Transition이 없으면 `.hidden` Target은 Prime된 전체 시작 상태를 Frame Boundary에서 한 번 표시합니다. 전환 중에는 Prime을 마친 뒤 전환의 alongside 시작 구간에서 Scheduler Origin을 정합니다. Scheduler는 첫 Batch의 끝값을 각 Motion의 Animation으로 적용합니다.
 
 이미 Ready인 Target을 Replay할 때도 새 Session은 Target을 Prime합니다. 이전 Session의 Lease를 먼저 회수하므로 오래된 Animation이 Prime 결과를 덮어쓸 수 없습니다.
 
@@ -937,9 +948,11 @@ README와 Demo에서 사용하는 코드를 별도 Compile Fixture로 고정합�
 - `.hidden` Target은 Frame 전까지 Ready가 아님
 - 같은 표시 주기의 Target이 Frame Waiter 하나를 공유
 - Frame이 진행되면 Batch의 모든 Target이 함께 Ready
+- 활성 Container Transition에서는 Frame을 기다리지 않고 함께 Ready
+- 전환 시작 등록이 거절돼도 Frame 지연을 추가하지 않음
 - Unmount된 Target은 Ready Batch에서 제거
 - Root View, NavigationStack, Sheet, Tab, 조건부 삽입에서 첫 상태가 숨김
-- 화면 전환 완료를 기다리지 않고 다음 Frame부터 재생 가능
+- Navigation 전환 완료를 기다리지 않고 전환과 함께 재생 가능
 
 ### 5. SwiftUI 통합 테스트
 

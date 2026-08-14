@@ -52,7 +52,7 @@ struct PresentationGateTests {
         let readinessTask = makeReadinessTask(gate: gate, stores: [store])
 
         await provider.waitUntilRequestCount(1)
-        #expect(store.presentationState == .mountedWaitingForFrame)
+        #expect(store.presentationState == .mountedWaitingForPresentation)
         #expect(store.values.opacity == 0)
         #expect(gate.readyTargetCount == 0)
 
@@ -62,6 +62,56 @@ struct PresentationGateTests {
         #expect(store.presentationState == .ready)
         #expect(gate.readyTargetCount == 1)
         #expect(gate.readinessWaiterCount == 0)
+    }
+
+    @Test("활성 Container Transition은 Frame을 기다리지 않고 Target을 준비한다")
+    @MainActor
+    func activeContainerTransitionStartsWithoutFrame() async throws {
+        let frameProvider = TestFrameBoundaryProvider()
+        let transitionProvider = TestContainerTransitionProvider(
+            result: .started
+        )
+        let gate = SwiftUIPresentationGate(
+            frameBoundaryProvider: frameProvider,
+            containerTransitionProvider: transitionProvider
+        )
+        let store = makeStore(id: "transition", hidden: true)
+
+        gate.mount(
+            store: store,
+            token: TargetMountToken(),
+            requiresFrameBoundary: true
+        )
+        try await awaitReady(gate: gate, stores: [store])
+
+        #expect(store.presentationState == .ready)
+        #expect(transitionProvider.requestCount == 1)
+        #expect(frameProvider.requestCount == 0)
+    }
+
+    @Test("전환 시작 등록이 거절되면 추가 Frame 없이 즉시 준비한다")
+    @MainActor
+    func rejectedContainerTransitionStartsWithoutFrame() async throws {
+        let frameProvider = TestFrameBoundaryProvider()
+        let transitionProvider = TestContainerTransitionProvider(
+            result: .rejected
+        )
+        let gate = SwiftUIPresentationGate(
+            frameBoundaryProvider: frameProvider,
+            containerTransitionProvider: transitionProvider
+        )
+        let store = makeStore(id: "rejected", hidden: true)
+
+        gate.mount(
+            store: store,
+            token: TargetMountToken(),
+            requiresFrameBoundary: true
+        )
+        try await awaitReady(gate: gate, stores: [store])
+
+        #expect(store.presentationState == .ready)
+        #expect(transitionProvider.requestCount == 1)
+        #expect(frameProvider.requestCount == 0)
     }
 
     @Test("같은 표시 주기의 여러 Target은 Frame 요청 하나를 공유한다")
@@ -122,7 +172,7 @@ struct PresentationGateTests {
         await provider.waitUntilRequestCount(2)
 
         #expect(first.presentationState == .ready)
-        #expect(second.presentationState == .mountedWaitingForFrame)
+        #expect(second.presentationState == .mountedWaitingForPresentation)
 
         provider.advanceFrame()
         try await awaitReady(gate: gate, stores: [first, second])
@@ -156,7 +206,7 @@ struct PresentationGateTests {
         provider.advanceFrame()
         await provider.waitUntilRequestCount(2)
 
-        #expect(store.presentationState == .mountedWaitingForFrame)
+        #expect(store.presentationState == .mountedWaitingForPresentation)
         #expect(gate.readyTargetCount == 0)
 
         provider.advanceFrame()

@@ -7,14 +7,15 @@ description: Target의 초기 상태와 첫 화면 갱신을 표시 주기 단�
 
 ## 요약
 
-`.hidden` Target의 완성 상태가 먼저 보이는 문제를 막으면서 Navigation 전환 완료를 기다리는 지연을 제거합니다. 같은 표시 주기에 Mount된 Target은 하나의 Frame Boundary를 공유하고, Session은 첫 Motion의 전체 시작값이 화면에 반영된 뒤 공통 Origin으로 재생합니다.
+`.hidden` Target의 완성 상태가 먼저 보이는 문제를 막으면서 Navigation 전환 완료를 기다리는 지연을 제거합니다. 같은 표시 주기에 Mount된 Target은 하나의 Presentation Start 결정을 공유합니다. 활성 Container Transition에서는 전환과 함께 시작하고, 전환이 없는 화면에서만 다음 Frame Boundary를 기다립니다.
 
 ## 구현 결과
 
 - `.hidden` 초기값을 View의 첫 `body`부터 적용합니다.
 - Session은 첫 Motion의 Opacity, Scale, Translate 시작값을 Animation 없이 Prime합니다.
-- 같은 표시 주기의 Target은 Frame Waiter 하나를 공유합니다.
-- ViewController Tree 탐색과 전환 완료 대기를 제거합니다.
+- 같은 표시 주기의 Target은 Presentation Task 하나를 공유합니다.
+- 활성 Container Transition에서는 추가 Frame 없이 Scheduler를 시작합니다.
+- Target별 ViewController Tree 탐색과 전환 완료 대기를 제거합니다.
 - Target별 `.task`, Callback, `CADisplayLink` 생성을 공유 Gate로 대체합니다.
 - Root, NavigationStack, Sheet, Tab, 조건부 삽입에서 같은 준비 규칙을 사용합니다.
 
@@ -47,6 +48,7 @@ Presentation Gate는 Target Store의 Presentation State와 Session Lease를 사�
 
 - `SwiftUIPresentationGate`
 - `SwiftUIFrameBoundaryProvider`
+- `SwiftUIContainerTransitionProvider`
 - Target Mount와 Unmount 전달
 - Target Store Presentation State
 - Session Readiness Counter
@@ -111,13 +113,13 @@ Target Store는 다음 상태를 가집니다.
 
 ```text
 unmounted
-  → mountedWaitingForFrame
+  → mountedWaitingForPresentation
   → ready
   → unmounted
 ```
 
 - `.visible` Target은 Mount 즉시 Ready로 처리할 수 있습니다.
-- `.hidden` Target은 Mount 후 공유 Frame Boundary를 지나야 Ready가 됩니다.
+- `.hidden` Target은 Mount 후 선택된 Presentation Start 경계를 지나야 Ready가 됩니다.
 - Unmount되면 Ready 상태를 유지하지 않습니다. 같은 Store가 다시 Mount되면 새 표시 주기로 처리합니다.
 - 하나의 Store가 여러 Adapter에 연결되면 Mount Token 또는 Adapter Count로 실제 Mount 수를 추적합니다.
 
@@ -139,31 +141,44 @@ Gate는 MainActor에서 다음 상태를 관리합니다.
 ```text
 pendingTargets
 readyTargets
-inFlightFrameTask
+inFlightPresentationTask
 waitersByTarget
 ```
 
-- `pendingTargets`: 다음 Frame Boundary를 기다릴 Target입니다.
+- `pendingTargets`: 다음 Presentation Start 결정을 기다릴 Target입니다.
 - `readyTargets`: 현재 Mount 주기에서 준비된 Target입니다.
-- `inFlightFrameTask`: Pending Batch가 공유하는 하나의 Frame 대기입니다.
+- `inFlightPresentationTask`: Pending Batch가 공유하는 전환 또는 Frame 대기입니다.
 - `waitersByTarget`: 특정 Target 집합을 기다리는 Session Readiness에 완료를 알립니다.
 
-Gate는 Target 값을 변경하지 않습니다. Target의 준비 상태와 Frame 대기만 관리합니다.
+Gate는 Target 값을 변경하지 않습니다. Target의 준비 상태와 시작 경계 선택만 관리합니다.
 
 ### Ready Batch
 
-Target이 등록되면 Pending에 추가합니다. 실행 중인 Frame Task가 없다면 하나를 만듭니다.
+Target이 등록되면 Pending에 추가합니다. 실행 중인 Presentation Task가 없다면 하나를 만듭니다.
 
-Frame Boundary가 도착하면 다음 순서로 처리합니다.
+Task는 다음 순서로 처리합니다.
 
 1. 현재 Pending Target을 Snapshot으로 가져옵니다.
 2. Snapshot을 Pending에서 제거합니다.
-3. 아직 Mount 상태인 Target만 Ready로 바꿉니다.
-4. 해당 Target을 기다리는 Session에 준비 신호를 전달합니다.
-5. Frame Task 참조를 정리합니다.
-6. 처리 중 새 Pending이 생겼다면 다음 Frame Task를 시작합니다.
+3. 활성 Container Transition의 alongside 시작 구간을 확인합니다.
+4. 활성 전환이 없을 때만 다음 Frame Boundary를 기다립니다.
+5. 아직 Mount 상태인 Target만 Ready로 바꿉니다.
+6. 해당 Target을 기다리는 Session에 준비 신호를 전달합니다.
+7. Presentation Task 참조를 정리합니다.
+8. 처리 중 새 Pending이 생겼다면 다음 Presentation Task를 시작합니다.
 
-Frame 대기 중 새로 Mount된 Target은 현재 Snapshot에 억지로 합치지 않고 다음 Batch로 보냅니다. 이 규칙으로 Frame Task가 처리하는 Target 집합을 결정론적으로 유지합니다.
+시작 경계를 기다리는 동안 새로 Mount된 Target은 현재 Snapshot에 억지로 합치지 않고 다음 Batch로 보냅니다. 이 규칙으로 Presentation Task가 처리하는 Target 집합을 결정론적으로 유지합니다.
+
+### Container Transition Provider
+
+```text
+ContainerTransitionProvider
+  └── awaitActiveTransitionStart() async
+```
+
+iOS Provider는 현재 ViewController 계층의 활성 `UIViewControllerTransitionCoordinator`를 표시 Batch당 한 번 찾습니다. Coordinator가 있으면 `animate(alongsideTransition:completion:)`의 animation 구간에서 Batch를 시작합니다. 전환 완료는 기다리지 않습니다.
+
+SwiftUI의 `onAppear`가 UIKit의 전환 생성보다 먼저 호출될 수 있으므로, 즉시 확인했을 때 Coordinator가 없으면 다음 Main RunLoop 기회에서 한 번 더 확인합니다. 활성 전환이 없으면 `.unavailable`을 반환해 Frame Boundary 경로로 이동합니다. 활성 전환이 있으나 등록이 거절되면 추가 Frame을 기다리지 않고 즉시 시작합니다.
 
 ### Frame Boundary Provider
 
@@ -183,16 +198,16 @@ Test Provider는 수동으로 Frame을 진행합니다. 테스트는 다음 상�
 
 ### Frame 횟수 정책
 
-새 Gate의 기본 계약은 공유된 다음 Frame Boundary 한 번입니다. `refreshCount` 정수 설정은 제거합니다.
+활성 Container Transition이 없을 때 Gate의 기본 계약은 공유된 다음 Frame Boundary 한 번입니다. `refreshCount` 정수 설정은 제거합니다.
 
 이유는 다음과 같습니다.
 
 - 초기 `MotionValues`와 Prime 결과가 SwiftUI Graph에 반영될 기회를 명시적으로 구분합니다.
-- Root와 NavigationStack이 같은 규칙을 사용합니다.
+- Root와 조건부 삽입은 같은 Frame 규칙을 사용합니다.
 - 테스트가 Frame 전후 상태를 수동으로 판정할 수 있습니다.
 - 여러 Target이 Frame Waiter 하나를 공유하므로 Target 수만큼 지연이나 객체가 늘지 않습니다.
 
-WBS-07에서 다음 Frame 한 번의 지연이 시각적 또는 성능 회귀를 만든다고 확인되면 Frame Provider 정책을 조정합니다. Target별 0/1 상수로 되돌리지 않습니다.
+실기기 계측에서 NavigationStack의 다음 Frame 대기는 첫 Motion을 Push 전환 내부에서 34.2~37.7ms 늦게 시작시켰습니다. NavigationStack은 Container Transition 경로를 사용하고, Root·Tab·조건부 삽입에서만 Frame Provider 정책을 유지합니다. Target별 0/1 상수로 되돌리지 않습니다.
 
 ### Session Readiness
 
@@ -225,19 +240,18 @@ Gate는 Target을 다음 Frame에서 Ready로 만듭니다. 이후 재생 요청
 
 ### Unmount와 취소
 
-- Frame 전 Unmount: Pending에서 제거하고 해당 Mount Token을 무효화합니다.
+- 시작 경계 전 Unmount: Pending에서 제거하고 해당 Mount Token을 무효화합니다.
 - Ready 후 Unmount: Ready 상태를 제거하고 Store를 `unmounted`로 바꿉니다.
 - Session 대기 중 Target 해제: WBS-04 정책에 따라 Session을 실패 또는 종료합니다.
-- Session Cancel: Gate Waiter를 제거하고 Frame Task는 다른 Target이 기다리면 유지합니다.
-- Pending Target이 하나도 없으면 in-flight Frame Task를 취소할 수 있습니다.
+- Session Cancel: Gate Waiter를 제거하고 Presentation Task는 다른 Target이 기다리면 유지합니다.
+- Pending Target이 하나도 없으면 in-flight Presentation Task를 취소할 수 있습니다.
 
 ### 제거할 Legacy 동작
 
 V2 경로에서는 다음을 사용하지 않습니다.
 
-- 활성 `UIWindow` 검색
-- ViewController Tree 순회
 - `UIViewControllerTransitionCoordinator` Completion 대기
+- Target별 활성 `UIWindow` 검색과 ViewController Tree 순회
 - Target별 `DisplayRefreshWaiter`
 - Target Store의 단일 `readyForPlaybackAction`
 - View modifier의 준비용 추가 Opacity Layer
@@ -251,10 +265,12 @@ Legacy 기본 경로가 유지되는 동안 파일은 남겨두고 WBS-08에서 
 
 - `Sources/Pulse/SwiftUI/SwiftUIPresentationGate.swift`
 - `Sources/Pulse/SwiftUI/SwiftUIFrameBoundaryProvider.swift`
+- `Sources/Pulse/SwiftUI/SwiftUIContainerTransitionProvider.swift`
 - `Sources/Pulse/SwiftUI/TargetMountToken.swift`
 - `Sources/Pulse/Runtime/PlaybackReadiness.swift`
 - `Tests/PulseTests/PresentationGateTests.swift`
 - `Tests/PulseTests/TestFrameBoundaryProvider.swift`
+- `Tests/PulseTests/TestContainerTransitionProvider.swift`
 
 ### 수정
 
@@ -275,13 +291,15 @@ WBS-08에서 다음 Legacy 파일과 필드를 삭제합니다.
 - [x] Target Store에 Presentation State와 Mount Token 추적을 추가합니다.
 - [x] View modifier가 Mount와 Unmount를 Gate에 전달합니다.
 - [x] 공유 `FrameBoundaryProvider`를 구현합니다.
+- [x] 공유 `ContainerTransitionProvider`를 구현합니다.
 - [x] Pending과 Ready Batch 상태를 구현합니다.
 - [x] Frame 대기 중 새 Target을 다음 Batch로 분리합니다.
 - [x] Session Readiness Counter와 중복 신호 방지를 구현합니다.
 - [x] 재생 요청이 Mount보다 빠른 경로를 구현합니다.
 - [x] Mount가 재생 요청보다 빠른 경로를 구현합니다.
 - [x] Cancel, Unmount, Target 해제 정리를 구현합니다.
-- [x] V2 Gate가 Navigation 전환 탐색과 추가 Opacity 상태를 소유하지 않게 합니다.
+- [x] V2 Gate가 Target별 Navigation 탐색과 추가 Opacity 상태를 소유하지 않게 합니다.
+- [x] 활성 Container Transition에서 Frame 대기 없이 시작합니다.
 
 ## 검증 체크리스트
 
@@ -289,6 +307,9 @@ WBS-08에서 다음 Legacy 파일과 필드를 삭제합니다.
 - [x] `.hidden` Target은 Mount 후 Frame 전까지 Ready가 아닙니다.
 - [x] `.hidden` 초기 Opacity가 첫 `body`부터 0입니다.
 - [x] 같은 표시 주기의 Target이 Frame Provider 호출 하나를 공유합니다.
+- [x] 같은 표시 주기의 Target이 Container Transition 확인 하나를 공유합니다.
+- [x] 활성 전환에서는 Frame Provider를 호출하지 않습니다.
+- [x] 전환 등록이 거절돼도 Frame 지연을 추가하지 않습니다.
 - [x] Frame 뒤 Batch의 모든 Target이 Ready가 됩니다.
 - [x] Frame 처리 중 등록한 Target은 다음 Batch에서 Ready가 됩니다.
 - [x] Unmount된 Target은 Ready로 전이하지 않습니다.
@@ -305,7 +326,7 @@ WBS-08에서 다음 Legacy 파일과 필드를 삭제합니다.
 
 - [x] Prime한 Scale과 Translate가 Animation 없이 먼저 적용됩니다.
 - [ ] Root, NavigationStack, Sheet, Tab, 조건부 삽입에서 완성 상태가 먼저 보이지 않습니다.
-- [x] Navigation 전환 완료를 기다리지 않고 다음 Frame부터 재생할 수 있습니다.
+- [x] Navigation 전환 완료를 기다리지 않고 전환과 함께 재생할 수 있습니다.
 - [x] V2 공개 재생 경로에서 Legacy 준비용 추가 Opacity Layer를 사용하지 않습니다.
 
 ## Demo 확인 항목
@@ -329,7 +350,8 @@ Replay, 뒤로 이동 후 재진입을 확인합니다.
 
 ## 완료 조건
 
-- Presentation Gate는 ViewController Tree나 화면 전환 Coordinator를 탐색하지 않습니다.
+- Presentation Gate는 Target마다 ViewController Tree나 화면 전환 Coordinator를 탐색하지 않습니다.
+- 표시 Batch는 활성 Container Transition을 한 번만 확인합니다.
 - 같은 표시 주기의 Target이 Frame Waiter 하나를 공유합니다.
 - Mount Token이 Unmount와 재진입 사이의 오래된 Frame 응답을 무효화합니다.
 - 준비 신호는 Target당 한 번만 반영하고 남은 Target 수가 0일 때 대기를 끝냅니다.

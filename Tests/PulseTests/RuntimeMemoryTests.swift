@@ -66,7 +66,7 @@ struct RuntimeMemoryTests {
         #expect(store.activeLease == nil)
         #expect(runtime.activeStartupTaskCount == 0)
         #expect(runtime.activeSchedulerTaskCount == 0)
-        #expect(!gate.hasInFlightFrame)
+        #expect(!gate.hasInFlightPresentationBatch)
     }
 
     @MainActor
