@@ -48,7 +48,7 @@ struct PulseTargetTests {
         #expect(hiddenTarget.values == MotionValues(opacity: 0))
     }
 
-    @Test("숨겨진 PulseTarget은 최초 표시 준비 뒤 재생한다")
+    @Test("Legacy 숨김 Target은 최초 표시 준비 신호 뒤 재생한다")
     @MainActor
     func hiddenTargetWaitsForInitialPresentation() async throws {
         let target = PulseTarget(.hidden)
@@ -60,7 +60,9 @@ struct PulseTargetTests {
             )
         }
 
-        pulse.play()
+        PlaybackRuntimeSelector.withMode(.legacy) {
+            pulse.play()
+        }
         try await Task.sleep(for: .milliseconds(20))
 
         #expect(target.values.opacity == 0)
@@ -73,7 +75,7 @@ struct PulseTargetTests {
         #expect(!target.isPlaying)
     }
 
-    @Test("숨겨진 PulseTarget의 대기 중인 재생을 취소한다")
+    @Test("Legacy 숨김 Target의 대기 중인 재생을 취소한다")
     @MainActor
     func hiddenTargetCancelsPendingPlayback() async throws {
         let target = PulseTarget(.hidden)
@@ -85,7 +87,9 @@ struct PulseTargetTests {
             )
         }
 
-        pulse.play()
+        PlaybackRuntimeSelector.withMode(.legacy) {
+            pulse.play()
+        }
         target.cancel()
         target.resolvedStorage.markReadyForPlayback()
         try await Task.sleep(for: .milliseconds(20))

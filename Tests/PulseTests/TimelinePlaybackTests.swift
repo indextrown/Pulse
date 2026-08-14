@@ -33,7 +33,7 @@ struct TimelinePlaybackTests {
         #expect(!secondTarget.isPlaying)
     }
 
-    @Test("Timeline은 모든 숨겨진 Target이 준비된 뒤 함께 재생한다")
+    @Test("Legacy Timeline은 모든 숨겨진 Target의 준비 신호 뒤 함께 재생한다")
     @MainActor
     func timelineWaitsForEveryHiddenTarget() async throws {
         let firstTarget = PulseTarget(.hidden)
@@ -49,7 +49,9 @@ struct TimelinePlaybackTests {
             }
         }
 
-        timeline.play()
+        PlaybackRuntimeSelector.withMode(.legacy) {
+            timeline.play()
+        }
         firstTarget.resolvedStorage.markReadyForPlayback()
         try await Task.sleep(for: .milliseconds(20))
 

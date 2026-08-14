@@ -239,12 +239,28 @@ struct RuntimeContractTests {
         }
     }
 
-    @Test("Runtime 선택은 Legacy가 기본이며 요청 안에서 하나의 경로만 실행한다")
+    @Test("Runtime 선택은 V2가 기본이며 Legacy로 명시적으로 되돌릴 수 있다")
     func runtimeSelectionIsScopedAndDoesNotFallback() {
-        #expect(PlaybackRuntimeSelector.mode == .legacy)
+        #expect(PlaybackRuntimeSelector.mode == .runtimeV2)
+        #expect(PlaybackRuntimeSelector.configuredMode(
+            arguments: [],
+            environment: [:]
+        ) == .runtimeV2)
+        #expect(PlaybackRuntimeSelector.configuredMode(
+            arguments: ["-PulseRuntimeLegacy"],
+            environment: [:]
+        ) == .legacy)
+        #expect(PlaybackRuntimeSelector.configuredMode(
+            arguments: [],
+            environment: ["PULSE_RUNTIME": "legacy"]
+        ) == .legacy)
+        #expect(PlaybackRuntimeSelector.configuredMode(
+            arguments: ["-PulseRuntimeLegacy", "-PulseRuntimeV2"],
+            environment: ["PULSE_RUNTIME": "v2"]
+        ) == .legacy)
 
         var selectedModes: [PlaybackRuntimeMode] = []
-        PlaybackRuntimeSelector.withMode(.runtimeV2) {
+        PlaybackRuntimeSelector.withMode(.legacy) {
             PlaybackRuntimeSelector.run(
                 legacy: {
                     selectedModes.append(.legacy)
@@ -255,8 +271,8 @@ struct RuntimeContractTests {
             )
         }
 
-        #expect(selectedModes == [.runtimeV2])
-        #expect(PlaybackRuntimeSelector.mode == .legacy)
+        #expect(selectedModes == [.legacy])
+        #expect(PlaybackRuntimeSelector.mode == .runtimeV2)
 
         var didRunLegacy = false
         #expect(throws: PlaybackRuntimeSelectionError.unavailable(.runtimeV2)) {

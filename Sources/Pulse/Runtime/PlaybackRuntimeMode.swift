@@ -2,8 +2,8 @@ import Foundation
 
 /// Pulse 재생 요청을 처리할 내부 Runtime을 구분합니다.
 ///
-/// 공개 DSL에는 이 값이 저장되지 않습니다. WBS-07 성능과 시각 회귀 검증을 통과하기
-/// 전까지 기본 실행 경로는 `legacy`입니다.
+/// 공개 DSL에는 이 값이 저장되지 않습니다. WBS-07 검증을 통과한 기본 실행 경로는
+/// `runtimeV2`이며, WBS-08에서 Legacy를 제거하기 전까지 명시적으로 되돌릴 수 있습니다.
 enum PlaybackRuntimeMode: Sendable, Equatable {
     case legacy
     case runtimeV2
@@ -17,7 +17,7 @@ enum PlaybackRuntimeSelectionError: Error, Equatable {
 /// 한 재생 요청에서 사용할 Runtime을 선택하는 내부 진입점입니다.
 ///
 /// 선택 상태는 Task 범위에만 적용됩니다. 테스트가 `runtimeV2`를 선택해도 범위를
-/// 벗어나면 자동으로 `legacy`로 돌아가므로 다른 재생 요청에 상태가 남지 않습니다.
+/// 벗어나면 Process 구성으로 돌아가므로 다른 재생 요청에 상태가 남지 않습니다.
 enum PlaybackRuntimeSelector {
     @TaskLocal private static var overriddenMode: PlaybackRuntimeMode?
 
@@ -49,12 +49,29 @@ enum PlaybackRuntimeSelector {
 
     private static var processMode: PlaybackRuntimeMode {
         let processInfo = ProcessInfo.processInfo
+        return configuredMode(
+            arguments: processInfo.arguments,
+            environment: processInfo.environment
+        )
+    }
 
-        if processInfo.arguments.contains("-PulseRuntimeV2")
-            || processInfo.environment["PULSE_RUNTIME"] == "v2" {
+    /// Process 인자와 환경값에서 Runtime을 선택합니다.
+    ///
+    /// 안전한 롤백을 위해 Legacy의 명시적 선택이 V2 선택보다 우선합니다.
+    static func configuredMode(
+        arguments: [String],
+        environment: [String: String]
+    ) -> PlaybackRuntimeMode {
+        if arguments.contains("-PulseRuntimeLegacy")
+            || environment["PULSE_RUNTIME"] == "legacy" {
+            return .legacy
+        }
+
+        if arguments.contains("-PulseRuntimeV2")
+            || environment["PULSE_RUNTIME"] == "v2" {
             return .runtimeV2
         }
 
-        return .legacy
+        return .runtimeV2
     }
 }
