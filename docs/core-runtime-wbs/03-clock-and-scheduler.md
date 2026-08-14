@@ -74,16 +74,14 @@ Scheduler는 `ContinuousClock`을 직접 생성하지 않습니다. Swift `Clock
 개념 계약은 다음과 같습니다.
 
 ```swift
-protocol PlaybackClock {
-    associatedtype Instant: Comparable
-
-    var now: Instant { get }
-    func deadline(from origin: Instant, offset: Duration) -> Instant
-    func sleep(until deadline: Instant) async throws
+protocol PlaybackClock: Sendable {
+    func now() async -> Duration
+    func deadline(from origin: Duration, offset: Duration) -> Duration
+    func sleep(until deadline: Duration) async throws
 }
 ```
 
-실제 시그니처는 Swift의 `Clock`, `InstantProtocol`, `DurationProtocol` 제약에 맞게 구현합니다. 중요한 계약은 Scheduler가 다음 세 동작만 사용한다는 점입니다.
+`PlaybackClock`은 Clock마다 다른 Instant 타입을 Scheduler에 전파하지 않고, Clock 인스턴스의 기준점부터 흐른 시간을 `Duration` 좌표로 표현합니다. 중요한 계약은 Scheduler가 다음 세 동작만 사용한다는 점입니다.
 
 - 현재 단조 증가 시각 읽기
 - Origin에 Duration Offset 더하기
@@ -264,29 +262,40 @@ WBS-04가 Replay 시 새 Session ID와 Generation을 발급합니다. Scheduler�
 
 ## 구현 체크리스트
 
-- [ ] Clock의 최소 계약을 정의합니다.
-- [ ] `ContinuousClock` 기반 System Adapter를 구현합니다.
-- [ ] 수동으로 진행할 수 있는 Test Clock을 구현합니다.
-- [ ] Start Batch 절대 Deadline Loop를 구현합니다.
-- [ ] Session당 Task 하나만 생성하도록 Scheduler Handle을 구현합니다.
-- [ ] 늦은 Wake-up과 이미 지난 Deadline 정책을 구현합니다.
-- [ ] 마지막 `totalDuration` Deadline에서 Finish합니다.
-- [ ] Cancel과 Generation 검증을 모든 await 경계에 연결합니다.
-- [ ] Task와 Continuation 정리 경로를 구현합니다.
+- [x] Clock의 최소 계약을 정의합니다.
+- [x] `ContinuousClock` 기반 System Adapter를 구현합니다.
+- [x] 수동으로 진행할 수 있는 Test Clock을 구현합니다.
+- [x] Start Batch 절대 Deadline Loop를 구현합니다.
+- [x] Session당 Task 하나만 생성하도록 Scheduler Handle을 구현합니다.
+- [x] 늦은 Wake-up과 이미 지난 Deadline 정책을 구현합니다.
+- [x] 마지막 `totalDuration` Deadline에서 Finish합니다.
+- [x] Cancel과 Session 유효성 검증을 모든 await 경계에 연결합니다.
+- [x] Task와 Continuation 정리 경로를 구현합니다.
 
 ## 검증 체크리스트
 
-- [ ] Origin 전에는 Batch를 실행하지 않습니다.
-- [ ] Offset Deadline에 정확한 Batch를 실행합니다.
-- [ ] Offset 0 Batch를 불필요한 실제 대기 없이 실행합니다.
-- [ ] 같은 Offset Motion을 한 번의 Renderer 호출로 전달합니다.
-- [ ] 첫 Wake-up이 늦어도 다음 Deadline은 밀리지 않습니다.
-- [ ] `totalDuration` 전에는 `isPlaying`이 유지됩니다.
-- [ ] 마지막 Deadline 뒤 Session을 한 번만 종료합니다.
-- [ ] Cancel 뒤 Clock을 진행해도 Batch를 전달하지 않습니다.
-- [ ] 이전 Generation의 Scheduler가 Batch를 전달하지 않습니다.
-- [ ] Motion 10,000개와 Target 1,000개에서도 Scheduler Task는 Session당 하나입니다.
-- [ ] 테스트가 실제 `Task.sleep`으로 시간을 기다리지 않습니다.
+- [x] Origin 전에는 Batch를 실행하지 않습니다.
+- [x] Offset Deadline에 정확한 Batch를 실행합니다.
+- [x] Offset 0 Batch를 불필요한 실제 대기 없이 실행합니다.
+- [x] 같은 Offset Motion을 한 번의 Renderer 호출로 전달합니다.
+- [x] 첫 Wake-up이 늦어도 다음 Deadline은 밀리지 않습니다.
+- [x] `totalDuration` 전에는 Scheduler가 종료되지 않습니다.
+- [x] 마지막 Deadline 뒤 Scheduler를 한 번만 종료합니다.
+- [x] Cancel 뒤 Clock을 진행해도 Batch를 전달하지 않습니다.
+- [x] 유효성을 잃은 Scheduler가 Batch를 전달하지 않습니다.
+- [x] Motion 10,000개와 Target 1,000개에서도 Scheduler Task는 Session당 하나입니다.
+- [x] 테스트가 실제 `Task.sleep`으로 시간을 기다리지 않습니다.
+
+## 구현 결과와 검증 근거
+
+- `PlaybackClock`은 시스템 Clock의 구체 Instant 타입 대신 단조 증가하는 `Duration` 좌표만 노출합니다.
+- `SystemPlaybackClock`은 `ContinuousClock`의 기준 Instant를 보관하고 시스템 시각 변경과 무관한 Deadline을 만듭니다.
+- `PlaybackScheduler`와 Handle, Control은 `@MainActor`에 격리되며 Session마다 Scheduler Task 하나만 소유합니다.
+- Scheduler는 시작할 때 Origin을 한 번 읽고 모든 Batch와 종료 시점을 `origin + offset`으로 계산합니다.
+- `TestPlaybackClock`은 Continuation을 직접 관리해 실제 시간을 기다리지 않고 Deadline 도달, 늦은 Wake-up과 취소를 재현합니다.
+- `PlaybackSchedulerTests`는 절대 Deadline, Offset 0, 같은 Offset Batch, 늦은 Wake-up, 취소, Session 무효화, Clock 실패와 빈 Plan을 검증합니다.
+- Motion 10,000개와 Target 1,000개를 포함한 Plan에서도 생성되는 Scheduler Task가 하나임을 검증합니다.
+- Debug와 Release에서 전체 75개 테스트가 통과합니다.
 
 ## 완료 조건
 
@@ -302,6 +311,6 @@ Runtime V2 Feature Switch가 꺼져 있는 동안 새 Clock과 Scheduler는 기�
 
 ## 미결정 사항
 
-- Swift 표준 `Clock`을 직접 Generic Constraint로 사용할지 좁은 `PlaybackClock` Adapter를 둘지는 Test Clock 구현 복잡도를 비교한 뒤 확정합니다.
+- Swift 표준 `Clock`의 구체 Instant 타입을 Runtime 전체에 전파하지 않고 좁은 `PlaybackClock` Adapter를 사용하기로 결정했습니다. Scheduler와 Test Clock은 같은 `Duration` 좌표 계약을 공유합니다.
 - Background 복귀 시 지난 Batch가 많은 경우의 시각적 정책은 현재 동작을 고정한 뒤 별도 기능 요구가 생길 때 결정합니다.
 - Clock 대기의 tolerance 값은 기본 동작과 전력·정확도 계측 전에는 별도 최적화하지 않습니다.
