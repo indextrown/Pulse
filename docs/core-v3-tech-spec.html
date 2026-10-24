@@ -132,7 +132,7 @@ header.doc + .part { margin-top: 40px; }
     <li><a href="#principles">v3 설계 원칙</a></li>
     <li><a href="#renderer">SwiftUI 렌더러 후보</a></li>
     <li><a href="#spike">검증 스파이크</a></li>
-    <li><a href="#decisions">결정이 필요한 것</a></li>
+    <li><a href="#decisions">결정 사항</a></li>
     <li class="toc-part">2부 · 구현 명세</li>
     <li><a href="#fixed">확정된 사양</a></li>
     <li><a href="#modules">모듈 구조</a></li>
@@ -416,27 +416,27 @@ header.doc + .part { margin-top: 40px; }
 </section>
 
 <section id="decisions">
-  <h2><span class="no">08</span>결정이 필요한 것</h2>
-  <p>렌더러 방식(A)과 원점 규칙(B)은 07절 스파이크로 결정했습니다. 아래 다섯 항목은 아직 열려 있고, 2부 구현 명세는 각 항목의 권장안을 기본값으로 가정합니다. 결정이 바뀌면 2부의 해당 절만 고칩니다.</p>
+  <h2><span class="no">08</span>결정 사항</h2>
+  <p>렌더러 방식(A)과 원점 규칙(B)은 07절 스파이크로 결정했습니다. 아래 다섯 항목 중 세 개는 2026-10-25에 권장안으로 확정했고, 두 개는 표시한 단계 전에 정합니다. 2부 구현 명세는 열린 항목도 권장안을 기본값으로 가정하며, 결정이 바뀌면 2부의 해당 절만 고칩니다.</p>
   <div class="decision">
-    <p class="q">공개 DSL의 소스 호환을 지킬 것인가</p>
-    <p class="rec">권장: 선언 문법은 지키고 <code>play()</code> 반환형만 바꿉니다. 아직 버전 태그가 없으므로 PulsePlayer·PulseSchedule·TimelineSchedule 같은 부가 공개 API는 정리해도 됩니다.</p>
+    <p class="q">공개 DSL의 소스 호환을 지킬 것인가 <span class="pill keep">확정 2026-10-25</span></p>
+    <p class="rec">결정: 선언 문법은 지키고 <code>play()</code> 반환형만 바꿉니다. 아직 버전 태그가 없으므로 PulsePlayer·PulseSchedule·TimelineSchedule 같은 부가 공개 API는 정리해도 됩니다.</p>
   </div>
   <div class="decision">
-    <p class="q">Push 중에 콘텐츠 애니메이션을 같이 돌릴 것인가, 전환 뒤에 돌릴 것인가</p>
+    <p class="q">Push 중에 콘텐츠 애니메이션을 같이 돌릴 것인가, 전환 뒤에 돌릴 것인가 <span class="pill redo">P4 전 결정</span></p>
     <p class="rec">권장: 기본은 "그려지는 즉시"(전환과 겹침). 전환 뒤 시작은 명시적 옵션과 Transition Adapter로만 제공합니다.</p>
   </div>
   <div class="decision">
-    <p class="q">Spring Motion이 할당된 시간 구간을 넘어 정착할 때 어떻게 할 것인가</p>
+    <p class="q">Spring Motion이 할당된 시간 구간을 넘어 정착할 때 어떻게 할 것인가 <span class="pill redo">P2 전 결정</span></p>
     <p class="rec">권장: 구간 끝에서 끝값으로 스냅하지 않고 잔여 진동을 다음 Segment 시작 전까지 허용하되, 다음 Segment가 같은 Property를 쓰면 그 시점 값에서 이어받습니다. Compiler 충돌 규칙과 함께 확정이 필요합니다.</p>
   </div>
   <div class="decision">
-    <p class="q">codex/feat/#15 브랜치를 어떻게 처리할 것인가</p>
-    <p class="rec">권장: 병합하지 않고 보관합니다. 계측 수치와 격리 데모만 v3 스파이크로 옮깁니다.</p>
+    <p class="q">codex/feat/#15 브랜치를 어떻게 처리할 것인가 <span class="pill keep">확정 2026-10-25</span></p>
+    <p class="rec">결정: 병합하지 않고 보관합니다. PR #16과 이슈 #15는 사유를 남기고 닫았고, 계측 수치는 02절로 옮겼습니다.</p>
   </div>
   <div class="decision">
-    <p class="q">최소 지원 버전 iOS 17을 유지할 것인가</p>
-    <p class="rec">권장: 유지합니다. A 방식에 필요한 <code>TimelineView(.animation)</code>은 iOS 15부터, 대조 테스트에 쓰는 <code>Spring</code>·<code>UnitCurve</code>는 iOS 17부터 있습니다.</p>
+    <p class="q">최소 지원 버전 iOS 17을 유지할 것인가 <span class="pill keep">확정 2026-10-25</span></p>
+    <p class="rec">결정: iOS 17 · macOS 14를 유지합니다. A 방식에 필요한 <code>TimelineView(.animation)</code>은 iOS 15부터, 대조 테스트에 쓰는 <code>Spring</code>·<code>UnitCurve</code>는 iOS 17부터 있습니다.</p>
   </div>
 </section>
 
@@ -484,15 +484,17 @@ header.doc + .part { margin-top: 40px; }
   <p>공개 값 타입은 이름과 의미를 유지하고 다음만 바꿉니다.</p>
   <ul>
     <li><code>Easing</code>, <code>Motion</code>, <code>MotionProperty</code>, <code>MotionValues</code>, <code>TargetID</code>, <code>Timeline</code>, <code>AnimateTransition</code>에 <code>Sendable</code>을 채택합니다.</li>
-    <li><code>Pulse</code>에서 <code>playback</code> 클로저와 <code>playbackTargetReference</code>를 제거합니다. 남는 필드는 <code>target: TargetID</code>, <code>motions: [Motion]</code>뿐이고 <code>Hashable</code>은 합성 구현으로 돌아갑니다.</li>
-    <li><code>Pulse(target: PulseTarget) { … }</code> 이니셜라이저는 <code>Pulse</code> 모듈의 extension으로 옮겨, <code>PulseTarget.id</code>를 넘기는 역할만 합니다.</li>
+    <li><code>Pulse</code>에서 <code>playback</code> 클로저와 <code>playbackTargetReference</code>를 제거합니다. 공개 필드는 <code>target: TargetID</code>, <code>motions: [Motion]</code>입니다. <span class="pill keep">P1 완료</span></li>
+    <li>대신 <code>package let binding: PulseTargetBinding?</code> 값 토큰(UUID)을 둡니다. 같은 문자열 ID를 쓰는 서로 다른 <code>PulseTarget</code>을 구분해야 기존 계약(<code>ambiguousTarget</code>, <code>releasedTarget</code>, <code>unboundTarget</code>)을 지킬 수 있기 때문입니다. 토큰은 UI 객체를 참조하지 않고, <code>==</code>와 <code>hash</code>에서 제외하므로 동등성 의미는 기존과 같습니다. <code>Pulse</code> 모듈의 <code>SwiftUITargetRegistry</code>가 토큰을 Store 약참조로 되돌립니다. P4에서 Coordinator가 Target 소유권을 맡으면 토큰이 필요한지 다시 판단합니다.</li>
+    <li><code>Pulse(target: PulseTarget) { … }</code> 이니셜라이저와 <code>play()</code>는 <code>Pulse</code> 모듈의 extension으로 옮겼습니다. 모듈 경계를 넘는 내부 API는 <code>public</code>이 아니라 <code>package</code> 접근 수준으로 엽니다.</li>
     <li><code>MotionValues</code>에 <code>interpolating(_:progress:)</code>을 내부 API로 추가합니다. Property별 선형 보간이며 progress는 0~1을 넘을 수 있습니다(back, spring).</li>
   </ul>
 </section>
 
 <section id="compiler">
   <h2><span class="no">12</span>Compiler</h2>
-  <p>현재 <code>PlaybackPlanCompiler</code>와 <code>TimelineConflictValidator</code>를 그대로 옮기고 출력만 Track 중심으로 바꿉니다. 오류 타입과 검증 규칙, 결정성 테스트는 유지합니다.</p>
+  <p>현재 <code>PlaybackPlanCompiler</code>와 <code>TimelineConflictValidator</code>를 그대로 옮기고, Track 중심의 <code>MotionPlan</code>을 함께 만듭니다. 오류 타입과 검증 규칙, 결정성 테스트는 유지합니다.</p>
+  <p><strong>P1 구현 상태</strong>: <code>MotionPlan</code>은 <code>CompiledPlaybackPlan</code>에서 변환해 만들고, 기존 Runtime V2는 P5까지 <code>CompiledPlaybackPlan</code>을 계속 씁니다. 공개 API가 확정되는 P3 전까지는 <code>package</code>로 두며, <code>settleDuration</code>은 Spring 정착 시간과 함께 P2에서 추가합니다. 아래는 P3 이후의 목표 형태입니다.</p>
 <pre><code>public struct MotionPlan: Sendable, Equatable {
     public struct Segment: Sendable, Equatable {
         public let start: Duration       // 절대 시작 시각
