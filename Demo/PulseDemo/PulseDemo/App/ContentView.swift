@@ -11,6 +11,14 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
+                NavigationLink(value: DemoDestination.coreV3Spike) {
+                    CustomLabel(
+                        title: "Core v3 Spike",
+                        caption: "렌더 프레임 원점 규칙을 화면 전환별로 검증합니다.",
+                        shape: Color.red.gradient
+                    )
+                }
+
                 NavigationLink(value: DemoDestination.easingCatalog) {
                     CustomLabel(
                         title: "Easing Catalog",
@@ -94,6 +102,11 @@ struct ContentView: View {
             .navigationTitle("Pulse Demo")
             .navigationDestination(for: DemoDestination.self) { destination in
                 switch destination {
+                case .coreV3Spike:
+                    if #available(iOS 18.0, *) {
+                        SpikeHubView()
+                    }
+
                 case .easingCatalog:
                     EasingCatalogView()
 
@@ -152,6 +165,7 @@ private struct CustomLabel<Style: ShapeStyle>: View {
 }
 
 private enum DemoDestination: Hashable {
+    case coreV3Spike
     case easingCatalog
     case bezierPreview
     case springPreview

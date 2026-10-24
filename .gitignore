@@ -14,3 +14,7 @@ xcuserdata/
 *.dSYM/
 
 .netrc
+
+# Core v3 spike tool binaries
+Demo/PulseDemo/SpikeTools/frames
+Demo/PulseDemo/SpikeTools/find-transition
