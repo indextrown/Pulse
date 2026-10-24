@@ -140,6 +140,7 @@ svg text { font-family: var(--font-body); }
     <li><a href="#adapter">SwiftUI Adapter</a></li>
     <li><a href="#api">공개 API 변화</a></li>
     <li><a href="#tests">테스트 전략</a></li>
+    <li><a href="#removal">우회 코드 제거</a></li>
     <li><a href="#phases">단계별 작업</a></li>
     <li><a href="#flow">진행 방식</a></li>
     <li><a href="#open">열린 항목</a></li>
@@ -414,8 +415,47 @@ frame(target, ts):
   </table></div>
 </section>
 
+<section id="removal">
+  <h2><span class="no">11</span>우회 코드 제거</h2>
+  <p>최초 진입 타이밍을 맞추려고 들어간 코드는 원점 규칙 B가 모두 대체합니다. 대체 경로가 동작한 뒤(P4) 한 번에 지웁니다(P5). 미병합 브랜치에만 있는 코드는 main에 들어오지 않게 하는 것으로 끝냅니다.</p>
+  <h3>소스</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>우회 코드</th><th>도입</th><th>하던 일</th><th>v3 대체</th><th>처리</th></tr></thead>
+    <tbody>
+      <tr><td><code>SwiftUI/PulseInitialPresentationBarrier.swift</code> (138줄)</td><td class="num">6c8d86c<br>10ba1d5</td><td>keyWindow부터 ViewController 트리를 훑어 전환 완료를 기다리고 DisplayLink를 N회 대기</td><td>원점 규칙 B</td><td><span class="pill drop">P5 삭제</span></td></tr>
+      <tr><td><code>View+PulseTarget.swift</code>의 <code>usesLegacyInitialPresentationLayer</code> 숨김 레이어와 <code>.task</code> 대기</td><td class="num">6c8d86c</td><td>Barrier가 끝날 때까지 콘텐츠를 별도 opacity로 가림</td><td><code>restingValues</code>(opacity 0)</td><td><span class="pill redo">P4 재작성</span></td></tr>
+      <tr><td><code>Runtime/PlaybackReadiness.swift</code>, <code>SwiftUI/MotionPlaybackSession.swift</code>의 준비 장벽</td><td class="num">6c8d86c</td><td>모든 Target 준비를 모은 뒤 Track 동시 시작</td><td>Playback의 <code>presented ⊇ required</code></td><td><span class="pill drop">P5 삭제</span></td></tr>
+      <tr><td><code>SwiftUIPresentationGate.swift</code>, <code>SwiftUIFrameBoundaryProvider.swift</code>, <code>TargetMountToken.swift</code> (365줄)</td><td class="num">28c14db</td><td>표시 Batch마다 공유 DisplayLink 1회를 기다려 Ready 처리</td><td>원점 규칙 B</td><td><span class="pill drop">P5 삭제</span></td></tr>
+      <tr><td><code>SwiftUIContainerTransitionProvider.swift</code> (158줄)</td><td class="num">45d61fe<br>미병합</td><td>ViewController 트리 재탐색, alongside 블록, RunLoop 한 바퀴 뒤 재시도</td><td>원점 규칙 B</td><td><span class="pill drop">병합 안 함</span></td></tr>
+      <tr><td><code>LiquidGlassIsolationView.swift</code>, <code>Info.plist</code>의 <code>UIDesignRequiresCompatibility</code></td><td class="num">2e1d21d<br>미병합</td><td>Liquid Glass와 레거시 디자인 비교 진단</td><td>스파이크 시나리오와 <code>SpikeTools</code></td><td><span class="pill drop">병합 안 함</span></td></tr>
+      <tr><td><code>Runtime/PlaybackRuntimeMode.swift</code>와 <code>Pulse.play()</code>·<code>Timeline.play()</code>의 legacy / runtimeV2 분기</td><td class="num">39bb2ce</td><td>두 런타임 사이 전환 스위치</td><td>단일 v3 경로</td><td><span class="pill redo">P4 전환</span> <span class="pill drop">P5 삭제</span></td></tr>
+      <tr><td><code>SwiftUITargetStore</code>의 <code>activeSession</code>, <code>readyForPlaybackAction</code>, <code>presentationState</code>, <code>mountTokens</code>, <code>activeLease</code></td><td class="num">6c8d86c<br>WBS-04·05</td><td>두 런타임의 준비 상태와 소유권을 한 객체에 보관</td><td><code>TargetStore</code>(id, restingValues)</td><td><span class="pill redo">P4 재작성</span></td></tr>
+      <tr><td><code>Runtime/</code> 나머지 (Session, Registry, Lease, Binding, Scheduler, Clock 등)</td><td class="num">WBS-03·04·06</td><td>Task.sleep 절대 Deadline, Lease와 Generation 검증</td><td><code>Playback</code>, <code>PlaybackCoordinator</code></td><td><span class="pill drop">P5 삭제</span></td></tr>
+      <tr><td><code>MotionPlaybackSession.swift</code>, <code>PulsePlayer.swift</code>, <code>PlaybackRuntime.swift</code>, <code>PulseSchedule.swift</code>, <code>TimelineSchedule.swift</code></td><td class="num">초기~6c8d86c</td><td>Legacy 재생 경로와 공개 Facade</td><td><code>PulsePlayback</code></td><td><span class="pill drop">P5 삭제</span></td></tr>
+      <tr><td>데모 <code>TimelinePreviewView</code> 제목 <code>translateY</code> 16 → 6 (현재 8)</td><td class="num">57f4c7b</td><td>런타임 문제를 데모 값으로 덜 보이게 함</td><td>원래 디자인 값 16으로 되돌려 v3에서 확인</td><td><span class="pill redo">P4 원복</span></td></tr>
+      <tr><td><code>Demo/…/Spike/</code>, <code>Demo/PulseDemo/SpikeTools/</code></td><td class="num">4054d89</td><td>P0 검증</td><td>v3 본구현</td><td><span class="pill drop">Spike는 P5, 도구는 P6 뒤 삭제</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3>테스트</h3>
+  <ul>
+    <li><strong>이식</strong> (<code>PulseCoreTests</code>로): <code>PublicDSLCompileTests</code>, <code>PlaybackPlanCompilerTests</code>, <code>TimelineConflictValidatorTests</code>, <code>EasingTests</code>, <code>MotionTests</code>, <code>AnimateTransitionTests</code>, <code>TimelineTests</code>, <code>RuntimeContractTests</code>의 Golden Data 부분</li>
+    <li><strong>삭제</strong>: <code>PresentationGateTests</code>, <code>TestFrameBoundaryProvider</code>, <code>RuntimeBaselineTests</code>, <code>RuntimeV2IntegrationTests</code>, <code>PlaybackSessionRegistryTests</code>, <code>PlaybackSchedulerTests</code>, <code>TestPlaybackClock</code>, <code>TargetBindingResolverTests</code>, <code>SwiftUIRendererTests</code>, <code>TimelinePlaybackTests</code>, <code>PulseTargetTests</code>의 준비 장벽 테스트</li>
+  </ul>
+  <h3>문서</h3>
+  <ul>
+    <li><code>docs/timeline-initial-playback-troubleshooting.md</code>는 v3 원점 규칙 설명으로 다시 씁니다.</li>
+    <li><code>docs/core-runtime-redesign-plan.md</code>, <code>docs/core-runtime-baseline.md</code>, <code>docs/core-runtime-wbs/</code>는 <code>docs/archive/runtime-v2/</code>로 옮기고 첫 줄에 "Core v3로 대체됨"을 적습니다.</li>
+  </ul>
+  <h3>제거 확인 검사 (P5 머지 조건)</h3>
+  <p><code>Scripts/check-core-imports.sh</code>를 확장해, <code>Sources/</code>에서 다음 문자열이 하나라도 나오면 CI가 실패하게 합니다. 우회 코드가 다른 이름으로 다시 들어오는 것도 막습니다.</p>
+<pre><code>transitionCoordinator   keyWindow   CADisplayLink   RunLoop.main.perform
+DispatchQueue.main.asyncAfter   Task.sleep   PlaybackRuntimeSelector
+UIDesignRequiresCompatibility   import UIKit</code></pre>
+  <p>2026-10-24 기준 main의 <code>Sources/</code>에서 이 중 하나 이상이 나오는 파일은 8개입니다. P5가 끝나면 0개여야 합니다. 테스트 코드는 검사 대상에서 뺍니다.</p>
+</section>
+
 <section id="phases">
-  <h2><span class="no">11</span>단계별 작업</h2>
+  <h2><span class="no">12</span>단계별 작업</h2>
   <p>각 단계는 이슈 하나와 PR 하나입니다. 기존 저장소 관례대로 이슈 번호를 브랜치와 PR 제목에 붙입니다. P1~P3은 데모를 건드리지 않으므로 기존 런타임과 나란히 개발합니다.</p>
   <div class="scroll"><table>
     <thead><tr><th>단계</th><th>범위</th><th>완료 기준</th></tr></thead>
@@ -424,14 +464,14 @@ frame(target, ts):
       <tr><td class="num">P2</td><td>Evaluator: <code>CubicBezier</code>, <code>SpringCurve</code>, <code>MotionPlan.sample</code></td><td>Bezier·Spring 오차 기준 통과. SwiftUI Spring 대조 테스트가 CI에 고정</td></tr>
       <tr><td class="num">P3</td><td>Playback, OriginRule, PlaybackCoordinator, <code>PulsePlayback</code> 공개 핸들</td><td>10절 Fixture 6개 통과. pause·seek·Replay·언마운트 테스트 통과</td></tr>
       <tr><td class="num">P4</td><td><code>Pulse</code> 타깃에 새 Adapter 연결. <code>@PulseTarget</code>, <code>.pulseTarget</code>, <code>play()</code>를 v3로 전환. 데모 전 화면 v3로 동작</td><td>실기기 다섯 시나리오에서 첫 표시 프레임 t ≤ 1프레임, 시작 상태 1프레임 이상. 결과를 테크스펙 08절에 3차 결과로 기록</td></tr>
-      <tr><td class="num">P5</td><td>Legacy·V2 런타임, Presentation Gate, Transition Provider, Lease 계층, Runtime Selector, 스파이크 코드 삭제. README·문서 갱신</td><td><code>Sources/Pulse</code> 런타임 관련 코드가 현재 3,020줄의 절반 이하. 공개 API 변화가 README와 일치</td></tr>
+      <tr><td class="num">P5</td><td>11절 제거 목록의 P5 항목 전부 삭제, 테스트 정리, 구 문서 보관. README 갱신</td><td>11절 제거 확인 검사 통과. <code>Sources/Pulse</code> 런타임 관련 코드가 현재 3,020줄의 절반 이하. 공개 API 변화가 README와 일치</td></tr>
       <tr><td class="num">P6</td><td>성능: Target 50개 Timeline, Instruments Display 트랙으로 120Hz 원점 수치 검증, 대기 상한 동작 빈도</td><td>120Hz에서 재생 중 메인 스레드 Pulse 비용 &lt; 2ms/frame. 25ms·250ms 상수를 수치 근거와 함께 확정</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <section id="flow">
-  <h2><span class="no">12</span>진행 방식</h2>
+  <h2><span class="no">13</span>진행 방식</h2>
   <ol>
     <li><code>spike/core-v3-origin</code>을 main에 PR로 올립니다. 내용은 테크스펙, 구현 명세, 데모 스파이크입니다. 스파이크 코드는 P5에서 지웁니다.</li>
     <li>P1~P6 이슈를 이 문서의 표대로 만들고, 각 이슈 본문에 해당 행의 완료 기준을 체크리스트로 붙입니다.</li>
@@ -442,7 +482,7 @@ frame(target, ts):
 </section>
 
 <section id="open">
-  <h2><span class="no">13</span>열린 항목</h2>
+  <h2><span class="no">14</span>열린 항목</h2>
   <div class="decision">
     <p class="q">같은 프레임 묶기(2ms)를 더 안정적인 신호로 바꿀 수 있는가</p>
     <p class="rec">TimelineView가 같은 화면 갱신에서 Target마다 조금씩 다른 시각을 줍니다. P4에서 단일 프레임 공급원(Playback당 하나)과 비교 실험하고, 원점 규칙 Fixture가 그대로 통과하면 교체합니다.</p>
