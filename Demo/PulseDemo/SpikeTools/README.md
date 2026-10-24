@@ -1,6 +1,6 @@
 # Core v3 Spike Tools
 
-`docs/core-v3-tech-spec.html` 08절 스파이크에서 쓰는 녹화 분석 도구입니다. 데모 앱 타깃에는 포함되지 않습니다.
+`docs/core-v3-tech-spec.html` 07절 스파이크에서 쓰는 녹화 분석 도구입니다. 데모 앱 타깃에는 포함되지 않습니다.
 
 ## 준비
 

@@ -2,7 +2,7 @@
 //  SpikeScenarioViews.swift
 //  PulseDemo
 //
-//  Core v3 P0 스파이크 시나리오입니다. docs/core-v3-tech-spec.html 08절의 표와 대응합니다.
+//  Core v3 P0 스파이크 시나리오입니다. docs/core-v3-tech-spec.html 07절의 표와 대응합니다.
 //
 
 import Pulse
