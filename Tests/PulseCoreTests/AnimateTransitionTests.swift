@@ -1,5 +1,5 @@
 import Testing
-@testable import Pulse
+@testable import PulseCore
 
 struct AnimateTransitionTests {
     @Test("Fade Transition은 투명도를 기본 상태로 바꾼다")

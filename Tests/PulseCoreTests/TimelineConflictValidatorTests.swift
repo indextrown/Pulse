@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Pulse
+@testable import PulseCore
 
 struct TimelineConflictValidatorTests {
     @Test("같은 Target의 겹치는 Motion은 선언 위치를 보존해 거절한다")

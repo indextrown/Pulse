@@ -4,7 +4,7 @@ import Foundation
 ///
 /// `Motion`은 직접 재생하지 않습니다. Property 변화, Easing, Duration, Delay를 함께
 /// 보존하며 이후 `Pulse`와 플랫폼 Renderer가 이 설명을 실행에 사용합니다.
-public struct Motion: Hashable {
+public struct Motion: Sendable, Hashable {
     /// 같은 시간 구간에 함께 변경되는 Property 목록입니다.
     public let properties: [MotionProperty]
 
@@ -42,7 +42,7 @@ public struct Motion: Hashable {
 }
 
 /// Motion이 바꾸는 UI 값의 시작점과 끝점입니다.
-public enum MotionProperty: Hashable {
+public enum MotionProperty: Sendable, Hashable {
     /// MotionProperty가 변경하는 값의 종류입니다.
     public enum Kind: Sendable, Hashable {
         /// 투명도 값입니다.
@@ -89,7 +89,7 @@ public enum MotionProperty: Hashable {
 ///
 /// `MotionValues`는 플랫폼 UI 객체를 참조하지 않습니다. Renderer는 이 값을 SwiftUI,
 /// UIKit 등 플랫폼별 상태에 연결합니다.
-public struct MotionValues: Hashable {
+public struct MotionValues: Sendable, Hashable {
     /// Target의 투명도입니다. 기본값은 `1`입니다.
     public private(set) var opacity: Double
 

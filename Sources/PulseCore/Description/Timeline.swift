@@ -13,7 +13,7 @@ public enum TimelineGroupKind: Sendable, Hashable {
 }
 
 /// Timeline을 구성하는 Pulse 또는 시간 관계 묶음입니다.
-public indirect enum TimelineNode: Hashable {
+public indirect enum TimelineNode: Sendable, Hashable {
     /// 하나의 Target에 적용할 Pulse입니다.
     case pulse(Pulse)
 
@@ -83,7 +83,7 @@ public func stagger(
 ///
 /// Timeline의 최상위 요소는 선언한 순서대로 배치됩니다. `serial`, `parallel`,
 /// `stagger(interval:)`를 중첩해 더 구체적인 시간 관계를 만들 수 있습니다.
-public struct Timeline: Hashable {
+public struct Timeline: Sendable, Hashable {
     /// 최상위 Timeline 요소입니다.
     public let nodes: [TimelineNode]
 

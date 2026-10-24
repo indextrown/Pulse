@@ -6,7 +6,7 @@
 //
 
 import Testing
-@testable import Pulse
+@testable import PulseCore
 
 struct MotionTests {
     @Test("Motion은 Property, Easing, 재생 시간을 함께 보존한다")

@@ -17,12 +17,20 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "Pulse"
+            name: "PulseCore"
+        ),
+        .target(
+            name: "Pulse",
+            dependencies: ["PulseCore"]
         ),
         .executableTarget(
             name: "PulseRuntimeBaseline",
             dependencies: ["Pulse"],
             path: "Benchmarks/PulseRuntimeBaseline"
+        ),
+        .testTarget(
+            name: "PulseCoreTests",
+            dependencies: ["PulseCore"]
         ),
         .testTarget(
             name: "PulseTests",

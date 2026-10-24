@@ -17,6 +17,10 @@ enum TargetPresentationState: Equatable {
 @Observable
 final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
     let id: TargetID
+
+    /// `Pulse`가 이 Store를 다시 찾을 때 쓰는 값 토큰입니다.
+    @ObservationIgnored
+    let binding = PulseTargetBinding()
     private(set) var values: MotionValues
 
     @ObservationIgnored
@@ -49,6 +53,7 @@ final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
         self.values = values
         self.requiresInitialPresentationBarrier = waitsForInitialPresentation
         isReadyForPlayback = !waitsForInitialPresentation
+        SwiftUITargetRegistry.shared.register(self)
     }
 
     func assignLease(_ lease: TargetLease) {

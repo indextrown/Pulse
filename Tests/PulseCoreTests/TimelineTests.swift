@@ -1,5 +1,5 @@
 import Testing
-@testable import Pulse
+@testable import PulseCore
 
 struct TimelineTests {
     @Test("Serial은 앞 Pulse가 끝난 뒤 다음 Pulse를 시작한다")

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Playback Plan을 만들 수 없는 내부 실패 이유입니다.
-enum PlaybackPlanCompilerError: Error, Equatable {
+package enum PlaybackPlanCompilerError: Error, Equatable {
     case invalidMotion(targetID: TargetID, error: PulseScheduleError)
     case emptyGroup(TimelineGroupKind)
     case invalidStaggerInterval
@@ -21,10 +21,10 @@ private struct NodeCompilationResult {
 /// Pulse와 Timeline 선언을 결정론적인 불변 실행 계획으로 변환합니다.
 ///
 /// Compiler는 Target 객체, SwiftUI, 실제 Clock과 Actor 상태를 참조하지 않는 순수 계산입니다.
-struct PlaybackPlanCompiler {
+package struct PlaybackPlanCompiler {
     private var nextDeclarationIndex = 0
 
-    static func compile(
+    package static func compile(
         _ snapshot: PlaybackDefinitionSnapshot
     ) throws -> CompiledPlaybackPlan {
         var compiler = Self()

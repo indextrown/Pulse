@@ -52,7 +52,7 @@ struct TargetBindingSnapshot {
         self.entries = [
             Entry(
                 targetID: pulse.target,
-                store: pulse.resolvedPlaybackTarget as? any PlaybackTargetStore
+                store: pulse.resolvedPlaybackTarget
             ),
         ]
     }

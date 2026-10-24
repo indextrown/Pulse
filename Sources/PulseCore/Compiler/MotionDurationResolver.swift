@@ -1,8 +1,8 @@
 import Foundation
 
 /// Motion에 실제로 적용할 재생 시간을 한 경로에서 선택합니다.
-enum MotionDurationResolver {
-    static func resolve(
+package enum MotionDurationResolver {
+    package static func resolve(
         _ motion: Motion,
         motionIndex: Int
     ) throws -> Duration {
