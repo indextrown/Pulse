@@ -1,0 +1,220 @@
+import Foundation
+
+/// 재생 하나의 상태와 시간입니다. `play()`가 돌려주는 공개 핸들이기도 합니다.
+///
+/// 시간은 플랫폼 Adapter가 넘기는 프레임 시각 하나만 씁니다. 원점은 원점 규칙 B로 정하고,
+/// 그 뒤로는 프레임 간격을 `OriginRule.maxStep`으로 잘라 더합니다. 값은 `MotionPlan.sample`로
+/// 계산하므로 pause · seek · progress는 시간을 다루는 방법만 다릅니다.
+@MainActor
+public final class PulsePlayback {
+    /// 재생 상태입니다.
+    public enum State: Sendable, Hashable {
+        /// 원점을 기다리는 중입니다. 첫 Motion의 시작값을 그립니다.
+        case armed
+
+        /// 원점 이후 프레임마다 시간이 흐릅니다.
+        case running
+
+        /// 멈춘 상태입니다. 프레임 공급이 꺼지고 멈춘 시간은 더하지 않습니다.
+        case paused
+
+        /// Spring 잔여 진동까지 끝났습니다. 끝값을 그립니다.
+        case finished
+
+        /// 취소됐습니다. 마지막으로 그린 값을 유지합니다.
+        case cancelled
+    }
+
+    /// 지금 재생 상태입니다.
+    public private(set) var state: State = .armed {
+        didSet {
+            if state != oldValue {
+                onStateChange?(state)
+            }
+        }
+    }
+
+    /// Plan 길이 대비 진행도입니다. 0...1이며 Spring 잔여 진동 구간에서도 1을 넘지 않습니다.
+    ///
+    /// 원점 전에 `seek(to:)`를 불렀다면 원점에서 적용할 위치를 돌려줍니다.
+    public var progress: Double {
+        let duration = plan.duration
+        guard duration > .zero else {
+            return state == .finished ? 1 : 0
+        }
+        let position = hasOrigin ? elapsed : (pendingSeek ?? .zero)
+        return min(max(position / duration, 0), 1)
+    }
+
+    /// 재생할 시간표입니다.
+    package let plan: MotionPlan
+
+    /// 원점 규칙 상수입니다.
+    package let rule: OriginRule
+
+    /// 이 재생이 값을 그리는 Target입니다. Target을 놓으면 빠지고, 모두 빠지면 cancelled가 됩니다.
+    package private(set) var targets: Set<TargetID>
+
+    /// 원점을 잡기 위해 그려져야 하는 Target입니다. 재생을 시작할 때 마운트된 Target입니다.
+    package private(set) var required: Set<TargetID>
+
+    /// 원점 이후 흐른 시간입니다. 원점 전에는 `.zero`입니다.
+    package private(set) var elapsed: Duration = .zero
+
+    /// Adapter가 프레임을 공급해야 하는지입니다. armed와 running에서만 참입니다.
+    package var isFrameDriving: Bool {
+        state == .armed || state == .running
+    }
+
+    /// 상태가 바뀔 때 부릅니다. SwiftUI Adapter는 body 밖으로 미뤄 관찰 값을 갱신합니다.
+    package var onStateChange: ((State) -> Void)?
+
+    private var hasOrigin = false
+    private var pendingSeek: Duration?
+    private var presented: Set<TargetID> = []
+    private var allPresentedAt: Duration?
+    private var steadyFrames = 0
+    private var lastFrame: Duration?
+    private var stateBeforePause: State = .armed
+
+    package init(plan: MotionPlan, required: Set<TargetID>, rule: OriginRule = OriginRule()) {
+        self.plan = plan
+        self.rule = rule
+        self.targets = plan.targetIDs
+        self.required = required.intersection(plan.targetIDs)
+    }
+
+    // MARK: - Public controls
+
+    /// 재생을 멈춥니다. armed와 running에서만 동작합니다.
+    public func pause() {
+        guard isFrameDriving else {
+            return
+        }
+        stateBeforePause = state
+        lastFrame = nil
+        state = .paused
+    }
+
+    /// 멈춘 곳에서 다시 재생합니다. 다시 시작한 뒤 첫 프레임은 시간을 더하지 않습니다.
+    public func resume() {
+        guard state == .paused else {
+            return
+        }
+        lastFrame = nil
+        if stateBeforePause == .armed {
+            allPresentedAt = nil
+            steadyFrames = 0
+        }
+        state = stateBeforePause
+    }
+
+    /// 진행도 `progress`(0...1로 자름) 위치로 옮깁니다.
+    ///
+    /// 원점 전이면 보관했다가 원점에서 적용합니다. finished와 cancelled에서는 무시합니다.
+    public func seek(to progress: Double) {
+        guard state != .finished, state != .cancelled else {
+            return
+        }
+        let position = plan.duration * min(max(progress, 0), 1)
+        if hasOrigin {
+            elapsed = position
+        } else {
+            pendingSeek = position
+        }
+    }
+
+    /// 재생을 취소합니다. 마지막으로 그린 값을 유지합니다.
+    public func cancel() {
+        guard state != .finished, state != .cancelled else {
+            return
+        }
+        lastFrame = nil
+        state = .cancelled
+    }
+
+    // MARK: - Adapter SPI
+
+    /// Target의 프레임 시각 `timestamp`에서 그릴 값입니다. 프레임을 처리한 뒤 샘플링합니다.
+    package func values(for target: TargetID, frame timestamp: Duration) -> MotionValues {
+        let time = frame(target: target, timestamp: timestamp)
+        return plan.sample(target, at: time)
+    }
+
+    /// Target 하나가 그려진 프레임을 처리하고 샘플링할 시각을 돌려줍니다. 원점 전에는 `nil`입니다.
+    ///
+    /// 같은 화면 갱신에서 Target마다 조금씩 다른 시각이 오므로 `sameFrameWindow` 안의 시각은
+    /// 한 프레임으로 묶습니다.
+    package func frame(target: TargetID, timestamp: Duration) -> Duration? {
+        guard isFrameDriving, targets.contains(target) else {
+            return hasOrigin ? elapsed : nil
+        }
+
+        let delta = lastFrame.map { timestamp - $0 }
+        let isNewFrame = delta.map { $0 > rule.sameFrameWindow } ?? true
+        if isNewFrame {
+            lastFrame = timestamp
+        }
+
+        if state == .running {
+            if isNewFrame, let delta {
+                elapsed += min(delta, rule.maxStep)
+            }
+            finishIfSettled()
+            return elapsed
+        }
+
+        presented.insert(target)
+        return detectOrigin(at: timestamp, isNewFrame: isNewFrame, delta: delta)
+    }
+
+    /// Target을 이 재생에서 뺍니다. 언마운트되거나 새 재생이 슬롯을 가져갈 때 부릅니다.
+    ///
+    /// 원점 전이면 required에서도 빠져 남은 Target만으로 원점을 잡습니다.
+    package func release(_ target: TargetID) {
+        targets.remove(target)
+        required.remove(target)
+        presented.remove(target)
+        if targets.isEmpty {
+            cancel()
+        }
+    }
+
+    // MARK: - Private
+
+    private func detectOrigin(at timestamp: Duration, isNewFrame: Bool, delta: Duration?) -> Duration? {
+        guard presented.isSuperset(of: required) else {
+            return nil
+        }
+        guard let allPresentedAt else {
+            allPresentedAt = timestamp
+            return nil
+        }
+        guard isNewFrame, timestamp > allPresentedAt else {
+            return nil
+        }
+
+        let isSteady = delta.map { $0 <= rule.steadyInterval } ?? false
+        steadyFrames = isSteady ? steadyFrames + 1 : 0
+        let waitedTooLong = timestamp - allPresentedAt >= rule.maxWait
+        guard steadyFrames >= rule.steadyCount || waitedTooLong else {
+            return nil
+        }
+
+        hasOrigin = true
+        elapsed = pendingSeek ?? .zero
+        pendingSeek = nil
+        state = .running
+        finishIfSettled()
+        return elapsed
+    }
+
+    private func finishIfSettled() {
+        let settle = plan.settleDuration
+        guard elapsed >= settle else {
+            return
+        }
+        elapsed = settle
+        state = .finished
+    }
+}
