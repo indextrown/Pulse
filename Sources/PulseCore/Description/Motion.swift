@@ -129,6 +129,46 @@ public struct MotionValues: Sendable, Hashable {
         }
     }
 
+    /// Motion에 선언한 Property만 시작값과 끝값 사이의 `progress` 지점 값으로 바꾼 결과입니다.
+    ///
+    /// `progress`는 Easing 곡선의 출력이라 `back`이나 Spring 반동에서는 0~1을 넘을 수 있고,
+    /// 넘은 만큼 그대로 적용합니다. 선언하지 않은 Property는 지금 값을 유지합니다.
+    package func interpolating(_ motion: Motion, progress: Double) -> MotionValues {
+        var values = self
+        for property in motion.properties {
+            switch property {
+            case .opacity(let from, let to):
+                values.opacity = Self.lerp(from, to, progress)
+            case .scale(let from, let to):
+                values.scale = Self.lerp(from, to, progress)
+            case .translateX(let from, let to):
+                values.translateX = Self.lerp(from, to, progress)
+            case .translateY(let from, let to):
+                values.translateY = Self.lerp(from, to, progress)
+            }
+        }
+        return values
+    }
+
+    /// Property 종류에 해당하는 지금 값입니다.
+    package func value(of kind: MotionProperty.Kind) -> Double {
+        switch kind {
+        case .opacity:
+            opacity
+        case .scale:
+            scale
+        case .translateX:
+            translateX
+        case .translateY:
+            translateY
+        }
+    }
+
+    private static func lerp(_ from: Double, _ to: Double, _ progress: Double) -> Double {
+        // progress가 정확히 1이면 끝값을 그대로 돌려줘 부동소수 오차가 끝 상태에 남지 않게 합니다.
+        progress == 1 ? to : from + (to - from) * progress
+    }
+
     private mutating func applyStartValue(of property: MotionProperty) {
         switch property {
         case .opacity(let from, _):
