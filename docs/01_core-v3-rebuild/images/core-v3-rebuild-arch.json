@@ -1,5 +1,5 @@
 {
-  "title": "Pulse Core v3 다시 짓기 구현 (2단계까지)",
+  "title": "Pulse Core v3 다시 짓기 구현 (3단계까지)",
   "plan": false,
   "layers": [
     {
@@ -40,6 +40,14 @@
           "lines": [
             "pause · seek · 1/30초 상한 · finished · cancel"
           ]
+        },
+        {
+          "id": "coordtests",
+          "kind": "add",
+          "name": "PlaybackCoordinatorTests.swift",
+          "lines": [
+            "Replay 슬롯 · 부분 겹침 · Replay 100회 해제"
+          ]
         }
       ]
     },
@@ -74,6 +82,15 @@
           "lines": [
             "armed · running · paused · finished · cancelled",
             "frame · values · release · onStateChange"
+          ]
+        },
+        {
+          "id": "coordinator",
+          "kind": "add",
+          "name": "PlaybackCoordinator",
+          "lines": [
+            "TargetID별 슬롯 하나 · 최신 요청이 이김",
+            "start · owner · release"
           ]
         },
         {
@@ -170,16 +187,6 @@
   ],
   "arrows": [
     {
-      "from": "evaltests",
-      "to": "sample",
-      "label": "sample"
-    },
-    {
-      "from": "springtests",
-      "to": "spring",
-      "label": "대조"
-    },
-    {
       "from": "sample",
       "to": "motionplan",
       "label": "tracks"
@@ -202,12 +209,7 @@
     {
       "from": "easingui",
       "to": "easing",
-      "label": "수치"
-    },
-    {
-      "from": "origintests",
-      "to": "playback",
-      "label": "Fixture 프레임"
+      "label": ""
     },
     {
       "from": "playback",
@@ -218,6 +220,11 @@
       "from": "playback",
       "to": "sample",
       "label": "sample"
+    },
+    {
+      "from": "coordinator",
+      "to": "playback",
+      "label": "release"
     }
   ]
 }

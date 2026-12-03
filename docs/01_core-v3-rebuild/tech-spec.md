@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `feat/core-v3-rebuild` (main `fa95f6e`에서 땀)
-- 상태: 구현 중 (단계 2/8, `2e9c5bb`, 2026-12-04)
+- 상태: 구현 중 (단계 3/8, `c6dfdb4`, 2026-12-04)
 - 작성일: 2026-12-03
 - 출처: 사용자 요청(2026-12-03) "이거 구현하다가 말았는데 pr 머지하고 다시 방향성 찾아줄래? 전체로그보면 막 우회하는 코드들도 많고 그런데 다시 다 뜯어고쳐도 괜찮으니 기획을 다시하고 docs 에 기획만들자" · 이전 방향 문서 `docs/core-v3-tech-spec.html`
 - 같은 내용: `tech-spec.html` · https://claude.ai/artifact/AFSzxEsUCeCQfaDxNcFt7H
@@ -87,7 +87,7 @@ pause · seek · progress는 t를 만드는 방법만 달라요
 
 Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임과 우회 · 연결 코드를 걷어내는 기획이에요.
 
-지금 상태: P1(PulseCore 타깃 분리, PR #24)이 2026-12-03에 main `fa95f6e`로 머지됐어요. `swift test` 119개(Pulse 86 + PulseCore 33)가 통과하고, `Scripts/check-core-imports.sh`는 종료 코드 0이에요. Evaluator와 Playback은 아직 코드에 없고 스파이크(`Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift`)에만 있어요.
+지금 상태: P1(PulseCore 타깃 분리, PR #24)은 2026-12-03에 main `fa95f6e`로 머지됐어요. `feat/core-v3-rebuild`에 1~3단계(Evaluator, Playback · 원점 규칙, PlaybackCoordinator)가 커밋됐어요(`c6dfdb4`). `swift test` 155개(Pulse 89 + PulseCore 66)의 종료 코드가 0이고, `Scripts/check-core-imports.sh`도 종료 코드 0이에요. SwiftUI Adapter는 아직 기존 런타임으로 재생해요(4단계에서 바꿔요).
 
 ### 범위
 
@@ -337,8 +337,8 @@ PulseCore Preset       바뀌지 않음
 
 완료 조건: `swift test --filter PlaybackCoordinatorTests` 종료 코드 0
 
-- [ ] 검사 먼저: Replay하면 이전 재생이 슬롯을 잃음, 일부 Target만 겹치는 두 Timeline, Replay 100회 뒤 남는 재생 0개를 테스트해요. 지금은 실패해야 해요
-- [ ] `start(_:mounted:)`, `owner(of:)`, `release(_:)`를 더해요
+- [x] 검사 먼저: Replay하면 이전 재생이 슬롯을 잃음, 일부 Target만 겹치는 두 Timeline, Replay 100회 뒤 남는 재생 0개를 테스트해요. 지금은 실패해야 해요 — 확인: 실패 `swift test --filter PlaybackCoordinatorTests` 종료 코드 1(`PlaybackCoordinator` 없음) → 통과 종료 코드 0, 5개. 100회 테스트는 이전 재생 99개가 메모리에서 사라지고 슬롯을 가진 재생이 최신 1개, 놓은 뒤 0개인지 봐요 (`c6dfdb4`)
+- [x] `start(_:mounted:)`, `owner(of:)`, `release(_:)`를 더해요 — 확인: `swift test --filter PlaybackCoordinatorTests` 종료 코드 0 (`c6dfdb4`)
 
 ### 4. SwiftUI Adapter 교체와 기존 런타임 · 우회 코드 삭제 (R7, R8, R9)
 
@@ -473,11 +473,11 @@ PulseCore Preset       바뀌지 않음
 
 ## 진행과 이력
 
-### 구현 기록 (`2e9c5bb`, 2026-12-04)
+### 구현 기록 (`c6dfdb4`, 2026-12-04)
 
-기준: main `fa95f6e` → `feat/core-v3-rebuild` `2e9c5bb`. 2단계까지예요.
+기준: main `fa95f6e` → `feat/core-v3-rebuild` `c6dfdb4`. 3단계까지예요.
 
-![Pulse Core v3 다시 짓기 구현 (2단계까지)](images/core-v3-rebuild-arch.svg)
+![Pulse Core v3 다시 짓기 구현 (3단계까지)](images/core-v3-rebuild-arch.svg)
 
 ```text
 범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
@@ -487,9 +487,11 @@ PulseCore Preset       바뀌지 않음
                        + SpringContractTests.swift  SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)
                        + OriginRuleTests.swift  Fixture 6개 원점 · required · 2ms 묶기
                        + PulsePlaybackTests.swift  pause · seek · 1/30초 상한 · finished · cancel
+                       + PlaybackCoordinatorTests.swift  Replay 슬롯 · 부분 겹침 · Replay 100회 해제
 Pulse SwiftUI Adapter  ~ Easing+SwiftUI  제어점 · bounce를 Core에서 읽음 · [-swiftUIBounce-]
 Pulse Runtime          바뀌지 않음
 PulseCore Playback     + PulsePlayback  armed · running · paused · finished · cancelled · frame · values · release · onStateChange
+                       + PlaybackCoordinator  TargetID별 슬롯 하나 · 최신 요청이 이김 · start · owner · release
                        + OriginRule  25ms × 2 · 250ms · 1/30초 · 2ms
                        - Playback/.gitkeep  [-빈 폴더 표시-]
 PulseCore Evaluator    + MotionPlan+Sample  sample(_:at:) · sample(at:) · settleDuration · Spring 잔여 진동 이어받기(Q2)
@@ -499,17 +501,15 @@ PulseCore Compiler     (그대로) MotionPlan  tracks · Segment 그대로 씀
 PulseCore Description  ~ Easing  Bezier.controlPoints · Spring.bounce (package)
                        ~ MotionValues  interpolating(_:progress:) · value(of:)
 PulseCore Preset       바뀌지 않음
-
-흐름: EvaluatorTests.swift → MotionPlan+Sample(sample), SpringContractTests.swift → SpringCurve(대조), MotionPlan+Sample → MotionPlan(tracks), MotionPlan+Sample → CubicBezier(y(x)), MotionPlan+Sample → SpringCurve(x(t)), MotionPlan+Sample → MotionValues(보간), Easing+SwiftUI → Easing(수치), OriginRuleTests.swift → PulsePlayback(Fixture 프레임), PulsePlayback → OriginRule(원점 판정), PulsePlayback → MotionPlan+Sample(sample)
 ```
 
 | 레이어 | 추가 | 변경 | 삭제 |
 | --- | --- | --- | --- |
-| PulseCore: Playback | `Sources/PulseCore/Playback/OriginRule.swift`, `Sources/PulseCore/Playback/PulsePlayback.swift` | — | `Sources/PulseCore/Playback/.gitkeep` |
+| PulseCore: Playback | `Sources/PulseCore/Playback/OriginRule.swift`, `Sources/PulseCore/Playback/PlaybackCoordinator.swift`, `Sources/PulseCore/Playback/PulsePlayback.swift` | — | `Sources/PulseCore/Playback/.gitkeep` |
 | PulseCore: Evaluator | `Sources/PulseCore/Evaluator/CubicBezier.swift`, `Sources/PulseCore/Evaluator/SpringCurve.swift`, `Sources/PulseCore/Evaluator/MotionPlan+Sample.swift` | — | — |
 | PulseCore: Description | — | `Sources/PulseCore/Description/Easing.swift`, `Sources/PulseCore/Description/Motion.swift` | — |
 | Pulse: SwiftUI Adapter | — | `Sources/Pulse/SwiftUI/Easing+SwiftUI.swift` | — |
-| 테스트 | `Tests/PulseCoreTests/EvaluatorTests.swift`, `Tests/PulseCoreTests/OriginRuleTests.swift`, `Tests/PulseCoreTests/PulsePlaybackTests.swift`, `Tests/PulseTests/SpringContractTests.swift` | — | — |
+| 테스트 | `Tests/PulseCoreTests/EvaluatorTests.swift`, `Tests/PulseCoreTests/OriginRuleTests.swift`, `Tests/PulseCoreTests/PlaybackCoordinatorTests.swift`, `Tests/PulseCoreTests/PulsePlaybackTests.swift`, `Tests/PulseTests/SpringContractTests.swift` | — | — |
 | 데모 · 스크립트, Pulse: Runtime, PulseCore: Compiler · Preset | 바뀌지 않음 | | |
 
 계획 밖 변경:
@@ -519,9 +519,9 @@ PulseCore Preset       바뀌지 않음
 | `Sources/PulseCore/Playback/.gitkeep` | 빈 폴더를 git에 남기던 파일이에요. 2단계에서 폴더에 소스가 생겨 지웠어요 | — |
 
 - 바꾸지 않고 쓴 타입: `MotionPlan`(tracks · Segment · `compile`), `Duration.timeInterval`(`CompiledPlaybackPlan.swift:57`, 5단계에서 옮겨요)
-- 연동한 것: SwiftUI `Spring(duration:bounce:)` — 테스트에서만 대조해요. PulseCore는 SwiftUI · Observation을 import하지 않아요. 아직 붙이지 않은 것: SwiftUI Adapter(4단계), PlaybackCoordinator(3단계)
-- 검증(2단계): `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseTests 89개 · PulseCoreTests 61개), `sh Scripts/check-core-imports.sh` 종료 코드 0. 데모 `xcodebuild`는 하지 않음(2단계는 데모를 건드리지 않아요)
-- 안과 달라진 점: `MotionValues.value(of:)`(package)를 더했어요(1단계, Spring 이어받기용). `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요. `PulsePlayback`은 `onStateChange` 콜백으로 상태 변화를 알려요(D-10). `OriginRule`은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요)
+- 연동한 것: SwiftUI `Spring(duration:bounce:)` — 테스트에서만 대조해요. PulseCore는 SwiftUI · Observation을 import하지 않아요. 아직 붙이지 않은 것: SwiftUI Adapter(4단계). `PlaybackCoordinator`는 Adapter가 쓸 때까지 테스트에서만 만들어요
+- 검증(3단계): `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseTests 89개 · PulseCoreTests 66개), `sh Scripts/check-core-imports.sh` 종료 코드 0. 데모 `xcodebuild`는 하지 않음(3단계는 데모를 건드리지 않아요)
+- 안과 달라진 점: `MotionValues.value(of:)`(package)를 더했어요(1단계, Spring 이어받기용). `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요. `PulsePlayback`은 `onStateChange` 콜백으로 상태 변화를 알려요(D-10). `OriginRule`은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요). `PlaybackCoordinator`에 테스트 확인용 `playbackCount`(package, 슬롯을 가진 재생 수)를 더했고, `start`는 `rule:`을 받아요(기본값 `OriginRule()`). 공용 인스턴스(`shared`)는 4단계 Adapter가 정해요
 
 ### 진행 기록
 
@@ -533,6 +533,7 @@ PulseCore Preset       바뀌지 않음
 - 2026-12-04: 로컬 브랜치 `feat/core-v3-rebuild`를 만들고 기획 스펙(`6ef26df`)과 1단계 구현(`7cd53e8`)을 커밋했어요(사용자 선택: 브랜치만 만들고 커밋, push · 이슈 없음).
 - 2026-12-04: 1단계 완료. SwiftUI `settlingDuration` ±10% 조건이 medium · large에서 실패해 사용자에게 묻고 D-9(실제 곡선 기준)로 바꿨어요.
 - 2026-12-04: 2단계 완료(`2e9c5bb`). Fixture 시각은 µs 정수로 적었어요. Push(42.1 − 17.1)와 조건부 삽입(119.7 − 94.7)의 간격이 정확히 25ms라 경계 판정이 부동소수 표현에 기대지 않게 하려는 거예요(`python3`로 ms · 초 Double 뺄셈도 25ms 이하로 나오는 것을 확인했어요).
+- 2026-12-04: 3단계 완료(`c6dfdb4`). 새 재생이 슬롯을 가져가면 이전 재생의 `release(_:)`를 불러 그 Target만 놓게 했어요. `PulsePlayback.swift`는 고치지 않았어요. 구현 그림은 왼쪽 화살표 라벨이 겹쳐서 테스트 → 코드 화살표 3개와 `Easing+SwiftUI → Easing` 라벨을 뺐어요.
 
 ### 버전 히스토리
 
@@ -542,3 +543,4 @@ PulseCore Preset       바뀌지 않음
 | 2026-12-03 | 구현 승인. 남은 질문 8개의 추천 채택을 질문 · 결정 · 범위에 반영 |
 | 2026-12-04 | 1단계(Evaluator) 완료 반영. R2 정착 조건을 D-9로 바꾸고, 확인한 Spring 항목 2개를 확인 못 한 것에서 지움. 구현 기록 추가 |
 | 2026-12-04 | 2단계(Playback · 원점 규칙) 완료 반영. D-10 추가, API 표에 `release` · `onStateChange` 추가 |
+| 2026-12-04 | 3단계(PlaybackCoordinator) 완료 반영. 구현 기록 그림 · 파일 표에 Coordinator 추가 |
