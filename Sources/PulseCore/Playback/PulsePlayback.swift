@@ -47,10 +47,10 @@ public final class PulsePlayback {
     }
 
     /// 재생할 시간표입니다.
-    package let plan: MotionPlan
+    let plan: MotionPlan
 
     /// 원점 규칙 상수입니다.
-    package let rule: OriginRule
+    let rule: OriginRule
 
     /// 이 재생이 값을 그리는 Target입니다. Target을 놓으면 빠지고, 모두 빠지면 cancelled가 됩니다.
     package private(set) var targets: Set<TargetID>
@@ -59,7 +59,7 @@ public final class PulsePlayback {
     package private(set) var required: Set<TargetID>
 
     /// 원점 이후 흐른 시간입니다. 원점 전에는 `.zero`입니다.
-    package private(set) var elapsed: Duration = .zero
+    private(set) var elapsed: Duration = .zero
 
     /// Adapter가 프레임을 공급해야 하는지입니다. armed와 running에서만 참입니다.
     package var isFrameDriving: Bool {
@@ -145,7 +145,7 @@ public final class PulsePlayback {
     ///
     /// 같은 화면 갱신에서 Target마다 조금씩 다른 시각이 오므로 `sameFrameWindow` 안의 시각은
     /// 한 프레임으로 묶습니다.
-    package func frame(target: TargetID, timestamp: Duration) -> Duration? {
+    func frame(target: TargetID, timestamp: Duration) -> Duration? {
         guard isFrameDriving, targets.contains(target) else {
             return hasOrigin ? elapsed : nil
         }
@@ -171,7 +171,7 @@ public final class PulsePlayback {
     /// Target을 이 재생에서 뺍니다. 언마운트되거나 새 재생이 슬롯을 가져갈 때 부릅니다.
     ///
     /// 원점 전이면 required에서도 빠져 남은 Target만으로 원점을 잡습니다.
-    package func release(_ target: TargetID) {
+    func release(_ target: TargetID) {
         targets.remove(target)
         required.remove(target)
         presented.remove(target)

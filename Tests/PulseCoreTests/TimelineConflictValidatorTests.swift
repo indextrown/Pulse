@@ -5,14 +5,14 @@ import Testing
 struct TimelineConflictValidatorTests {
     @Test("같은 Target의 겹치는 Motion은 선언 위치를 보존해 거절한다")
     func overlappingMotionsAreRejected() {
-        let motions = [
-            compiledMotion(
+        let segments = [
+            segment(
                 target: "hero",
                 declarationIndex: 4,
                 start: 0,
                 duration: 0.4
             ),
-            compiledMotion(
+            segment(
                 target: "hero",
                 declarationIndex: 1,
                 start: 0.2,
@@ -25,20 +25,20 @@ struct TimelineConflictValidatorTests {
             firstDeclarationIndex: 1,
             secondDeclarationIndex: 4
         )) {
-            try TimelineConflictValidator.validate(motions)
+            try TimelineConflictValidator.validate(segments)
         }
     }
 
     @Test("같은 Target의 맞닿은 Motion은 허용한다")
     func touchingMotionsAreAllowed() throws {
-        let motions = [
-            compiledMotion(
+        let segments = [
+            segment(
                 target: "hero",
                 declarationIndex: 0,
                 start: 0,
                 duration: 0.2
             ),
-            compiledMotion(
+            segment(
                 target: "hero",
                 declarationIndex: 1,
                 start: 0.2,
@@ -46,14 +46,14 @@ struct TimelineConflictValidatorTests {
             ),
         ]
 
-        try TimelineConflictValidator.validate(motions)
+        try TimelineConflictValidator.validate(segments)
     }
 
-    @Test("충돌 검사는 10000개 Motion을 한 번 순회한다")
+    @Test("충돌 검사는 10000개 Segment를 한 번 순회한다")
     func validationWorkGrowsLinearly() throws {
         let motionCount = 10_000
-        let motions = (0..<motionCount).map { index in
-            compiledMotion(
+        let segments = (0..<motionCount).map { index in
+            segment(
                 target: "hero",
                 declarationIndex: index,
                 start: Double(index),
@@ -63,7 +63,7 @@ struct TimelineConflictValidatorTests {
         var metrics = TimelineConflictValidationMetrics()
 
         try TimelineConflictValidator.validate(
-            motions,
+            segments,
             metrics: &metrics
         )
 
@@ -71,28 +71,26 @@ struct TimelineConflictValidatorTests {
         #expect(metrics.predecessorComparisonCount == motionCount - 1)
     }
 
-    private func compiledMotion(
+    private func segment(
         target: String,
         declarationIndex: Int,
         start: Double,
         duration: Double
-    ) -> CompiledMotion {
-        let startOffset = Duration(validatedTimeInterval: start)
-        let motionDuration = Duration(validatedTimeInterval: duration)
+    ) -> (target: TargetID, segment: MotionPlan.Segment) {
         let motion = Motion(
             properties: [.opacity(from: 0, to: 1)],
             easing: .bezier(.ease),
             duration: duration
         )
 
-        return CompiledMotion(
-            targetID: TargetID(target),
-            declarationIndex: declarationIndex,
-            motionIndex: 0,
-            startOffset: startOffset,
-            duration: motionDuration,
-            endOffset: startOffset + motionDuration,
-            motion: motion
+        return (
+            target: TargetID(target),
+            segment: MotionPlan.Segment(
+                start: Duration(validatedTimeInterval: start),
+                length: Duration(validatedTimeInterval: duration),
+                motion: motion,
+                declarationIndex: declarationIndex
+            )
         )
     }
 }

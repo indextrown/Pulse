@@ -8,7 +8,7 @@ extension MotionPlan {
     ///
     /// Bezier Segment는 끝 시각, Spring Segment는 시작 + 정착 시간을 쓰고, 그중 가장 늦은 값입니다.
     /// 항상 `duration` 이상입니다.
-    package var settleDuration: Duration {
+    var settleDuration: Duration {
         var latest = duration
         for segments in tracks.values {
             for segment in segments {
@@ -22,7 +22,7 @@ extension MotionPlan {
     }
 
     /// Plan에 있는 모든 Target의 시각 `time` 값입니다.
-    package func sample(at time: Duration?) -> [TargetID: MotionValues] {
+    func sample(at time: Duration?) -> [TargetID: MotionValues] {
         var values: [TargetID: MotionValues] = [:]
         values.reserveCapacity(tracks.count)
         for targetID in tracks.keys {
@@ -38,7 +38,7 @@ extension MotionPlan {
     ///   나중 Segment가 덮습니다. Bezier는 할당 구간 끝에서 멈추고 Spring은 정착할 때까지 계속됩니다.
     /// - 앞 Spring이 아직 정착하지 않은 Property를 다음 Segment가 이어 쓰면, 다음 Segment는
     ///   선언한 시작값 대신 그 시점의 값에서 출발합니다.
-    package func sample(_ targetID: TargetID, at time: Duration?) -> MotionValues {
+    func sample(_ targetID: TargetID, at time: Duration?) -> MotionValues {
         guard let segments = tracks[targetID], let first = segments.first else {
             return MotionValues()
         }

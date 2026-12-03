@@ -1,14 +1,14 @@
 import Foundation
 
 /// 검증을 마친 Motion의 상대 Delay와 실제 Duration입니다.
-package struct ValidatedMotion {
-    package let delay: Duration
-    package let duration: Duration
+struct ValidatedMotion {
+    let delay: Duration
+    let duration: Duration
 }
 
 /// Motion의 공개 오류 순서를 보존하며 Compiler 불변 조건을 검사합니다.
-package enum MotionValidator {
-    package static func validate(
+enum MotionValidator {
+    static func validate(
         _ motion: Motion,
         motionIndex: Int
     ) throws -> ValidatedMotion {

@@ -133,7 +133,7 @@ public struct MotionValues: Sendable, Hashable {
     ///
     /// `progress`는 Easing 곡선의 출력이라 `back`이나 Spring 반동에서는 0~1을 넘을 수 있고,
     /// 넘은 만큼 그대로 적용합니다. 선언하지 않은 Property는 지금 값을 유지합니다.
-    package func interpolating(_ motion: Motion, progress: Double) -> MotionValues {
+    func interpolating(_ motion: Motion, progress: Double) -> MotionValues {
         var values = self
         for property in motion.properties {
             switch property {
@@ -151,7 +151,7 @@ public struct MotionValues: Sendable, Hashable {
     }
 
     /// Property 종류에 해당하는 지금 값입니다.
-    package func value(of kind: MotionProperty.Kind) -> Double {
+    func value(of kind: MotionProperty.Kind) -> Double {
         switch kind {
         case .opacity:
             opacity

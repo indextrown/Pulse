@@ -36,7 +36,7 @@ package final class PlaybackCoordinator {
     }
 
     /// 슬롯을 하나 이상 가진 재생 수입니다.
-    package var playbackCount: Int {
+    var playbackCount: Int {
         Set(owners.values.map(ObjectIdentifier.init)).count
     }
 }

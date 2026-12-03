@@ -4,13 +4,13 @@ import Foundation
 ///
 /// 곡선은 매개변수 s에 대해 (x(s), y(s))로 정의됩니다. x에서 s를 Newton 방법으로 8회까지
 /// 찾고, 수렴하지 않으면 이분법으로 1e-6까지 좁힌 뒤 y(s)를 돌려줍니다.
-package struct CubicBezier: Sendable, Hashable {
-    package let x1: Double
-    package let y1: Double
-    package let x2: Double
-    package let y2: Double
+struct CubicBezier: Sendable, Hashable {
+    let x1: Double
+    let y1: Double
+    let x2: Double
+    let y2: Double
 
-    package init(x1: Double, y1: Double, x2: Double, y2: Double) {
+    init(x1: Double, y1: Double, x2: Double, y2: Double) {
         self.x1 = x1
         self.y1 = y1
         self.x2 = x2
@@ -18,13 +18,13 @@ package struct CubicBezier: Sendable, Hashable {
     }
 
     /// Easing Token의 제어점으로 곡선을 만듭니다.
-    package init(_ token: Easing.Bezier) {
+    init(_ token: Easing.Bezier) {
         let points = token.controlPoints
         self.init(x1: points.x1, y1: points.y1, x2: points.x2, y2: points.y2)
     }
 
     /// 시간 진행도 `x`(0...1 밖은 끝점으로 자름)에서의 값 진행도입니다.
-    package func y(atX x: Double) -> Double {
+    func y(atX x: Double) -> Double {
         if x <= 0 {
             return 0
         }

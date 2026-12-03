@@ -1,7 +1,7 @@
 import Foundation
 
 /// Playback Plan을 만들 수 없는 내부 실패 이유입니다.
-package enum PlaybackPlanCompilerError: Error, Equatable {
+enum PlaybackPlanCompilerError: Error, Equatable {
     case invalidMotion(targetID: TargetID, error: PulseScheduleError)
     case emptyGroup(TimelineGroupKind)
     case invalidStaggerInterval
@@ -12,28 +12,34 @@ package enum PlaybackPlanCompilerError: Error, Equatable {
     )
 }
 
+/// 절대 시각에 배치한 Motion 하나와 그 Target입니다.
+private struct PlacedSegment {
+    let targetID: TargetID
+    let segment: MotionPlan.Segment
+}
+
 /// 관계 Node 하나를 절대 Offset으로 해석한 중간 결과입니다.
 private struct NodeCompilationResult {
-    let motions: [CompiledMotion]
+    let segments: [PlacedSegment]
     let duration: Duration
 }
 
-/// Pulse와 Timeline 선언을 결정론적인 불변 실행 계획으로 변환합니다.
+/// Pulse와 Timeline 선언을 결정론적인 `MotionPlan`으로 변환합니다.
 ///
 /// Compiler는 Target 객체, SwiftUI, 실제 Clock과 Actor 상태를 참조하지 않는 순수 계산입니다.
-package struct PlaybackPlanCompiler {
+struct PlaybackPlanCompiler {
     private var nextDeclarationIndex = 0
 
-    package static func compile(
+    static func compile(
         _ snapshot: PlaybackDefinitionSnapshot
-    ) throws -> CompiledPlaybackPlan {
+    ) throws -> MotionPlan {
         var compiler = Self()
         return try compiler.compile(snapshot)
     }
 
     private mutating func compile(
         _ snapshot: PlaybackDefinitionSnapshot
-    ) throws -> CompiledPlaybackPlan {
+    ) throws -> MotionPlan {
         let result: NodeCompilationResult
 
         switch snapshot {
@@ -43,16 +49,12 @@ package struct PlaybackPlanCompiler {
             result = try compile(timeline, startOffset: .zero)
         }
 
-        let sortedMotions = result.motions.sorted { lhs, rhs in
-            if lhs.startOffset == rhs.startOffset {
-                return lhs.declarationIndex < rhs.declarationIndex
-            }
+        let sorted = result.segments
+            .map { (target: $0.targetID, segment: $0.segment) }
+            .sorted { MotionPlan.isOrdered($0.segment, before: $1.segment) }
 
-            return lhs.startOffset < rhs.startOffset
-        }
-
-        try TimelineConflictValidator.validate(sortedMotions)
-        return makePlan(from: sortedMotions)
+        try TimelineConflictValidator.validate(sorted)
+        return makePlan(from: sorted)
     }
 
     private mutating func compile(
@@ -80,8 +82,8 @@ package struct PlaybackPlanCompiler {
         startOffset: Duration
     ) throws -> NodeCompilationResult {
         var cursor = startOffset
-        var compiledMotions: [CompiledMotion] = []
-        compiledMotions.reserveCapacity(pulse.motions.count)
+        var segments: [PlacedSegment] = []
+        segments.reserveCapacity(pulse.motions.count)
 
         for (motionIndex, motion) in pulse.motions.enumerated() {
             let validated: ValidatedMotion
@@ -98,25 +100,19 @@ package struct PlaybackPlanCompiler {
                 )
             }
 
-            let motionStartOffset = cursor + validated.delay
-            let motionEndOffset = motionStartOffset + validated.duration
-            compiledMotions.append(
-                CompiledMotion(
-                    targetID: pulse.targetID,
-                    declarationIndex: nextDeclarationIndex,
-                    motionIndex: motionIndex,
-                    startOffset: motionStartOffset,
-                    duration: validated.duration,
-                    endOffset: motionEndOffset,
-                    motion: motion
-                )
+            let segment = MotionPlan.Segment(
+                start: cursor + validated.delay,
+                length: validated.duration,
+                motion: motion,
+                declarationIndex: nextDeclarationIndex
             )
+            segments.append(PlacedSegment(targetID: pulse.targetID, segment: segment))
             nextDeclarationIndex += 1
-            cursor = motionEndOffset
+            cursor = segment.end
         }
 
         return NodeCompilationResult(
-            motions: compiledMotions,
+            segments: segments,
             duration: cursor - startOffset
         )
     }
@@ -130,16 +126,16 @@ package struct PlaybackPlanCompiler {
         }
 
         var cursor = startOffset
-        var motions: [CompiledMotion] = []
+        var segments: [PlacedSegment] = []
 
         for node in nodes {
             let result = try compile(node, startOffset: cursor)
-            motions.append(contentsOf: result.motions)
+            segments.append(contentsOf: result.segments)
             cursor += result.duration
         }
 
         return NodeCompilationResult(
-            motions: motions,
+            segments: segments,
             duration: cursor - startOffset
         )
     }
@@ -152,16 +148,16 @@ package struct PlaybackPlanCompiler {
             throw PlaybackPlanCompilerError.emptyGroup(.parallel)
         }
 
-        var motions: [CompiledMotion] = []
+        var segments: [PlacedSegment] = []
         var duration = Duration.zero
 
         for node in nodes {
             let result = try compile(node, startOffset: startOffset)
-            motions.append(contentsOf: result.motions)
+            segments.append(contentsOf: result.segments)
             duration = max(duration, result.duration)
         }
 
-        return NodeCompilationResult(motions: motions, duration: duration)
+        return NodeCompilationResult(segments: segments, duration: duration)
     }
 
     private mutating func compileStagger(
@@ -178,7 +174,7 @@ package struct PlaybackPlanCompiler {
         }
 
         let intervalDuration = Duration(validatedTimeInterval: interval)
-        var motions: [CompiledMotion] = []
+        var segments: [PlacedSegment] = []
         var duration = Duration.zero
 
         for (index, node) in nodes.enumerated() {
@@ -187,76 +183,24 @@ package struct PlaybackPlanCompiler {
                 node,
                 startOffset: startOffset + offset
             )
-            motions.append(contentsOf: result.motions)
+            segments.append(contentsOf: result.segments)
             duration = max(duration, offset + result.duration)
         }
 
-        return NodeCompilationResult(motions: motions, duration: duration)
+        return NodeCompilationResult(segments: segments, duration: duration)
     }
 
     private func makePlan(
-        from sortedMotions: [CompiledMotion]
-    ) -> CompiledPlaybackPlan {
-        var motionsByTarget: [TargetID: [CompiledMotion]] = [:]
-        var startBatches: [PlaybackStartBatch] = []
-        var currentBatchMotions: [CompiledMotion] = []
-        var currentBatchOffset: Duration?
-        var totalDuration = Duration.zero
+        from sorted: [(target: TargetID, segment: MotionPlan.Segment)]
+    ) -> MotionPlan {
+        var tracks: [TargetID: [MotionPlan.Segment]] = [:]
+        var duration = Duration.zero
 
-        motionsByTarget.reserveCapacity(sortedMotions.count)
-
-        for motion in sortedMotions {
-            motionsByTarget[motion.targetID, default: []].append(motion)
-            totalDuration = max(totalDuration, motion.endOffset)
-
-            if currentBatchOffset == motion.startOffset {
-                currentBatchMotions.append(motion)
-            } else {
-                if let currentBatchOffset {
-                    startBatches.append(
-                        PlaybackStartBatch(
-                            offset: currentBatchOffset,
-                            motions: currentBatchMotions
-                        )
-                    )
-                }
-
-                currentBatchOffset = motion.startOffset
-                currentBatchMotions = [motion]
-            }
+        for (target, segment) in sorted {
+            tracks[target, default: []].append(segment)
+            duration = max(duration, segment.end)
         }
 
-        if let currentBatchOffset {
-            startBatches.append(
-                PlaybackStartBatch(
-                    offset: currentBatchOffset,
-                    motions: currentBatchMotions
-                )
-            )
-        }
-
-        var tracks: [TargetID: CompiledTargetTrack] = [:]
-        tracks.reserveCapacity(motionsByTarget.count)
-
-        for (targetID, motions) in motionsByTarget {
-            guard let firstMotion = motions.first,
-                  let lastMotion = motions.last else {
-                continue
-            }
-
-            tracks[targetID] = CompiledTargetTrack(
-                targetID: targetID,
-                motions: motions,
-                firstMotion: firstMotion,
-                endOffset: lastMotion.endOffset
-            )
-        }
-
-        return CompiledPlaybackPlan(
-            tracks: tracks,
-            startBatches: startBatches,
-            targetIDs: Set(tracks.keys),
-            totalDuration: totalDuration
-        )
+        return MotionPlan(tracks: tracks, duration: duration)
     }
 }

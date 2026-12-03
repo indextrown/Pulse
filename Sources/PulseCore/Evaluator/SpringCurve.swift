@@ -8,8 +8,8 @@ package struct SpringCurve: Sendable, Hashable {
     /// 정착으로 보는 끝값과의 차이입니다. SwiftUI `Spring.settlingDuration`과 같은 값입니다.
     package static let settlingEpsilon = 0.001
 
-    package let duration: Double
-    package let bounce: Double
+    let duration: Double
+    let bounce: Double
 
     /// 끝값과의 차이가 계속 `settlingEpsilon` 아래에 머무는 첫 시각(초)입니다.
     package let settlingTime: Double
@@ -20,7 +20,7 @@ package struct SpringCurve: Sendable, Hashable {
     /// - Parameters:
     ///   - duration: Spring의 지각 재생 시간(초)입니다. 0보다 커야 합니다.
     ///   - bounce: 반동 크기입니다. 0...1로 자릅니다. 0이면 임계 감쇠입니다.
-    package init(duration: Double, bounce: Double) {
+    init(duration: Double, bounce: Double) {
         let bounce = min(max(bounce, 0), 1)
         let naturalFrequency = 2 * Double.pi / duration
         let dampingRatio = 1 - bounce

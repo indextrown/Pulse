@@ -22,7 +22,7 @@ public struct ResolvedTimelineMotion: Sendable, Hashable {
         startTime + duration
     }
 
-    package init(
+    init(
         target: TargetID,
         motion: Motion,
         startTime: TimeInterval,
@@ -49,7 +49,7 @@ public struct TimelineSchedule: Sendable, Hashable {
         motions.map(\.endTime).max() ?? 0
     }
 
-    package init(motions: [ResolvedTimelineMotion]) {
+    init(motions: [ResolvedTimelineMotion]) {
         self.motions = motions
     }
 }
@@ -83,34 +83,31 @@ public extension Timeline {
     /// - Throws: 빈 묶음, 유효하지 않은 Stagger 간격, Pulse 오류 또는 Target 충돌이 있을 때
     ///   `TimelineScheduleError`를 던집니다.
     package func makeSchedule() throws -> TimelineSchedule {
-        let plan = try makeCompiledPlaybackPlan()
+        let plan: MotionPlan
 
-        let motions = plan.startBatches.flatMap(\.motions).map {
-            ResolvedTimelineMotion(
-                target: $0.targetID,
-                motion: $0.motion,
-                startTime: $0.startOffset.timeInterval,
-                duration: $0.duration.timeInterval,
-                declarationIndex: $0.declarationIndex
-            )
-        }
-
-        return TimelineSchedule(motions: motions)
-    }
-
-    /// Timeline을 새 Runtime과 Legacy Adapter가 함께 읽는 내부 Plan으로 컴파일합니다.
-    package func makeCompiledPlaybackPlan() throws -> CompiledPlaybackPlan {
         do {
-            return try PlaybackPlanCompiler.compile(
+            plan = try PlaybackPlanCompiler.compile(
                 PlaybackDefinitionSnapshot(timeline: self)
             )
         } catch let error as PlaybackPlanCompilerError {
             throw error.timelineScheduleError
         }
+
+        let motions = plan.orderedSegments.map {
+            ResolvedTimelineMotion(
+                target: $0.target,
+                motion: $0.segment.motion,
+                startTime: $0.segment.start.timeInterval,
+                duration: $0.segment.length.timeInterval,
+                declarationIndex: $0.segment.declarationIndex
+            )
+        }
+
+        return TimelineSchedule(motions: motions)
     }
 }
 
-package extension PlaybackPlanCompilerError {
+extension PlaybackPlanCompilerError {
     var timelineScheduleError: TimelineScheduleError {
         switch self {
         case .invalidMotion(let targetID, let error):
