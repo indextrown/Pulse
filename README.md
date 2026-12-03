@@ -275,7 +275,7 @@ Button("Cancel") { playback?.cancel() }
 | `seek(to:)` | 진행도 위치(`0...1`)로 옮깁니다. 시작 전에 부르면 재생이 시작될 때 그 위치에서 출발합니다. |
 | `cancel()` | 재생을 취소합니다. 각 Target은 마지막으로 그린 값을 유지합니다. |
 
-`play()`를 부른 즉시 시간이 흐르지는 않습니다. 재생은 `.armed`로 시작해 각 Target의 시작값을 그리고, 그때 화면에 있는 모든 Target이 시작 상태로 그려진 뒤 화면 갱신이 안정된 프레임에서 `.running`이 됩니다. 그래서 화면 진입 애니메이션도 앞부분을 건너뛰지 않습니다. 자세한 규칙은 [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md)를 참고하세요.
+`play()`를 부른 즉시 시간이 흐르지는 않습니다. 재생은 `.armed`로 시작해 각 Target의 시작값을 그리고, 그때 화면에 있는 모든 Target이 시작 상태로 그려진 뒤 화면 갱신이 안정된 프레임에서 `.running`이 됩니다. 원점은 실제로 그려진 프레임으로 정하므로, 화면 진입 중에도 애니메이션은 처음부터 재생됩니다. 자세한 규칙은 [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md)를 참고하세요.
 
 이전 버전의 `PulsePlayer`는 없어졌습니다. 재생 상태가 필요하면 `play()`가 돌려주는 `PulsePlayback`을 보관하세요.
 
@@ -354,7 +354,7 @@ let schedule = try timeline.makeSchedule()
 
 `makeSchedule()`은 중첩된 시간 관계를 각 Motion의 절대 시작·종료 시점으로 바꿉니다. 같은 Target을 제어하는 Motion 구간이 겹치면 오류가 발생합니다. 앞 Motion의 종료 시점과 다음 Motion의 시작 시점이 같으면 정상적인 연속 실행으로 처리합니다.
 
-SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 `PulseTarget`과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않습니다.
+SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 화면에 마운트된 Target(`PulseTarget` 또는 같은 `TargetID`를 쓰는 View)과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않습니다.
 
 ```swift
 Timeline {
