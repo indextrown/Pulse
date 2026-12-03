@@ -1,0 +1,38 @@
+{
+  "title": "Pulse Core v3 다시 짓기 구현 (1단계까지)",
+  "plan": false,
+  "layers": [
+    { "name": "데모 · 스크립트", "boxes": [] },
+    { "name": "테스트", "boxes": [
+      { "id": "evaltests", "kind": "add", "name": "EvaluatorTests.swift", "lines": ["Bezier 4토큰 × 101점, Spring 정착, sample 7개"] },
+      { "id": "springtests", "kind": "add", "name": "SpringContractTests.swift", "lines": ["SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)"] }
+    ] },
+    { "name": "Pulse", "sub": "SwiftUI Adapter", "boxes": [
+      { "id": "easingui", "kind": "mod", "name": "Easing+SwiftUI", "lines": ["제어점 · bounce를 Core에서 읽음", "- swiftUIBounce"] }
+    ] },
+    { "name": "Pulse", "sub": "Runtime", "boxes": [] },
+    { "name": "PulseCore", "sub": "Playback", "boxes": [] },
+    { "name": "PulseCore", "sub": "Evaluator", "boxes": [
+      { "id": "sample", "kind": "add", "name": "MotionPlan+Sample", "lines": ["sample(_:at:) · sample(at:) · settleDuration", "Spring 잔여 진동 이어받기(Q2)"] },
+      { "id": "bezier", "kind": "add", "name": "CubicBezier", "lines": ["Newton 8회 + 이분법 1e-6"] },
+      { "id": "spring", "kind": "add", "name": "SpringCurve", "lines": ["ω₀ = 2π/duration, ζ = 1 − bounce", "settlingTime(ε 0.001)"] }
+    ] },
+    { "name": "PulseCore", "sub": "Compiler", "boxes": [
+      { "id": "motionplan", "kind": "same", "name": "MotionPlan", "lines": ["tracks · Segment 그대로 씀"] }
+    ] },
+    { "name": "PulseCore", "sub": "Description", "boxes": [
+      { "id": "easing", "kind": "mod", "name": "Easing", "lines": ["Bezier.controlPoints · Spring.bounce (package)"] },
+      { "id": "values", "kind": "mod", "name": "MotionValues", "lines": ["interpolating(_:progress:) · value(of:)"] }
+    ] },
+    { "name": "PulseCore", "sub": "Preset", "boxes": [] }
+  ],
+  "arrows": [
+    { "from": "evaltests", "to": "sample", "label": "sample" },
+    { "from": "springtests", "to": "spring", "label": "대조" },
+    { "from": "sample", "to": "motionplan", "label": "tracks" },
+    { "from": "sample", "to": "bezier", "label": "y(x)" },
+    { "from": "sample", "to": "spring", "label": "x(t)" },
+    { "from": "sample", "to": "values", "label": "보간" },
+    { "from": "easingui", "to": "easing", "label": "수치" }
+  ]
+}

@@ -1,8 +1,8 @@
 # Pulse Core v3 다시 짓기
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
-- 브랜치: 아직 없음 (main `fa95f6e`에서 시작)
-- 상태: 구현 중 (단계 0/8, main `fa95f6e`, 2026-12-03)
+- 브랜치: `feat/core-v3-rebuild` (main `fa95f6e`에서 땀)
+- 상태: 구현 중 (단계 1/8, `7cd53e8`, 2026-12-04)
 - 작성일: 2026-12-03
 - 출처: 사용자 요청(2026-12-03) "이거 구현하다가 말았는데 pr 머지하고 다시 방향성 찾아줄래? 전체로그보면 막 우회하는 코드들도 많고 그런데 다시 다 뜯어고쳐도 괜찮으니 기획을 다시하고 docs 에 기획만들자" · 이전 방향 문서 `docs/core-v3-tech-spec.html`
 - 같은 내용: `tech-spec.html` · https://claude.ai/artifact/AFSzxEsUCeCQfaDxNcFt7H
@@ -119,8 +119,6 @@ Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임�
 | 저전력 · 열 상태로 30Hz가 되면 25ms 기준을 못 넘어 매번 250ms 상한으로 시작하는지 | 프레임레이트가 떨어질 수 있다는 문서와 상수에서 추론했을 뿐 측정하지 않았어요 | R4, D-2 | 8단계 저전력 모드 확인, Q10 |
 | 재생 중(paused가 아닐 때) `TimelineView`가 같은 화면의 다른 애니메이션을 떨리게 하는지 | 실기기 iOS 17 · 18 포럼 보고가 있고 Apple 답이 없어요 | R7, R13 | 8단계 실기기 확인 |
 | 120Hz · 가변 주사율에서 25ms 기준, 250ms 상한 빈도, 50 Target 비용 | 스파이크 2차 결과가 정성 평가뿐이에요 | D-2, R13 | Q10 별도 스펙 |
-| Spring damping 수식의 공식 원문 | 문서에 수식이 없고 예시 숫자로만 검산했어요 | R2 | 1단계 `SpringContractTests`(SwiftUI 대조) |
-| Spring 할당 구간 뒤 정착까지 남는 시간 | SwiftUI `duration`은 정착 시간과 다를 수 있어요 | Q2, `settleDuration` | `SpringContractTests`의 `settlingDuration` 비교 |
 | macOS `TimelineView` 프레임 특성 | 스파이크는 iOS만 확인했어요 | R7 | macOS 데모 화면에서 원점 로그 |
 | iOS 26 zoom 전환 회귀가 Zoom 시나리오에 주는 영향 | 포럼 사례가 push가 아니라 zoom이에요 | R13 | 8단계 Zoom 시나리오 |
 | `PulseTargetTests` 13개 중 준비 장벽 테스트가 몇 개인지 | 파일을 분류하지 않았어요 | 4단계 | 4단계 시작 때 파일을 읽어 분류 |
@@ -136,6 +134,7 @@ Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임�
 | Segment | Target별 (start, length, motion, declarationIndex). 같은 Target 안에서는 구간이 겹치지 않아요 | Evaluator와 Playback의 유일한 입력이에요 | `MotionPlan.swift:8-34` |
 | settleDuration | Spring 잔여 진동까지 포함한 끝 시각. `duration` 이상이에요 | finished 판정 기준이에요 | v3 12절, Q2 |
 | 원점 규칙 B | 모든 마운트된 Target이 시작 상태로 그려진 뒤 25ms 이하 프레임 간격이 2번 이어지는 프레임을 t = 0으로 잡아요. 250ms가 지나면 무조건 시작해요 | onAppear나 Task가 아니라 실제로 화면이 움직이기 시작한 시점을 원점으로 삼아요 | v3 07절, 근거 1 |
+| 정착 시간 (`settlingTime`) | 끝값과의 차이가 계속 0.001 아래인 첫 시각. medium 0.484초, large 0.797초, basic 0.735초예요. SwiftUI `settlingDuration`(0.616 · 0.987 · 0.800초)은 이보다 넉넉한 추정값이에요 | `settleDuration`과 finished 판정이 실제로 멈춘 시점에 맞아요 | D-9, 근거 4 |
 | 같은 프레임 묶기 | 직전 프레임과 2ms 이내면 같은 프레임으로 봐요 | Target마다 `TimelineView` date가 수백 µs씩 달라요 | v3 14절, `SpikeEngine.swift:296` |
 | 시간 누적 상한 | 원점 뒤 프레임 간격을 33.3ms로 잘라 더해요 | 프레임이 끊겨도 애니메이션을 건너뛰지 않아요 | v3 09절 |
 | 재생 슬롯 | TargetID마다 소유 재생 하나. 최신 요청이 이겨요 | Lease · Generation · Registry를 대체해요 | v3 05 · 15절 |
@@ -148,7 +147,7 @@ Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임�
 | 번호 | 조건 | 결과 | 예외 · 비고 | 결정 |
 | --- | --- | --- | --- | --- |
 | R1 | Bezier 토큰(ease, out, expo, back)을 x로 평가해요 | Newton 8회, 수렴하지 않으면 이분법으로 1e-6까지 좁혀 y를 구해요. 101개 x에서 참조 구현과 오차 1e-4 이하, 끝점 0과 1은 정확히 일치해요 | 제어점은 `Easing+SwiftUI.swift:28-37`에서 Core `Easing`으로 옮겨요 | D-1 |
-| R2 | Spring 6토큰을 평가해요 | 질량 1, ω₀ = 2π/duration, ζ = 1 − bounce. SwiftUI `Spring.value`와 1ms 간격 오차 1e-3 이하, 정착 시간은 `settlingDuration`과 ±10% 이내예요 | 토큰 bounce가 모두 0 이상이라 음수 분기는 만들지 않아요. 구간 밖 정착은 Q2 | D-1 |
+| R2 | Spring 6토큰을 평가해요 | 질량 1, ω₀ = 2π/duration, ζ = 1 − bounce. SwiftUI `Spring.value`와 1ms 간격 오차 1e-3 이하예요. 정착 시간(끝값과의 차이가 계속 0.001 아래인 첫 시각) 뒤로는 SwiftUI 곡선도 끝값과 0.001 안에 머물고, 정착 시간은 SwiftUI `settlingDuration` 이하예요 | 토큰 bounce가 모두 0 이상이라 음수 분기는 만들지 않아요. 구간 밖 정착은 Q2 | D-1, D-9 |
 | R3 | `sample(plan, t)`를 불러요 | t가 nil이거나 첫 start보다 앞이면 첫 Segment의 시작값이에요. 그 뒤로는 start ≤ t인 Segment를 시간순으로 적용하고, 같은 Property는 나중 Segment가 덮어요 | Bezier는 elapsed를 length에서 잘라요. Spring은 정착까지 계속 계산해요 | D-1 |
 | R4 | 재생이 armed 상태에서 프레임이 들어와요 | 모든 마운트된 Target이 그려진 뒤 25ms 이하 간격이 2번 이어지면 그 프레임이 t = 0이에요. 250ms가 지나면 무조건 시작해요. 2ms 이내 프레임은 같은 프레임으로 묶어요 | 원점 전에 언마운트된 Target은 required에서 빼요. 상수 5개는 `OriginRule` 값 하나에 기본값으로 모아요 | D-2 |
 | R5 | 원점 뒤 프레임이 진행되거나 사용자가 조작해요 | elapsed += min(delta, 33.3ms). pause 동안의 시간은 더하지 않아요. 원점 전 seek는 보관했다가 원점에서 적용해요. progress = min(elapsed / duration, 1). elapsed ≥ settleDuration이면 finished예요 | 상태는 armed, running, paused, finished, cancelled 5개예요 | D-2, D-6 |
@@ -278,6 +277,7 @@ PulseCore Preset       바뀌지 않음
 | D-6 | `PulsePlayback` 한 타입이 재생 상태 머신이자 공개 핸들이에요 | (추천) 같은 재생을 두 표현으로 들지 않아요. / v3 방식(내부 Playback + 공개 래퍼): 공개면은 깔끔하지만 상태를 두 타입이 나눠 들어요 | 사용자 · 2026-12-03(승인 때 추천 채택, Q5) | R5, R6, 2단계 |
 | D-7 | Compiler는 `MotionPlan`만 출력하고, `PulseSchedule` · `TimelineSchedule`은 MotionPlan에서 만든 공개 결과로 남겨요. `CompiledPlaybackPlan`만 지워요 | (채택) README의 시간표 기능, 오류 계약 테스트(`RuntimeContractTests`), Benchmarks가 그대로 돌아요. / 삭제(v3 17절): 오류 계약을 다른 공개 진입점으로 옮겨야 해요 | 사용자 · 2026-12-03(Q6 답) | R10, 5단계 |
 | D-8 | 제거 확인은 `Scripts/check-core-imports.sh`를 늘려 `Sources/` 전체 금지 문자열 검사를 더해요 | (추천) 검증 명령이 하나로 유지돼요. / 새 스크립트: 이름은 맞지만 검증 명령이 늘어나요 | 사용자 · 2026-12-03(승인 때 추천 채택) | R9, 4단계 |
+| D-9 | Spring 정착 시간은 실제 곡선 기준(끝값과의 차이가 계속 0.001 아래인 첫 시각)으로 계산하고, SwiftUI 대조는 "정착 시간 뒤 SwiftUI 곡선이 0.001 안에 머묾 · 정착 시간 ≤ SwiftUI `settlingDuration`"으로 검사해요 | (채택) 곡선은 6토큰 모두 SwiftUI와 1e-3 안으로 같지만, SwiftUI `settlingDuration`은 실제 곡선보다 길어서(medium 0.616 vs 실측 0.484초) ±10% 조건이 반동 토큰에서 성립하지 않아요. / SwiftUI 값 따르기: 수식 원문이 없어 역으로 맞춘 근사식이 필요하고 멈춘 뒤에도 최대 약 0.2초 프레임을 더 돌려요 | 사용자 · 2026-12-04 | R2, 1단계, SpringContractTests |
 
 ### 질문
 
@@ -307,11 +307,11 @@ PulseCore Preset       바뀌지 않음
 
 완료 조건: `swift test --filter EvaluatorTests` 종료 코드 0, `swift test --filter SpringContractTests` 종료 코드 0
 
-- [ ] 검사 먼저: `EvaluatorTests`(Bezier 4토큰 × 101점 오차 1e-4, 끝점 일치, R3 sample 규칙)와 `SpringContractTests`(6토큰 × 1ms 오차 1e-3, `settlingDuration` ±10%)를 추가해요. 지금은 타입이 없어 실패해야 해요
-- [ ] Bezier 제어점과 Spring bounce 수치를 Core `Easing`으로 옮기고 `Easing+SwiftUI`가 그 값을 읽게 해요
-- [ ] `MotionValues.interpolating(_:progress:)`를 더해요. progress는 0~1을 넘을 수 있어요
-- [ ] `CubicBezier`, `SpringCurve`(ζ < 1과 ζ = 1 해석해, settlingTime)를 더해요
-- [ ] `sample(plan, t)`와 `settleDuration`을 더해요. 정착 처리는 Q2 답을 따라요
+- [x] 검사 먼저: `EvaluatorTests`(Bezier 4토큰 × 101점 오차 1e-4, 끝점 일치, R3 sample 규칙)와 `SpringContractTests`(6토큰 × 1ms 오차 1e-3, 정착 시간 뒤 SwiftUI 곡선 0.001 안 · `settlingDuration` 이하, D-9)를 추가해요. 지금은 타입이 없어 실패해야 해요 — 확인: 실패 `swift test --filter EvaluatorTests` 종료 코드 1(`MotionPlan`에 `sample` 없음 등 컴파일 오류), `swift test --filter SpringContractTests` 종료 코드 1(D-9 전 ±10% 조건이 medium · large에서 실패) → 통과 두 명령 모두 종료 코드 0 (`7cd53e8`)
+- [x] Bezier 제어점과 Spring bounce 수치를 Core `Easing`으로 옮기고 `Easing+SwiftUI`가 그 값을 읽게 해요 — 확인: `swift test --filter SpringContractTests` 종료 코드 0(`swiftUIAnimationUsesCoreValues`) (`7cd53e8`)
+- [x] `MotionValues.interpolating(_:progress:)`를 더해요. progress는 0~1을 넘을 수 있어요 — 확인: `swift test --filter EvaluatorTests` 종료 코드 0(`interpolatingAllowsOvershoot`) (`7cd53e8`)
+- [x] `CubicBezier`, `SpringCurve`(ζ < 1과 ζ = 1 해석해, settlingTime)를 더해요 — 확인: `swift test --filter EvaluatorTests` 종료 코드 0, `swift test --filter SpringContractTests` 종료 코드 0 (`7cd53e8`)
+- [x] `sample(plan, t)`와 `settleDuration`을 더해요. 정착 처리는 Q2 답을 따라요 — 확인: `swift test --filter EvaluatorTests` 종료 코드 0(`springKeepsResidualOscillationAfterLength`, `nextSegmentContinuesFromResidualValue`) (`7cd53e8`)
 
 ### 2. Playback · 원점 규칙 (R4, R5)
 
@@ -458,7 +458,58 @@ PulseCore Preset       바뀌지 않음
 | 원점 Fixture | Push 58.8 · Zoom 226.0 · Sheet 275.7 · Tab 84.1 · 조건부 삽입 186.3 · 상한 300 (ms) | v3 18절 |
 | 확정 결정 | DSL 선언 문법 유지 · `play()` 반환형만 변경, codex/feat/#15 보관, iOS 17 · macOS 14 유지 | v3 08절(2026-10-25) |
 
+## 근거 4. Spring 정착 시간 실측 (메인 실행, 2026-12-04)
+
+| 항목 | 내용 | 근거 |
+| --- | --- | --- |
+| 명령 | SwiftUI `Spring(duration:bounce:)`의 `value(target: 1.0, initialVelocity: 0, time:)`를 0.1ms 간격으로 3초까지 재서, 끝값과 0.001 넘게 차이 나는 마지막 시각을 찾았어요 | `swiftc -O main.swift && ./probe` (scratchpad 실행) |
+| 출력 | `0.35 0.12 settlingDuration 0.6158481566106874 true last-exceed 0.484099999999963` | 실행 출력 |
+| 출력 | `0.55 0.18 settlingDuration 0.9870606236816739 true last-exceed 0.7546999999999332` | 실행 출력 |
+| 출력 | `0.5 0.0 settlingDuration 0.7999999999999999 true last-exceed 0.7346999999999354` | 실행 출력 |
+| 우리 값 | `SpringCurve.settlingTime`은 medium 0.48438949907791784, large 0.796969335056562 | `SpringContractTests` 실패 출력(D-9 전) |
+
 ## 진행과 이력
+
+### 구현 기록 (`7cd53e8`, 2026-12-04)
+
+기준: main `fa95f6e` → `feat/core-v3-rebuild` `7cd53e8`. 1단계까지예요.
+
+![Pulse Core v3 다시 짓기 구현 (1단계까지)](images/core-v3-rebuild-arch.svg)
+
+```text
+범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
+
+데모 · 스크립트        바뀌지 않음
+테스트                 + EvaluatorTests.swift  Bezier 4토큰 × 101점, Spring 정착, sample 7개
+                       + SpringContractTests.swift  SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)
+Pulse SwiftUI Adapter  ~ Easing+SwiftUI  제어점 · bounce를 Core에서 읽음 · [-swiftUIBounce-]
+Pulse Runtime          바뀌지 않음
+PulseCore Playback     바뀌지 않음
+PulseCore Evaluator    + MotionPlan+Sample  sample(_:at:) · sample(at:) · settleDuration · Spring 잔여 진동 이어받기(Q2)
+                       + CubicBezier  Newton 8회 + 이분법 1e-6
+                       + SpringCurve  ω₀ = 2π/duration, ζ = 1 − bounce · settlingTime(ε 0.001)
+PulseCore Compiler     (그대로) MotionPlan  tracks · Segment 그대로 씀
+PulseCore Description  ~ Easing  Bezier.controlPoints · Spring.bounce (package)
+                       ~ MotionValues  interpolating(_:progress:) · value(of:)
+PulseCore Preset       바뀌지 않음
+
+흐름: EvaluatorTests.swift → MotionPlan+Sample(sample), SpringContractTests.swift → SpringCurve(대조), MotionPlan+Sample → MotionPlan(tracks), MotionPlan+Sample → CubicBezier(y(x)), MotionPlan+Sample → SpringCurve(x(t)), MotionPlan+Sample → MotionValues(보간), Easing+SwiftUI → Easing(수치)
+```
+
+| 레이어 | 추가 | 변경 | 삭제 |
+| --- | --- | --- | --- |
+| PulseCore: Evaluator | `Sources/PulseCore/Evaluator/CubicBezier.swift`, `Sources/PulseCore/Evaluator/SpringCurve.swift`, `Sources/PulseCore/Evaluator/MotionPlan+Sample.swift` | — | — |
+| PulseCore: Description | — | `Sources/PulseCore/Description/Easing.swift`, `Sources/PulseCore/Description/Motion.swift` | — |
+| Pulse: SwiftUI Adapter | — | `Sources/Pulse/SwiftUI/Easing+SwiftUI.swift` | — |
+| 테스트 | `Tests/PulseCoreTests/EvaluatorTests.swift`, `Tests/PulseTests/SpringContractTests.swift` | — | — |
+| 데모 · 스크립트, Pulse: Runtime, PulseCore: Playback · Compiler · Preset | 바뀌지 않음 | | |
+
+계획 밖 변경: 없음.
+
+- 바꾸지 않고 쓴 타입: `MotionPlan`(tracks · Segment), `Duration.timeInterval`(`CompiledPlaybackPlan.swift:57`, 5단계에서 옮겨요)
+- 연동한 것: SwiftUI `Spring(duration:bounce:)` — 테스트에서만 대조해요. PulseCore는 SwiftUI를 import하지 않아요
+- 검증: `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseTests 89개 · PulseCoreTests 45개), `sh Scripts/check-core-imports.sh` 종료 코드 0. 데모 `xcodebuild`는 하지 않음(1단계는 데모를 건드리지 않아요)
+- 안과 달라진 점: `MotionValues.value(of:)`(package)를 더했어요. Spring 이어받기(Q2)에서 Property 종류별 지금 값을 읽으려고요. `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요
 
 ### 진행 기록
 
@@ -467,6 +518,8 @@ PulseCore Preset       바뀌지 않음
 - 2026-12-03: 검토: 어긋남 13건 중 13건 반영(판정: 어긋남 13 · 애매 10 · 대조 못 함 2). 애매 10건 중 7건 반영(4단계 대상에서 `Easing+SwiftUI` 제외, 단일 프레임 공급원 실험과 전환 뒤 옵션을 "정하지 않은 것"으로, cadence 항목 추가, R7에 관찰 값 미루기 추가, 삭제 줄 수를 2,311줄로, ProfileAction 행 삭제, slug 확정). 순차 단계 의존과 WAAPI 항목, 지시문 항목은 그대로 뒀어요.
 - 2026-12-03: 사용자 답 Q1 · Q4 · Q6을 추천대로 받아 D-3 · D-5 · D-7로 정했어요.
 - 2026-12-03: 사용자가 "네, 1단계부터 구현해줘"로 승인했어요. 남은 질문 8개는 추천을 채택했어요.
+- 2026-12-04: 로컬 브랜치 `feat/core-v3-rebuild`를 만들고 기획 스펙(`6ef26df`)과 1단계 구현(`7cd53e8`)을 커밋했어요(사용자 선택: 브랜치만 만들고 커밋, push · 이슈 없음).
+- 2026-12-04: 1단계 완료. SwiftUI `settlingDuration` ±10% 조건이 medium · large에서 실패해 사용자에게 묻고 D-9(실제 곡선 기준)로 바꿨어요.
 
 ### 버전 히스토리
 
@@ -474,3 +527,4 @@ PulseCore Preset       바뀌지 않음
 | --- | --- |
 | 2026-12-03 | 처음 작성. v3 방향은 유지하고 진행 방식을 "순수 Core → 한 번에 교체 → 정리"로 다시 짠 8단계 체크리스트 |
 | 2026-12-03 | 구현 승인. 남은 질문 8개의 추천 채택을 질문 · 결정 · 범위에 반영 |
+| 2026-12-04 | 1단계(Evaluator) 완료 반영. R2 정착 조건을 D-9로 바꾸고, 확인한 Spring 항목 2개를 확인 못 한 것에서 지움. 구현 기록 추가 |
