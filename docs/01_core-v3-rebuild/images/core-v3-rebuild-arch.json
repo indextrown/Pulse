@@ -1,5 +1,5 @@
 {
-  "title": "Pulse Core v3 다시 짓기 구현 (5단계까지)",
+  "title": "Pulse Core v3 다시 짓기 구현 (6단계까지)",
   "plan": false,
   "layers": [
     {
@@ -11,6 +11,48 @@
           "name": "check-core-imports.sh",
           "lines": [
             "Sources/ 금지 문자열 9개 검사 추가"
+          ]
+        },
+        {
+          "id": "spike",
+          "kind": "mod",
+          "name": "SpikeScenarioViews",
+          "lines": [
+            "다섯 시나리오를 Timeline.play()로 · tap+ / t 계측 문자열",
+            "- Push · 현재 런타임 비교 · 원점 규칙 A/B 선택"
+          ]
+        },
+        {
+          "id": "tapclock",
+          "kind": "add",
+          "name": "SpikeTapClock",
+          "lines": [
+            "탭 시각 · tap+ 기준점 (기존 파일 안)"
+          ]
+        },
+        {
+          "id": "timelinepreview",
+          "kind": "mod",
+          "name": "TimelinePreviewView",
+          "lines": [
+            "제목 translateY 8 → 16"
+          ]
+        },
+        {
+          "id": "scheme",
+          "kind": "mod",
+          "name": "PulseDemo.xcscheme",
+          "lines": [
+            "- PULSE_RUNTIME=v2"
+          ]
+        },
+        {
+          "id": "spikeengine",
+          "kind": "del",
+          "name": "SpikeEngine · SpikeLog",
+          "lines": [
+            "- SpikePlan · SpikeSegment · SpikePlayback · SpikeOriginRule",
+            "- SpikeEasing · CubicBezier 복제 · SpikeTargetModifier · os 로그"
           ]
         }
       ]
@@ -305,7 +347,8 @@
           "kind": "mod",
           "name": "PulseSchedule · TimelineSchedule",
           "lines": [
-            "MotionPlan에서 만듦 · 오류 변환 그대로"
+            "MotionPlan에서 만듦 · 오류 변환 그대로",
+            "makeSchedule() public으로 되돌림(Q12)"
           ]
         },
         {
@@ -473,6 +516,16 @@
       "from": "schedules",
       "to": "compiler",
       "label": "compile"
+    },
+    {
+      "from": "spike",
+      "to": "play",
+      "label": "play()"
+    },
+    {
+      "from": "spike",
+      "to": "schedules",
+      "label": "makeSchedule()"
     }
   ]
 }

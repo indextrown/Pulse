@@ -12,6 +12,6 @@
 <rect x="20" y="190" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="213.5">120Hz 수치 · 50 Target</text>
 <text class="t" x="236" y="214">별도 성능 스펙 (Q10)</text>
 <rect x="20" y="238" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="261.5">전환 뒤 시작 옵션</text>
-<text class="t" x="236" y="262">Q3 답 전 · 추천은 범위에서 빼기</text>
+<text class="t" x="236" y="262">Q3: 범위에서 빼기로 정함</text>
 <text class="m" x="20" y="318">기준: 요약 범위 · 질문 표</text>
 </svg>

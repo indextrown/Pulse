@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `feat/core-v3-rebuild` (main `fa95f6e`에서 땀)
-- 상태: 구현 중 (단계 5/8, `1eda911`, 2026-12-04)
+- 상태: 구현 중 (단계 6/8, `62bbd68`, 2026-12-04)
 - 작성일: 2026-12-03
 - 출처: 사용자 요청(2026-12-03) "이거 구현하다가 말았는데 pr 머지하고 다시 방향성 찾아줄래? 전체로그보면 막 우회하는 코드들도 많고 그런데 다시 다 뜯어고쳐도 괜찮으니 기획을 다시하고 docs 에 기획만들자" · 이전 방향 문서 `docs/core-v3-tech-spec.html`
 - 같은 내용: `tech-spec.html` · https://claude.ai/artifact/AFSzxEsUCeCQfaDxNcFt7H
@@ -77,7 +77,7 @@ pause · seek · progress는 t를 만드는 방법만 달라요
 [Replay 이어가기]             v3.0은 처음부터 다시 재생
 [codex/feat/#15 병합]        보관만 해요
 [120Hz 수치 · 50 Target]     별도 성능 스펙 (Q10)
-[전환 뒤 시작 옵션]           Q3 답 전 · 추천은 범위에서 빼기
+[전환 뒤 시작 옵션]           Q3: 범위에서 빼기로 정함
 ```
 
 - 전환이 끝난 뒤 시작하는 옵션은 UIKit 전환 추적을 다시 들여오므로 추천하지 않아요(Q3).
@@ -87,7 +87,7 @@ pause · seek · progress는 t를 만드는 방법만 달라요
 
 Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임과 우회 · 연결 코드를 걷어내는 기획이에요.
 
-지금 상태: P1(PulseCore 타깃 분리, PR #24)은 2026-12-03에 main `fa95f6e`로 머지됐어요. `feat/core-v3-rebuild`에 1~5단계(Evaluator, Playback · 원점 규칙, PlaybackCoordinator, SwiftUI Adapter 교체와 기존 런타임 삭제, Core 한 표현 정리)가 커밋됐어요(`1eda911`). `swift test` 93개(Pulse 28 + PulseCore 65)의 종료 코드가 0이고, `Scripts/check-core-imports.sh`는 `Sources/` 금지 문자열까지 검사해 종료 코드 0이에요. 재생 경로는 `TimelineView` 샘플링 하나이고, Compiler는 `MotionPlan` 하나만 출력해요. `PulseTargetBinding`과 `CompiledPlaybackPlan`은 `Sources/` · `Tests/`에 0건이에요. 다음은 6단계(데모 정리)예요.
+지금 상태: P1(PulseCore 타깃 분리, PR #24)은 2026-12-03에 main `fa95f6e`로 머지됐어요. `feat/core-v3-rebuild`에 1~6단계(Evaluator, Playback · 원점 규칙, PlaybackCoordinator, SwiftUI Adapter 교체와 기존 런타임 삭제, Core 한 표현 정리, 데모 정리)가 커밋됐어요(`62bbd68`). `swift test` 93개(Pulse 28 + PulseCore 65)의 종료 코드가 0이고, `Scripts/check-core-imports.sh`는 `Sources/` 금지 문자열까지 검사해 종료 코드 0이에요. 재생 경로는 `TimelineView` 샘플링 하나이고, Compiler는 `MotionPlan` 하나만 출력해요. `PulseTargetBinding`과 `CompiledPlaybackPlan`은 `Sources/` · `Tests/`에 0건이고, `makeSchedule()`은 다시 public이에요(Q12). 데모 scheme에는 `PULSE_RUNTIME`이 없고, Spike 다섯 시나리오는 Pulse API로 재생해요. 다음은 7단계(문서)예요.
 
 ### 범위
 
@@ -108,19 +108,19 @@ Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임�
 
 ### 남은 결정
 
-없음. 2026-12-03 승인 때 Q2 · Q3 · Q5 · Q7~Q11의 추천을 모두 채택했어요(결정과 질문 표).
+Q13(SpikeTools README를 7단계 대상에 넣을지)이 남았어요. 2026-12-03 승인 때 Q2 · Q3 · Q5 · Q7~Q11의 추천을, 2026-12-04에 Q12의 추천을 채택했어요(결정과 질문 표).
 
 ### 확인 못 한 것
 
 | 무엇 | 왜 못 했나 | 영향 받는 곳 | 확인할 방법 |
 | --- | --- | --- | --- |
 | `TimelineView` `context.date`가 실제 표시 시각인지 | 문서는 "스케줄의 date"라고만 해요 | R4, R7, D-2 | 8단계 실기기 녹화 |
-| 같은 화면 갱신에서 여러 `TimelineView`가 같은 date를 받는지 | 공식 언급이 없어요 | R4(2ms 묶기) | Fixture와 실기기 로그 비교 |
+| 같은 화면 갱신에서 여러 `TimelineView`가 같은 date를 받는지 | 공식 언급이 없어요 | R4(2ms 묶기) | Fixture와 실기기 녹화(Spike 화면의 노란 계측 문자열) 비교 |
 | `.animation` 스케줄의 `cadence`와 `minimumInterval: nil`일 때 실제 간격 | 문서에 없어요 | R4, R7 | Q10 별도 스펙(Instruments) |
 | 저전력 · 열 상태로 30Hz가 되면 25ms 기준을 못 넘어 매번 250ms 상한으로 시작하는지 | 프레임레이트가 떨어질 수 있다는 문서와 상수에서 추론했을 뿐 측정하지 않았어요 | R4, D-2 | 8단계 저전력 모드 확인, Q10 |
 | 재생 중(paused가 아닐 때) `TimelineView`가 같은 화면의 다른 애니메이션을 떨리게 하는지 | 실기기 iOS 17 · 18 포럼 보고가 있고 Apple 답이 없어요 | R7, R13 | 8단계 실기기 확인 |
 | 120Hz · 가변 주사율에서 25ms 기준, 250ms 상한 빈도, 50 Target 비용 | 스파이크 2차 결과가 정성 평가뿐이에요 | D-2, R13 | Q10 별도 스펙 |
-| macOS `TimelineView` 프레임 특성 | 스파이크는 iOS만 확인했어요 | R7 | macOS 데모 화면에서 원점 로그 |
+| macOS `TimelineView` 프레임 특성 | 스파이크는 iOS만 확인했어요 | R7 | macOS에서 재생하는 화면을 녹화해 봐요. Spike 화면은 iOS 18 이상이고 원점 로그(`SpikeLog`)는 6단계에서 지웠어요 |
 | iOS 26 zoom 전환 회귀가 Zoom 시나리오에 주는 영향 | 포럼 사례가 push가 아니라 zoom이에요 | R13 | 8단계 Zoom 시나리오 |
 
 ## 개념 정리
@@ -243,7 +243,7 @@ PulseCore Preset       바뀌지 않음
 
 ### 데이터 · API · 상태 설계
 
-**모듈 경계(D-4, D-13)**: PulseCore와 Pulse 두 타깃을 유지해요. `package`는 Pulse 모듈이 쓰는 SPI에만 남겨요. 남는 Adapter SPI는 `MotionPlan`(`init(tracks:duration:)` · `targetIDs` · `compile`), `PlaybackDefinitionSnapshot`(`init(pulse:)` · `init(timeline:)`), `PulsePlayback`의 `init` · `values(for:frame:)` · `isFrameDriving` · `onStateChange`, `PlaybackCoordinator`(`init` · `start` · `owner(of:)` · `release`), `OriginRule`(`start`의 기본값 타입), `Easing.Bezier.controlPoints` · `Easing.Spring.bounce`예요. PulseTests가 이미 읽는 `SpringCurve`(SwiftUI 대조)와 `PulsePlayback.targets` · `required`도 `package`로 남겨요(D-13). `makeSchedule()`은 P1부터 `package`예요(Q12).
+**모듈 경계(D-4, D-13)**: PulseCore와 Pulse 두 타깃을 유지해요. `package`는 Pulse 모듈이 쓰는 SPI에만 남겨요. 남는 Adapter SPI는 `MotionPlan`(`init(tracks:duration:)` · `targetIDs` · `compile`), `PlaybackDefinitionSnapshot`(`init(pulse:)` · `init(timeline:)`), `PulsePlayback`의 `init` · `values(for:frame:)` · `isFrameDriving` · `onStateChange`, `PlaybackCoordinator`(`init` · `start` · `owner(of:)` · `release`), `OriginRule`(`start`의 기본값 타입), `Easing.Bezier.controlPoints` · `Easing.Spring.bounce`예요. PulseTests가 이미 읽는 `SpringCurve`(SwiftUI 대조)와 `PulsePlayback.targets` · `required`도 `package`로 남겨요(D-13). `Pulse.makeSchedule()` · `Timeline.makeSchedule()`은 public이에요(Q12).
 
 **공개 재생 핸들(D-6)**: `PulsePlayback` 한 타입이 상태 머신이자 공개 핸들이에요.
 
@@ -281,7 +281,7 @@ PulseCore Preset       바뀌지 않음
 | D-10 | `PulsePlayback`은 관찰 가능 타입이 아니라 `onStateChange` 콜백과 `isFrameDriving`을 package로 내놓고, SwiftUI 관찰 값은 Adapter가 가져요 | (채택) PulseCore import 검사가 `Observation`을 막아요(`Scripts/check-core-imports.sh`), 그래서 `@Observable`을 Core에 둘 수 없어요. / Adapter에서 프레임마다 상태 폴링: body 안에서 관찰 값을 바꾸게 돼 v3 14절 제약과 어긋나요 | 메인 · 2026-12-04(2단계 구현) | 2 · 4단계, 데이터 · API 설계 |
 | D-11 | SwiftUI Adapter의 공개 동작: `PulseTarget.values`는 마지막으로 그린 값이고 SwiftUI가 관찰하지 않아요. `PulseTarget.cancel()`은 그 Target만 재생에서 빼요. `isPlaying`은 armed · running일 때 참이에요. 마운트된 Target이 하나도 없을 때 `play()`하면 프레임이 오지 않아 armed로 남고 슬롯을 쥐어요(그 ID의 View가 마운트되면 시작해요) | (채택) 값은 `TimelineView` body가 프레임마다 쓰므로 관찰하면 body 안에서 관찰 값을 바꾸게 돼요(v3 14절). cancel은 이전 계약("아직 적용하지 않은 Motion을 취소합니다")처럼 그 Target만 멈춰요. / 재생 전체 cancel: 같은 Timeline의 다른 Target까지 멈춰요. / 마운트 없는 play 거절: R8의 TargetID 재생과 `onAppear` 순서에 기대게 돼요 | 메인 · 2026-12-04(4단계 구현) | R7, R8, 4단계 |
 | D-12 | 이슈 재구성과 단계별 PR은 하지 않고, 로컬 브랜치 `feat/core-v3-rebuild`에 단계마다 구현 · 스펙 커밋을 나눠 남겨요(push 없음). Q8 · Q11의 실행 방식을 대체해요 | (채택) 사용자가 커밋 방식으로 "브랜치만 만들고 커밋"을 골랐어요. / 단계마다 이슈 · PR: 저장소 관례이지만 사용자가 고르지 않았어요 | 사용자 · 2026-12-04 | 범위, 개발 체크리스트 |
-| D-13 | PulseCore `package` 정리(D-4)에서 PulseTests가 이미 읽는 `SpringCurve`와 `PulsePlayback.targets` · `required`는 `package`로 남겨요. `PlaybackDefinitionSnapshot`의 case 값 타입(`PulseDefinitionSnapshot`, `TimelineDefinitionSnapshot`)은 타입만 `package`예요 | (채택) 5단계의 "건드리지 않을 것: PulseTests"와 D-4가 부딪혀서 PulseTests를 고치지 않는 쪽을 골랐어요. 남긴 멤버는 package라 공개면과 동작은 같아요. package enum의 case 값은 package 이상이어야 해요(근거 5). / PulseTests에 `@testable import PulseCore`를 더해 테스트용 SPI까지 internal로: Adapter SPI만 남지만 5단계 대상 밖인 PulseTests를 고쳐야 해요 | 메인 · 2026-12-04(5단계 구현, 사용자 확인 대기) | 5단계, 데이터 · API 설계 |
+| D-13 | PulseCore `package` 정리(D-4)에서 PulseTests가 이미 읽는 `SpringCurve`와 `PulsePlayback.targets` · `required`는 `package`로 남겨요. `PlaybackDefinitionSnapshot`의 case 값 타입(`PulseDefinitionSnapshot`, `TimelineDefinitionSnapshot`)은 타입만 `package`예요 | (채택) 5단계의 "건드리지 않을 것: PulseTests"와 D-4가 부딪혀서 PulseTests를 고치지 않는 쪽을 골랐어요. 남긴 멤버는 package라 공개면과 동작은 같아요. package enum의 case 값은 package 이상이어야 해요(근거 5). / PulseTests에 `@testable import PulseCore`를 더해 테스트용 SPI까지 internal로: Adapter SPI만 남지만 5단계 대상 밖인 PulseTests를 고쳐야 해요 | 메인 · 2026-12-04(5단계 구현), 사용자 확인 2026-12-04 | 5단계, 데이터 · API 설계 |
 
 ### 질문
 
@@ -298,7 +298,8 @@ PulseCore Preset       바뀌지 않음
 | Q9 | `docs/core-v3-tech-spec.html` 첫 줄에 "대체됨: docs/01_core-v3-rebuild/tech-spec.md"를 적어 이력으로 두고, `core-runtime-redesign-plan.md` · `core-runtime-baseline.md` · `core-runtime-wbs/`는 `docs/archive/runtime-v2/`로 옮길까요? | 네 | v3의 진단(00~08절)은 이 스펙의 근거로 남아요 | 네 · 승인 때 추천 채택 (2026-12-03) |
 | Q10 | 원점 상수의 120Hz 수치 확정, 250ms 상한 빈도, 50 Target 성능, 단일 프레임 공급원(CADisplayLink) 비교 실험을 별도 테크 스펙으로 뺄까요? | 네 | 넣으면 9단계 이상이 돼요. Instruments 계측이라 완료 조건도 명령과 달라요 | 네 · 승인 때 추천 채택 (2026-12-03) |
 | Q11 | 단계마다 PR 하나로 하고, 4단계 PR은 Simulator 눈 확인을, 8단계는 실기기 눈 확인을 머지 조건으로 할까요? | 네 | 저장소 관례(이슈 · PR마다 한 단계)를 따르면서 큰 4단계만 화면으로 확인해요 | 네 · 승인 때 추천 채택 (2026-12-03) → 실행은 D-12로 대체 |
-| Q12 | P1(`fa95f6e`)에서 `package`가 된 `Pulse.makeSchedule()` · `Timeline.makeSchedule()`을 P1 전(`8f30bb1`)처럼 public으로 되돌릴까요? 아니면 package로 두고 7단계에서 README의 시간표 설명(`README.md:280-320`)을 고칠까요? | public으로 되돌려요 | README와 D-7("README의 시간표 기능이 그대로 돌아요")이 사용자 API로 안내하는데, 지금은 패키지 밖에서 부를 수 없어요. 공개 타입 `PulseSchedule` · `TimelineSchedule`도 만들 방법이 없어요 | |
+| Q12 | P1(`fa95f6e`)에서 `package`가 된 `Pulse.makeSchedule()` · `Timeline.makeSchedule()`을 P1 전(`8f30bb1`)처럼 public으로 되돌릴까요? 아니면 package로 두고 7단계에서 README의 시간표 설명(`README.md:280-320`)을 고칠까요? | public으로 되돌려요 | README와 D-7("README의 시간표 기능이 그대로 돌아요")이 사용자 API로 안내하는데, 지금은 패키지 밖에서 부를 수 없어요. 공개 타입 `PulseSchedule` · `TimelineSchedule`도 만들 방법이 없어요 | public으로 되돌려요 · 추천 채택 (2026-12-04, "네, 추천대로") → `87ea06d` |
+| Q13 | `Demo/PulseDemo/SpikeTools/README.md`를 7단계 대상에 넣어 "로그" 절(지운 `SpikeLog`의 `Pulse.Spike` 로그)과 이전 문서 링크(`docs/core-v3-tech-spec.html` 07절)를 고칠까요? 7단계 `건드리지 않을 것: Demo`에서 이 파일만 빼요 | 네 | README가 없는 로그를 안내하고, 8단계 실기기 녹화 분석에 이 README를 써요 | |
 
 ## 개발 체크리스트
 
@@ -366,7 +367,7 @@ PulseCore Preset       바뀌지 않음
 
 대상: PulseCore/Compiler(`PlaybackPlanCompiler`, `MotionPlan`, `TimelineConflictValidator`, `PulseSchedule`, `TimelineSchedule`, `CompiledPlaybackPlan` 삭제), Description `Pulse.swift`(binding 삭제), PulseCoreTests의 `MotionPlanTests` · `PlaybackPlanCompilerTests` · `TimelineConflictValidatorTests`
 
-건드리지 않을 것: Pulse 모듈, PulseTests(`makeSchedule()`은 D-7대로 그대로 둬요. P1부터 `package`예요, Q12), Benchmarks, `Scripts/check-core-imports.sh`
+건드리지 않을 것: Pulse 모듈, PulseTests(`makeSchedule()`은 D-7대로 그대로 둬요. 공개 범위는 Q12에서 정했어요), Benchmarks, `Scripts/check-core-imports.sh`
 
 완료 조건: `! git grep -q -e CompiledPlaybackPlan -e PulseTargetBinding -- Sources Tests && swift test` 종료 코드 0
 
@@ -375,7 +376,8 @@ PulseCore Preset       바뀌지 않음
 - [x] `TimelineConflictValidator` 입력을 Segment로 바꿔요. 비교 횟수 지표는 남겨요 — 확인: `swift test` 종료 코드 0(`validationWorkGrowsLinearly`가 10,000개 Segment에서 검사 10,000회 · 직전 비교 9,999회) (`1eda911`)
 - [x] `PulseSchedule` · `TimelineSchedule`을 MotionPlan에서 만들게 해요(D-7). 오류 변환은 그대로예요 — 확인: `swift test` 종료 코드 0(`RuntimeContractTests` Golden 2개 · 오류 계약 2개, `TimelineTests`) (`1eda911`)
 - [x] `Pulse.swift`에서 `PulseTargetBinding`, `binding`, package init을 지우고 `MotionPlanTests:74-86` binding 테스트를 지워요(D-5) — 확인: 완료 조건 종료 코드 0. `Pulse`의 `==` · `hash`는 합성된 구현을 써요 (`1eda911`)
-- [x] PulseCore에 남은 `package` 선언을 Adapter SPI만 남도록 정리해요(D-4) — 확인: `package` 선언 121개 → 32개(`grep -c` 합계), `sh Scripts/check-core-imports.sh && swift build && swift test` 종료 코드 0. PulseTests가 읽는 테스트용 SPI는 D-13대로 남겼어요(사용자 확인 대기) (`1eda911`)
+- [x] PulseCore에 남은 `package` 선언을 Adapter SPI만 남도록 정리해요(D-4) — 확인: `package` 선언 121개 → 32개(`grep -c` 합계), `sh Scripts/check-core-imports.sh && swift build && swift test` 종료 코드 0. PulseTests가 읽는 테스트용 SPI는 D-13대로 남겼어요(2026-12-04 사용자 확인) (`1eda911`)
+- [x] `Pulse.makeSchedule()` · `Timeline.makeSchedule()`을 public으로 되돌려요(Q12) — 확인: 실패 저장소 밖 임시 패키지(`.package(path:)`로 Pulse 의존)의 `swift build` 종료 코드 1("'makeSchedule' is inaccessible due to 'package' protection level") → 통과 종료 코드 0, `sh Scripts/check-core-imports.sh && swift test` 종료 코드 0 (`87ea06d`)
 
 ### 6. 데모 정리 (R11)
 
@@ -387,9 +389,11 @@ PulseCore Preset       바뀌지 않음
 
 눈 확인: Simulator에서 Timeline Preview 제목이 16pt 아래에서 올라오고, Spike 다섯 시나리오 화면이 Pulse API로 재생돼요
 
-- [ ] 검사 먼저: 위 grep 조건이 지금 종료 코드 1이에요
-- [ ] scheme에서 `PULSE_RUNTIME`을 지우고 제목 translateY를 8에서 16으로 되돌려요
-- [ ] `SpikeScenarioViews` 다섯 시나리오를 Pulse API로 옮기고 `SpikeEngine` · `SpikeLog`를 지워요(Q7)
+눈 확인 결과(2026-12-04, iPhone 16 Pro Max · iOS 18.3 Simulator, Debug, `simctl io recordVideo`): Timeline Preview Push에서 제목이 처음 보인 프레임은 쉬는 위치보다 약 14pt 아래의 흐린 상태였고, 약 12프레임 동안 올라오며 밝아졌어요(시작값 16pt, 3배 해상도 녹화에서 42px 차이). Spike 다섯 시나리오(Push, Zoom 전환, Sheet, Tab 전환, 조건부 삽입) 모두 원점 전 프레임은 `t=armed`로 콘텐츠가 보이지 않았고, 원점 뒤 프레임마다 t가 약 17ms씩 늘며 제목 → 카드 → Stagger 순서로 재생됐어요. 다섯 녹화의 마지막 프레임은 모두 `t=1120`(시간표 길이 1.12초)이고 모든 요소가 보였어요. Push의 Replay는 모든 요소를 시작 상태로 되돌린 뒤 tap+44ms에 t=0으로 다시 재생했어요.
+
+- [x] 검사 먼저: 위 grep 조건이 지금 종료 코드 1이에요 — 확인: 실패 `87ea06d`에서 `! git grep -q -e PULSE_RUNTIME -e SpikeEngine -- Demo` 종료 코드 1(`PulseDemo.xcscheme:55`, `SpikeEngine.swift:2`) → 통과 종료 코드 0 (`62bbd68`)
+- [x] scheme에서 `PULSE_RUNTIME`을 지우고 제목 translateY를 8에서 16으로 되돌려요 — 확인: 완료 조건 grep 종료 코드 0, 데모 `xcodebuild … -configuration Debug build`와 `-configuration Release build` 종료 코드 0, 눈 확인(위) (`62bbd68`)
+- [x] `SpikeScenarioViews` 다섯 시나리오를 Pulse API로 옮기고 `SpikeEngine` · `SpikeLog`를 지워요(Q7) — 확인: 두 파일 삭제, 데모 Debug · Release 빌드 종료 코드 0, 눈 확인(위) (`62bbd68`)
 
 ### 7. 문서 (R12)
 
@@ -483,20 +487,25 @@ PulseCore Preset       바뀌지 않음
 | 출력 | `PlaybackDefinitionSnapshot.swift:37:10: error: enum case in a package enum uses an internal type` (`:38:10`도 같아요) | 실행 출력 |
 | 출력 | `SpringContractTests.swift:11:21: error: cannot find 'SpringCurve' in scope` | 실행 출력 |
 | 출력 | `PulseTargetAdapterTests.swift:112:26: error: 'required' is inaccessible due to 'internal' protection level` (`targets`도 같아요) | 실행 출력 |
-| 확인 | `public extension` 안의 `makeSchedule()`은 `package`를 지우면 오류 없이 public이 돼서 `package`로 되돌렸어요 | `git grep -n "func makeSchedule" fa95f6e^ -- Sources`(P1 전에는 public) |
+| 확인 | `public extension` 안의 `makeSchedule()`은 `package`를 지우면 오류 없이 public이 돼서 `package`로 되돌렸어요(이후 Q12로 public, `87ea06d`) | `git grep -n "func makeSchedule" fa95f6e^ -- Sources`(P1 전에는 public) |
 
 ## 진행과 이력
 
-### 구현 기록 (`1eda911`, 2026-12-04)
+### 구현 기록 (`62bbd68`, 2026-12-04)
 
-기준: main `fa95f6e` → `feat/core-v3-rebuild` `1eda911`. 5단계까지예요.
+기준: main `fa95f6e` → `feat/core-v3-rebuild` `62bbd68`. 6단계까지예요.
 
-![Pulse Core v3 다시 짓기 구현 (5단계까지)](images/core-v3-rebuild-arch.svg)
+![Pulse Core v3 다시 짓기 구현 (6단계까지)](images/core-v3-rebuild-arch.svg)
 
 ```text
 범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
 
 데모 · 스크립트        ~ check-core-imports.sh  Sources/ 금지 문자열 9개 검사 추가
+                       ~ SpikeScenarioViews  다섯 시나리오를 Timeline.play()로 · tap+ / t 계측 문자열 · [-Push · 현재 런타임 비교 · 원점 규칙 A/B 선택-]
+                       + SpikeTapClock  탭 시각 · tap+ 기준점 (기존 파일 안)
+                       ~ TimelinePreviewView  제목 translateY 8 → 16
+                       ~ PulseDemo.xcscheme  [-PULSE_RUNTIME=v2-]
+                       - SpikeEngine · SpikeLog  [-SpikePlan · SpikeSegment · SpikePlayback · SpikeOriginRule-] · [-SpikeEasing · CubicBezier 복제 · SpikeTargetModifier · os 로그-]
 테스트                 + EvaluatorTests.swift  Bezier 4토큰 × 101점, Spring 정착, sample 7개
                        + SpringContractTests.swift  SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)
                        + OriginRuleTests.swift  Fixture 6개 원점 · required · 2ms 묶기
@@ -527,7 +536,7 @@ PulseCore Evaluator    + MotionPlan+Sample  sample(_:at:) · sample(at:) · sett
 PulseCore Compiler     ~ PlaybackPlanCompiler  MotionPlan 직접 출력 · (시작, 선언 순서) 정렬
                        ~ MotionPlan  orderedSegments · isOrdered · [-init(_ compiledPlan:)-]
                        ~ TimelineConflictValidator  (Target, Segment) 입력 · 비교 횟수 지표 유지
-                       ~ PulseSchedule · TimelineSchedule  MotionPlan에서 만듦 · 오류 변환 그대로
+                       ~ PulseSchedule · TimelineSchedule  MotionPlan에서 만듦 · 오류 변환 그대로 · makeSchedule() public으로 되돌림(Q12)
                        + Duration+TimeInterval  init(validatedTimeInterval:) · timeInterval
                        ~ MotionValidator · MotionDurationResolver  package → internal (D-4)
                        ~ PlaybackDefinitionSnapshot  case 값 타입은 package · 그 멤버는 internal (D-13)
@@ -547,7 +556,7 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 | PulseCore: Preset | — | `Sources/PulseCore/Preset/AnimateTransition.swift` | — |
 | Pulse: SwiftUI Adapter | — | `Sources/Pulse/SwiftUI/Easing+SwiftUI.swift`, `Sources/Pulse/SwiftUI/Pulse+SwiftUI.swift`, `Sources/Pulse/SwiftUI/Timeline+SwiftUI.swift`, `Sources/Pulse/SwiftUI/PulseTarget.swift`, `Sources/Pulse/SwiftUI/View+PulseTarget.swift`, `Sources/Pulse/SwiftUI/SwiftUITargetRegistry.swift`, `Sources/Pulse/SwiftUI/SwiftUITargetStore.swift` | `Sources/Pulse/SwiftUI/MotionPlaybackSession.swift`, `Sources/Pulse/SwiftUI/PulsePlayer.swift`, `Sources/Pulse/SwiftUI/PulseInitialPresentationBarrier.swift`, `Sources/Pulse/SwiftUI/SwiftUIPresentationGate.swift`, `Sources/Pulse/SwiftUI/SwiftUIFrameBoundaryProvider.swift`, `Sources/Pulse/SwiftUI/TargetMountToken.swift`, `Sources/Pulse/SwiftUI/SwiftUIRenderer.swift` |
 | Pulse: Runtime | — | — | `Sources/Pulse/Runtime/PlaybackClock.swift`, `Sources/Pulse/Runtime/PlaybackReadiness.swift`, `Sources/Pulse/Runtime/PlaybackRuntimeMode.swift`, `Sources/Pulse/Runtime/PlaybackRuntimeV2.swift`, `Sources/Pulse/Runtime/PlaybackScheduler.swift`, `Sources/Pulse/Runtime/PlaybackSchedulerHandle.swift`, `Sources/Pulse/Runtime/PlaybackSession.swift`, `Sources/Pulse/Runtime/PlaybackSessionID.swift`, `Sources/Pulse/Runtime/PlaybackSessionRegistry.swift`, `Sources/Pulse/Runtime/ResolvedBindings.swift`, `Sources/Pulse/Runtime/SystemPlaybackClock.swift`, `Sources/Pulse/Runtime/TargetBindingResolver.swift`, `Sources/Pulse/Runtime/TargetBindingSnapshot.swift`, `Sources/Pulse/Runtime/TargetLease.swift`, `Sources/Pulse/PlaybackRuntime.swift` |
-| 데모 · 스크립트 | — | `Scripts/check-core-imports.sh` | — |
+| 데모 · 스크립트 | — | `Scripts/check-core-imports.sh`, `Demo/PulseDemo/PulseDemo.xcodeproj/xcshareddata/xcschemes/PulseDemo.xcscheme`, `Demo/PulseDemo/PulseDemo/Spike/SpikeScenarioViews.swift`, `Demo/PulseDemo/PulseDemo/View/TimelinePreviewView.swift` | `Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift`, `Demo/PulseDemo/PulseDemo/Spike/SpikeLog.swift` |
 | 테스트 | `Tests/PulseCoreTests/EvaluatorTests.swift`, `Tests/PulseCoreTests/OriginRuleTests.swift`, `Tests/PulseCoreTests/PlaybackCoordinatorTests.swift`, `Tests/PulseCoreTests/PulsePlaybackTests.swift`, `Tests/PulseTests/SpringContractTests.swift`, `Tests/PulseTests/PulseTargetAdapterTests.swift` | `Tests/PulseCoreTests/MotionPlanTests.swift`, `Tests/PulseCoreTests/PlaybackPlanCompilerTests.swift`, `Tests/PulseCoreTests/TimelineConflictValidatorTests.swift`, `Tests/PulseTests/PulseTargetTests.swift`, `Tests/PulseTests/PulseTests.swift`, `Tests/PulseTests/RuntimeContractTests.swift`, `Tests/PulseTests/PublicDSLCompileTests.swift` | `Tests/PulseTests/PresentationGateTests.swift`, `Tests/PulseTests/TestFrameBoundaryProvider.swift`, `Tests/PulseTests/RuntimeBaselineTests.swift`, `Tests/PulseTests/RuntimeV2IntegrationTests.swift`, `Tests/PulseTests/PlaybackSessionRegistryTests.swift`, `Tests/PulseTests/PlaybackSchedulerTests.swift`, `Tests/PulseTests/TestPlaybackClock.swift`, `Tests/PulseTests/TargetBindingResolverTests.swift`, `Tests/PulseTests/SwiftUIRendererTests.swift`, `Tests/PulseTests/TimelinePlaybackTests.swift` |
 
 계획 밖 변경:
@@ -562,7 +571,9 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 - 연동한 것: SwiftUI `TimelineView(.animation(paused:))`(Target마다 하나, `SwiftUITargetStore.isFrameDriving`이 paused를 정해요), SwiftUI `Spring(duration:bounce:)`(테스트에서만 대조). PulseCore는 SwiftUI · Observation을 import하지 않아요. `PlaybackCoordinator` 공용 인스턴스는 `SwiftUITargetRegistry.shared.coordinator`예요
 - 검증(4단계): `sh Scripts/check-core-imports.sh && swift build && swift test` 종료 코드 0(PulseTests 28개 · PulseCoreTests 66개). 데모 `xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Debug -destination 'platform=iOS Simulator,id=<iPhone 16 Pro Max 기기 id>' CODE_SIGNING_ALLOWED=NO build` 종료 코드 0, 같은 명령의 `-configuration Release` 종료 코드 0. 이 기기의 iPhone 16 Pro Max Simulator는 iOS 18.3뿐이라 `OS=26.0` 대신 기기 id로 지정했어요
 - 검증(5단계): `! git grep -q -e CompiledPlaybackPlan -e PulseTargetBinding -- Sources Tests && swift test` 종료 코드 0(PulseTests 28개 · PulseCoreTests 65개), `sh Scripts/check-core-imports.sh` 종료 코드 0, `swift build`(Benchmarks 포함) 종료 코드 0. 5단계는 Pulse 모듈과 데모를 고치지 않아 데모 빌드는 다시 돌리지 않았어요
-- 안과 달라진 점: `MotionValues.value(of:)`를 더했어요(1단계에 package로 더했고, 5단계에서 internal로 바꿨어요. Spring 이어받기용). `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요. `PulsePlayback`은 `onStateChange` 콜백으로 상태 변화를 알려요(D-10). `OriginRule`은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요). `PlaybackCoordinator`에 테스트 확인용 `playbackCount`(슬롯을 가진 재생 수, 5단계부터 internal)를 더했고, `start`는 `rule:`을 받아요(기본값 `OriginRule()`). 공용 인스턴스는 `SwiftUITargetRegistry`가 들어요(4단계). 4단계 Adapter의 동작: 컴파일할 수 없는 선언은 `assertionFailure` 뒤 이미 cancelled인 `PulsePlayback`을 돌려줘요. `PulseTarget.values` 비관찰, `cancel()`은 그 Target만, `isPlaying`은 armed · running, 마운트 없는 `play()`는 armed 유지예요(D-11). `PulseTargetTests`는 단계에 적은 준비 장벽 테스트 3개와 :232 말고도, 프레임 없이 시간이 흐르던 런타임에 기대던 재생 테스트 2개를 슬롯 기준으로 고치고 "생명주기가 끝난 Target" 테스트 1개를 지웠어요(새 Adapter는 화면 프레임이 있어야 시간이 흘러요). 그 Target ID로 마운트된 View가 모두 사라지면(`onDisappear`) 슬롯을 비워요. 상태 변화 반영은 `Task { @MainActor in }`로 다음 런루프에 해요. 5단계: `MotionPlan`에 `orderedSegments` · `isOrdered(_:before:)`(internal)를 더해 Compiler 정렬 · `TimelineSchedule` 투영 · 테스트가 같은 순서 규칙을 써요. `MotionPlanTests`의 기존 실행 계획 비교 테스트는 `orderedSegments` 순서 테스트로 바꿨어요(PulseCoreTests 66 → 65개는 binding 테스트 삭제분이에요). `package` 정리는 D-4 항목이라 5단계 `대상:`에 적지 않은 파일의 접근 수준도 바꿨어요(동작 변경 없음): Compiler의 `MotionValidator` · `MotionDurationResolver` · `PlaybackDefinitionSnapshot`, Evaluator · Playback · Description · Preset 파일. 테스트용 SPI는 D-13대로 남겼어요(사용자 확인 대기)
+- 검증(Q12): 저장소 밖 임시 패키지(scratchpad, `.package(path:)`로 Pulse를 의존)에서 `pulse.makeSchedule()` · `timeline.makeSchedule()`을 부르면 `87ea06d` 전에는 `swift build` 종료 코드 1("'makeSchedule' is inaccessible due to 'package' protection level"), 뒤에는 종료 코드 0이고 실행 결과 `0.2 0.5`예요. 같은 패키지 안의 테스트는 `package`도 볼 수 있어 PublicDSLCompileTests로는 확인할 수 없었어요. `sh Scripts/check-core-imports.sh && swift test` 종료 코드 0(PulseTests 28개 · PulseCoreTests 65개)
+- 검증(6단계): `! git grep -q -e PULSE_RUNTIME -e SpikeEngine -- Demo` 종료 코드 0, 데모 `xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Debug -destination 'platform=iOS Simulator,id=<iPhone 16 Pro Max 기기 id>' CODE_SIGNING_ALLOWED=NO build` 종료 코드 0, 같은 명령의 `-configuration Release` 종료 코드 0
+- 안과 달라진 점: `MotionValues.value(of:)`를 더했어요(1단계에 package로 더했고, 5단계에서 internal로 바꿨어요. Spring 이어받기용). `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요. `PulsePlayback`은 `onStateChange` 콜백으로 상태 변화를 알려요(D-10). `OriginRule`은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요). `PlaybackCoordinator`에 테스트 확인용 `playbackCount`(슬롯을 가진 재생 수, 5단계부터 internal)를 더했고, `start`는 `rule:`을 받아요(기본값 `OriginRule()`). 공용 인스턴스는 `SwiftUITargetRegistry`가 들어요(4단계). 4단계 Adapter의 동작: 컴파일할 수 없는 선언은 `assertionFailure` 뒤 이미 cancelled인 `PulsePlayback`을 돌려줘요. `PulseTarget.values` 비관찰, `cancel()`은 그 Target만, `isPlaying`은 armed · running, 마운트 없는 `play()`는 armed 유지예요(D-11). `PulseTargetTests`는 단계에 적은 준비 장벽 테스트 3개와 :232 말고도, 프레임 없이 시간이 흐르던 런타임에 기대던 재생 테스트 2개를 슬롯 기준으로 고치고 "생명주기가 끝난 Target" 테스트 1개를 지웠어요(새 Adapter는 화면 프레임이 있어야 시간이 흘러요). 그 Target ID로 마운트된 View가 모두 사라지면(`onDisappear`) 슬롯을 비워요. 상태 변화 반영은 `Task { @MainActor in }`로 다음 런루프에 해요. 5단계: `MotionPlan`에 `orderedSegments` · `isOrdered(_:before:)`(internal)를 더해 Compiler 정렬 · `TimelineSchedule` 투영 · 테스트가 같은 순서 규칙을 써요. `MotionPlanTests`의 기존 실행 계획 비교 테스트는 `orderedSegments` 순서 테스트로 바꿨어요(PulseCoreTests 66 → 65개는 binding 테스트 삭제분이에요). `package` 정리는 D-4 항목이라 5단계 `대상:`에 적지 않은 파일의 접근 수준도 바꿨어요(동작 변경 없음): Compiler의 `MotionValidator` · `MotionDurationResolver` · `PlaybackDefinitionSnapshot`, Evaluator · Playback · Description · Preset 파일. 테스트용 SPI는 D-13대로 남겼어요(2026-12-04 사용자 확인). Q12 답에 따라 6단계 전에 `PulseSchedule.swift` · `TimelineSchedule.swift`의 `makeSchedule()`을 public으로 되돌렸어요(`87ea06d`). 6단계: Spike 화면의 노란 계측 문자열(`tap+… t=…`)은 SpikeTools README의 녹화 분석이 읽으므로 남겼어요. t는 공개 API만으로 `progress × makeSchedule().totalDuration`을 계산하고, 문자열을 그리는 `TimelineView(.animation)`은 Spike 화면이 떠 있는 동안 멈추지 않아요(`PulsePlayback`은 관찰할 수 없어요, D-10). 원점 규칙 A/B 선택과 "Push · 현재 런타임" 비교 화면은 런타임이 하나뿐이라 지웠어요. `SpikeLog`를 지워서 SpikeTools README의 "로그" 절(`Pulse.Spike` 로그)은 더 맞지 않아요. SpikeTools README는 6단계 · 7단계 모두 대상이 아니어서 고칠지는 Q13에서 정해요
 
 ### 진행 기록
 
@@ -577,6 +588,8 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 - 2026-12-04: 3단계 완료(`c6dfdb4`). 새 재생이 슬롯을 가져가면 이전 재생의 `release(_:)`를 불러 그 Target만 놓게 했어요. `PulsePlayback.swift`는 고치지 않았어요. 구현 그림은 왼쪽 화살표 라벨이 겹쳐서 테스트 → 코드 화살표 3개와 `Easing+SwiftUI → Easing` 라벨을 뺐어요.
 - 2026-12-04: 4단계 완료(`3720d9b`). Sources 22개 파일(2,311줄)과 런타임 테스트 10개 파일을 지웠어요. `PulseTargetTests` 13개 중 준비 장벽 테스트는 3개였어요. `@Test` 수와 `swift test` 실행 수가 94개로 같아져서 "`@Test` 127개와 실행 결과 119개의 차이" 행을 지웠어요. gp-review(opus) 검토: 어긋남 4 · 애매 9 · 대조 못 함 6. 어긋남 4건(테스트 수 9 → 8, 금지 문자열 20줄 · 8개 파일, Store의 `mountCount`, 검증 명령 destination)과 애매 7건(D-11 · D-12 추가, 그림 화살표 2개, 계획 밖 표 행을 안과 달라진 점으로, 낡은 확인 못 한 것 행, 눈 확인 한계, Fixture 주석 `3552019`)을 반영했어요. 완료 조건의 데모 빌드 근거가 검증 줄에만 있는 점과 `hiddenTargetDrawsTransparentFirstBody`가 Store 값으로 간접 확인한다는 점은 그대로 뒀어요. `Motion+SwiftUI`의 공개 멤버는 `Motion.swiftUIAnimation`, `MotionValues+SwiftUI`는 `View.motionValues(_:)` 하나예요. Simulator 눈 확인은 임시 qa-kit 작업공간(scratchpad, 저장소 밖)의 터치 입력과 `simctl io recordVideo`로 했어요.
 - 2026-12-04: 5단계 완료(`1eda911`). Compiler가 `MotionPlan`을 직접 출력하고 `CompiledPlaybackPlan.swift`를 지웠어요. `package`를 모두 지운 뒤 `swift build --build-tests` 오류를 따라 필요한 선언만 되살렸어요. 이때 `public extension` 안의 `makeSchedule()`은 `package`를 지우면 public이 되는 것을 확인해 `package`로 되돌렸어요(공개 API는 그대로예요). PulseTests가 읽는 테스트용 SPI는 남기고 D-13으로 적었어요. gp-review(opus) 검토: 어긋남 5 · 애매 3 · 대조 못 함 3. 어긋남 5건(`frame` · `release` 접근 수준, 그림의 `PlaybackDefinitionSnapshot`, 안과 달라진 점의 접근 수준, `makeSchedule()`을 D-13에서 빼고 Q12로, 우회 표의 "Adapter SPI만")과 애매 3건(D-13을 사용자 확인 대기로, 계획 밖 변경 표 2행, 근거 5)을 반영했어요.
+- 2026-12-04: 사용자가 "네, 추천대로 하고 다음 단계 진행해줘"로 Q12(public으로 되돌리기)와 D-13을 정했어요. Q12는 `87ea06d`로 반영했어요.
+- 2026-12-04: 6단계 완료(`62bbd68`). Simulator 눈 확인은 임시 qa-kit 작업공간(scratchpad, 저장소 밖)의 탭 입력과 `simctl io recordVideo`로 했어요. 녹화 프레임은 ffmpeg로 잘라 보고, 제목 위치는 3배 해상도 크롭을 비교해 쟀어요. gp-review(opus) 검토: 어긋남 3 · 애매 5 · 대조 못 함 4. 어긋남 3건(`SpikeTapClock` 추가 상자, SpikeTools README 후속 일을 Q13으로, 5단계에 Q12 항목 추가)과 애매 4건(근거 5 확인 행, 삭제 상자 타입 목록, 확인 못 한 것의 확인 방법 2곳, `makeSchedule()` 화살표)을 반영했고, 범위 밖 지적인 ④ 카드의 "Q3 답 전"도 고쳤어요.
 
 ### 버전 히스토리
 
@@ -589,3 +602,4 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 | 2026-12-04 | 3단계(PlaybackCoordinator) 완료 반영. 구현 기록 그림 · 파일 표에 Coordinator 추가 |
 | 2026-12-04 | 4단계(SwiftUI Adapter 교체 · 기존 런타임 삭제) 완료 반영. 확인 못 한 것 4건 해소, 구현 기록에 삭제 상자 추가, D-11 · D-12 추가 |
 | 2026-12-04 | 5단계(Core 한 표현 정리) 완료 반영. 구현 기록에 Compiler · Preset 레이어와 `CompiledPlaybackPlan` 삭제 상자 추가, D-13 · Q12 · 근거 5 추가, 모듈 경계 설명을 남은 SPI 기준으로 고침 |
+| 2026-12-04 | Q12 답(public으로 되돌림) · D-13 사용자 확인 반영. 6단계(데모 정리) 완료 반영, 구현 기록에 데모 상자 추가 |
