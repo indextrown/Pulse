@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `feat/core-v3-rebuild` (main `fa95f6e`에서 땀)
-- 상태: 구현 중 (단계 1/8, `7cd53e8`, 2026-12-04)
+- 상태: 구현 중 (단계 2/8, `2e9c5bb`, 2026-12-04)
 - 작성일: 2026-12-03
 - 출처: 사용자 요청(2026-12-03) "이거 구현하다가 말았는데 pr 머지하고 다시 방향성 찾아줄래? 전체로그보면 막 우회하는 코드들도 많고 그런데 다시 다 뜯어고쳐도 괜찮으니 기획을 다시하고 docs 에 기획만들자" · 이전 방향 문서 `docs/core-v3-tech-spec.html`
 - 같은 내용: `tech-spec.html` · https://claude.ai/artifact/AFSzxEsUCeCQfaDxNcFt7H
@@ -254,10 +254,12 @@ PulseCore Preset       바뀌지 않음
 | --- | --- | --- |
 | `state` | public | armed · running · paused · finished · cancelled |
 | `progress` | public | min(elapsed / duration, 1) |
-| `pause()` · `resume()` | public | 프레임 공급을 끄고 켜요. 멈춘 시간은 더하지 않아요 |
-| `seek(to:)` | public | elapsed = progress × duration. 원점 전이면 보관했다가 원점에서 적용해요 |
+| `pause()` · `resume()` | public | armed · running에서 멈추고 멈췄던 상태로 돌아가요. 멈춘 시간은 더하지 않아요 |
+| `seek(to:)` | public | elapsed = progress × duration. 원점 전이면 보관했다가 원점에서 적용해요. finished · cancelled에서는 무시해요 |
 | `cancel()` | public | cancelled로 바꾸고 마지막 샘플을 restingValues로 남겨요 |
-| `frame(target:timestamp:)` · `values(for:frame:)` | package | Adapter가 프레임마다 불러요 |
+| `frame(target:timestamp:)` · `values(for:frame:)` | package | Adapter가 프레임마다 불러요. 원점 전 `frame`은 `nil`이에요 |
+| `release(_:)` | package | Target을 빼요. 원점 전이면 required에서도 빠지고, 모두 빠지면 cancelled예요 |
+| `onStateChange` · `isFrameDriving` | package | 상태가 바뀔 때 부르는 콜백과 프레임 공급 여부예요. Adapter가 body 밖으로 미뤄 관찰 값을 갱신해요(D-10) |
 
 **소유권(R6)**: `PlaybackCoordinator`는 MainActor에 격리된 객체 하나예요. `start(_:mounted:)`가 Plan의 모든 Target 슬롯을 새 `PulsePlayback`으로 바꾸고, Adapter는 프레임마다 `owner(of:)`를 물어요. 오래된 재생이 값을 쓰는 경로 자체가 없어서 Generation · Lease 검사가 필요 없어요.
 
@@ -278,6 +280,7 @@ PulseCore Preset       바뀌지 않음
 | D-7 | Compiler는 `MotionPlan`만 출력하고, `PulseSchedule` · `TimelineSchedule`은 MotionPlan에서 만든 공개 결과로 남겨요. `CompiledPlaybackPlan`만 지워요 | (채택) README의 시간표 기능, 오류 계약 테스트(`RuntimeContractTests`), Benchmarks가 그대로 돌아요. / 삭제(v3 17절): 오류 계약을 다른 공개 진입점으로 옮겨야 해요 | 사용자 · 2026-12-03(Q6 답) | R10, 5단계 |
 | D-8 | 제거 확인은 `Scripts/check-core-imports.sh`를 늘려 `Sources/` 전체 금지 문자열 검사를 더해요 | (추천) 검증 명령이 하나로 유지돼요. / 새 스크립트: 이름은 맞지만 검증 명령이 늘어나요 | 사용자 · 2026-12-03(승인 때 추천 채택) | R9, 4단계 |
 | D-9 | Spring 정착 시간은 실제 곡선 기준(끝값과의 차이가 계속 0.001 아래인 첫 시각)으로 계산하고, SwiftUI 대조는 "정착 시간 뒤 SwiftUI 곡선이 0.001 안에 머묾 · 정착 시간 ≤ SwiftUI `settlingDuration`"으로 검사해요 | (채택) 곡선은 6토큰 모두 SwiftUI와 1e-3 안으로 같지만, SwiftUI `settlingDuration`은 실제 곡선보다 길어서(medium 0.616 vs 실측 0.484초) ±10% 조건이 반동 토큰에서 성립하지 않아요. / SwiftUI 값 따르기: 수식 원문이 없어 역으로 맞춘 근사식이 필요하고 멈춘 뒤에도 최대 약 0.2초 프레임을 더 돌려요 | 사용자 · 2026-12-04 | R2, 1단계, SpringContractTests |
+| D-10 | `PulsePlayback`은 관찰 가능 타입이 아니라 `onStateChange` 콜백과 `isFrameDriving`을 package로 내놓고, SwiftUI 관찰 값은 Adapter가 가져요 | (채택) PulseCore import 검사가 `Observation`을 막아요(`Scripts/check-core-imports.sh`), 그래서 `@Observable`을 Core에 둘 수 없어요. / Adapter에서 프레임마다 상태 폴링: body 안에서 관찰 값을 바꾸게 돼 v3 14절 제약과 어긋나요 | 메인 · 2026-12-04(2단계 구현) | 2 · 4단계, 데이터 · API 설계 |
 
 ### 질문
 
@@ -321,10 +324,10 @@ PulseCore Preset       바뀌지 않음
 
 완료 조건: `swift test --filter "OriginRuleTests|PulsePlaybackTests"` 종료 코드 0
 
-- [ ] 검사 먼저: v3 18절 Fixture 6개(원점 Push 58.8, Zoom 226.0, Sheet 275.7, Tab 84.1, 조건부 삽입 186.3, 상한 300)와 pause 시간 미반영, 원점 전 seek, 33.3ms 상한, 원점 전 언마운트 테스트를 추가해요. 지금은 실패해야 해요
-- [ ] 상수 5개를 기본값으로 둔 `OriginRule` 값 타입을 더해요
-- [ ] `PulsePlayback`에 상태 5개, 프레임 입력(package), pause · resume · seek · progress · cancel을 더해요. 모양은 Q5 답을 따라요
-- [ ] Target 놓기(release)와 모든 Target을 잃으면 cancelled가 되는 동작도 이 단계에서 넣어요. 3단계가 `PulsePlayback.swift`를 다시 고치지 않게 하려는 거예요
+- [x] 검사 먼저: v3 18절 Fixture 6개(원점 Push 58.8, Zoom 226.0, Sheet 275.7, Tab 84.1, 조건부 삽입 186.3, 상한 300)와 pause 시간 미반영, 원점 전 seek, 33.3ms 상한, 원점 전 언마운트 테스트를 추가해요. 지금은 실패해야 해요 — 확인: 실패 `swift test --filter "OriginRuleTests|PulsePlaybackTests"` 종료 코드 1(`PulsePlayback` 없음) → 통과 종료 코드 0, 16개 (`2e9c5bb`)
+- [x] 상수 5개를 기본값으로 둔 `OriginRule` 값 타입을 더해요 — 확인: `swift test --filter "OriginRuleTests|PulsePlaybackTests"` 종료 코드 0(`defaultConstants`) (`2e9c5bb`)
+- [x] `PulsePlayback`에 상태 5개, 프레임 입력(package), pause · resume · seek · progress · cancel을 더해요. 모양은 Q5 답을 따라요 — 확인: `swift test --filter "OriginRuleTests|PulsePlaybackTests"` 종료 코드 0 (`2e9c5bb`)
+- [x] Target 놓기(release)와 모든 Target을 잃으면 cancelled가 되는 동작도 이 단계에서 넣어요. 3단계가 `PulsePlayback.swift`를 다시 고치지 않게 하려는 거예요 — 확인: `swift test --filter "OriginRuleTests|PulsePlaybackTests"` 종료 코드 0(`releasingAllTargetsCancels`, `releasedTargetLeavesRequired`) (`2e9c5bb`)
 
 ### 3. PlaybackCoordinator (R6)
 
@@ -470,11 +473,11 @@ PulseCore Preset       바뀌지 않음
 
 ## 진행과 이력
 
-### 구현 기록 (`7cd53e8`, 2026-12-04)
+### 구현 기록 (`2e9c5bb`, 2026-12-04)
 
-기준: main `fa95f6e` → `feat/core-v3-rebuild` `7cd53e8`. 1단계까지예요.
+기준: main `fa95f6e` → `feat/core-v3-rebuild` `2e9c5bb`. 2단계까지예요.
 
-![Pulse Core v3 다시 짓기 구현 (1단계까지)](images/core-v3-rebuild-arch.svg)
+![Pulse Core v3 다시 짓기 구현 (2단계까지)](images/core-v3-rebuild-arch.svg)
 
 ```text
 범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
@@ -482,9 +485,13 @@ PulseCore Preset       바뀌지 않음
 데모 · 스크립트        바뀌지 않음
 테스트                 + EvaluatorTests.swift  Bezier 4토큰 × 101점, Spring 정착, sample 7개
                        + SpringContractTests.swift  SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)
+                       + OriginRuleTests.swift  Fixture 6개 원점 · required · 2ms 묶기
+                       + PulsePlaybackTests.swift  pause · seek · 1/30초 상한 · finished · cancel
 Pulse SwiftUI Adapter  ~ Easing+SwiftUI  제어점 · bounce를 Core에서 읽음 · [-swiftUIBounce-]
 Pulse Runtime          바뀌지 않음
-PulseCore Playback     바뀌지 않음
+PulseCore Playback     + PulsePlayback  armed · running · paused · finished · cancelled · frame · values · release · onStateChange
+                       + OriginRule  25ms × 2 · 250ms · 1/30초 · 2ms
+                       - Playback/.gitkeep  [-빈 폴더 표시-]
 PulseCore Evaluator    + MotionPlan+Sample  sample(_:at:) · sample(at:) · settleDuration · Spring 잔여 진동 이어받기(Q2)
                        + CubicBezier  Newton 8회 + 이분법 1e-6
                        + SpringCurve  ω₀ = 2π/duration, ζ = 1 − bounce · settlingTime(ε 0.001)
@@ -493,23 +500,28 @@ PulseCore Description  ~ Easing  Bezier.controlPoints · Spring.bounce (package)
                        ~ MotionValues  interpolating(_:progress:) · value(of:)
 PulseCore Preset       바뀌지 않음
 
-흐름: EvaluatorTests.swift → MotionPlan+Sample(sample), SpringContractTests.swift → SpringCurve(대조), MotionPlan+Sample → MotionPlan(tracks), MotionPlan+Sample → CubicBezier(y(x)), MotionPlan+Sample → SpringCurve(x(t)), MotionPlan+Sample → MotionValues(보간), Easing+SwiftUI → Easing(수치)
+흐름: EvaluatorTests.swift → MotionPlan+Sample(sample), SpringContractTests.swift → SpringCurve(대조), MotionPlan+Sample → MotionPlan(tracks), MotionPlan+Sample → CubicBezier(y(x)), MotionPlan+Sample → SpringCurve(x(t)), MotionPlan+Sample → MotionValues(보간), Easing+SwiftUI → Easing(수치), OriginRuleTests.swift → PulsePlayback(Fixture 프레임), PulsePlayback → OriginRule(원점 판정), PulsePlayback → MotionPlan+Sample(sample)
 ```
 
 | 레이어 | 추가 | 변경 | 삭제 |
 | --- | --- | --- | --- |
+| PulseCore: Playback | `Sources/PulseCore/Playback/OriginRule.swift`, `Sources/PulseCore/Playback/PulsePlayback.swift` | — | `Sources/PulseCore/Playback/.gitkeep` |
 | PulseCore: Evaluator | `Sources/PulseCore/Evaluator/CubicBezier.swift`, `Sources/PulseCore/Evaluator/SpringCurve.swift`, `Sources/PulseCore/Evaluator/MotionPlan+Sample.swift` | — | — |
 | PulseCore: Description | — | `Sources/PulseCore/Description/Easing.swift`, `Sources/PulseCore/Description/Motion.swift` | — |
 | Pulse: SwiftUI Adapter | — | `Sources/Pulse/SwiftUI/Easing+SwiftUI.swift` | — |
-| 테스트 | `Tests/PulseCoreTests/EvaluatorTests.swift`, `Tests/PulseTests/SpringContractTests.swift` | — | — |
-| 데모 · 스크립트, Pulse: Runtime, PulseCore: Playback · Compiler · Preset | 바뀌지 않음 | | |
+| 테스트 | `Tests/PulseCoreTests/EvaluatorTests.swift`, `Tests/PulseCoreTests/OriginRuleTests.swift`, `Tests/PulseCoreTests/PulsePlaybackTests.swift`, `Tests/PulseTests/SpringContractTests.swift` | — | — |
+| 데모 · 스크립트, Pulse: Runtime, PulseCore: Compiler · Preset | 바뀌지 않음 | | |
 
-계획 밖 변경: 없음.
+계획 밖 변경:
 
-- 바꾸지 않고 쓴 타입: `MotionPlan`(tracks · Segment), `Duration.timeInterval`(`CompiledPlaybackPlan.swift:57`, 5단계에서 옮겨요)
-- 연동한 것: SwiftUI `Spring(duration:bounce:)` — 테스트에서만 대조해요. PulseCore는 SwiftUI를 import하지 않아요
-- 검증: `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseTests 89개 · PulseCoreTests 45개), `sh Scripts/check-core-imports.sh` 종료 코드 0. 데모 `xcodebuild`는 하지 않음(1단계는 데모를 건드리지 않아요)
-- 안과 달라진 점: `MotionValues.value(of:)`(package)를 더했어요. Spring 이어받기(Q2)에서 Property 종류별 지금 값을 읽으려고요. `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요
+| 파일 | 이유 | 결정 번호 |
+| --- | --- | --- |
+| `Sources/PulseCore/Playback/.gitkeep` | 빈 폴더를 git에 남기던 파일이에요. 2단계에서 폴더에 소스가 생겨 지웠어요 | — |
+
+- 바꾸지 않고 쓴 타입: `MotionPlan`(tracks · Segment · `compile`), `Duration.timeInterval`(`CompiledPlaybackPlan.swift:57`, 5단계에서 옮겨요)
+- 연동한 것: SwiftUI `Spring(duration:bounce:)` — 테스트에서만 대조해요. PulseCore는 SwiftUI · Observation을 import하지 않아요. 아직 붙이지 않은 것: SwiftUI Adapter(4단계), PlaybackCoordinator(3단계)
+- 검증(2단계): `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseTests 89개 · PulseCoreTests 61개), `sh Scripts/check-core-imports.sh` 종료 코드 0. 데모 `xcodebuild`는 하지 않음(2단계는 데모를 건드리지 않아요)
+- 안과 달라진 점: `MotionValues.value(of:)`(package)를 더했어요(1단계, Spring 이어받기용). `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요. `PulsePlayback`은 `onStateChange` 콜백으로 상태 변화를 알려요(D-10). `OriginRule`은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요)
 
 ### 진행 기록
 
@@ -520,6 +532,7 @@ PulseCore Preset       바뀌지 않음
 - 2026-12-03: 사용자가 "네, 1단계부터 구현해줘"로 승인했어요. 남은 질문 8개는 추천을 채택했어요.
 - 2026-12-04: 로컬 브랜치 `feat/core-v3-rebuild`를 만들고 기획 스펙(`6ef26df`)과 1단계 구현(`7cd53e8`)을 커밋했어요(사용자 선택: 브랜치만 만들고 커밋, push · 이슈 없음).
 - 2026-12-04: 1단계 완료. SwiftUI `settlingDuration` ±10% 조건이 medium · large에서 실패해 사용자에게 묻고 D-9(실제 곡선 기준)로 바꿨어요.
+- 2026-12-04: 2단계 완료(`2e9c5bb`). Fixture 시각은 µs 정수로 적었어요. Push(42.1 − 17.1)와 조건부 삽입(119.7 − 94.7)의 간격이 정확히 25ms라 경계 판정이 부동소수 표현에 기대지 않게 하려는 거예요(`python3`로 ms · 초 Double 뺄셈도 25ms 이하로 나오는 것을 확인했어요).
 
 ### 버전 히스토리
 
@@ -528,3 +541,4 @@ PulseCore Preset       바뀌지 않음
 | 2026-12-03 | 처음 작성. v3 방향은 유지하고 진행 방식을 "순수 Core → 한 번에 교체 → 정리"로 다시 짠 8단계 체크리스트 |
 | 2026-12-03 | 구현 승인. 남은 질문 8개의 추천 채택을 질문 · 결정 · 범위에 반영 |
 | 2026-12-04 | 1단계(Evaluator) 완료 반영. R2 정착 조건을 D-9로 바꾸고, 확인한 Spring 항목 2개를 확인 못 한 것에서 지움. 구현 기록 추가 |
+| 2026-12-04 | 2단계(Playback · 원점 규칙) 완료 반영. D-10 추가, API 표에 `release` · `onStateChange` 추가 |
