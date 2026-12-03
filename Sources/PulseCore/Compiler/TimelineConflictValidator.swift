@@ -1,25 +1,25 @@
 /// 충돌 검사가 전체 Motion 수에 선형으로 증가하는지 확인하는 계측 값입니다.
-struct TimelineConflictValidationMetrics: Equatable {
+package struct TimelineConflictValidationMetrics: Equatable {
     private(set) var inspectedMotionCount = 0
     private(set) var predecessorComparisonCount = 0
 
-    mutating func recordInspection() {
+    package mutating func recordInspection() {
         inspectedMotionCount += 1
     }
 
-    mutating func recordPredecessorComparison() {
+    package mutating func recordPredecessorComparison() {
         predecessorComparisonCount += 1
     }
 }
 
 /// 시작 Offset으로 정렬한 Motion을 Target별 직전 구간과 한 번씩 비교합니다.
-enum TimelineConflictValidator {
-    static func validate(_ motions: [CompiledMotion]) throws {
+package enum TimelineConflictValidator {
+    package static func validate(_ motions: [CompiledMotion]) throws {
         var metrics = TimelineConflictValidationMetrics()
         try validate(motions, metrics: &metrics)
     }
 
-    static func validate(
+    package static func validate(
         _ motions: [CompiledMotion],
         metrics: inout TimelineConflictValidationMetrics
     ) throws {

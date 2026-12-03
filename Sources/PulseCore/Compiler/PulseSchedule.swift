@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pulse 안에서 해석된 Motion의 시간 구간입니다.
-public struct ResolvedMotion: Hashable {
+public struct ResolvedMotion: Sendable, Hashable {
     /// 원본 Motion 설명입니다.
     public let motion: Motion
 
@@ -16,7 +16,7 @@ public struct ResolvedMotion: Hashable {
         startTime + duration
     }
 
-    init(motion: Motion, startTime: TimeInterval, duration: TimeInterval) {
+    package init(motion: Motion, startTime: TimeInterval, duration: TimeInterval) {
         self.motion = motion
         self.startTime = startTime
         self.duration = duration
@@ -24,7 +24,7 @@ public struct ResolvedMotion: Hashable {
 }
 
 /// 하나의 Pulse를 순차 재생하기 위해 해석한 시간표입니다.
-public struct PulseSchedule: Hashable {
+public struct PulseSchedule: Sendable, Hashable {
     /// 시간표가 적용할 대상의 식별자입니다.
     public let target: TargetID
 
@@ -36,14 +36,14 @@ public struct PulseSchedule: Hashable {
         motions.last?.endTime ?? 0
     }
 
-    init(target: TargetID, motions: [ResolvedMotion]) {
+    package init(target: TargetID, motions: [ResolvedMotion]) {
         self.target = target
         self.motions = motions
     }
 }
 
 /// Pulse 시간표를 만들 수 없는 Motion 설명의 이유입니다.
-public enum PulseScheduleError: Error, Equatable {
+public enum PulseScheduleError: Error, Sendable, Equatable {
     /// Property가 없는 Motion은 시간표에 포함할 수 없습니다.
     case emptyProperties(motionIndex: Int)
 
@@ -68,7 +68,7 @@ public extension Pulse {
     ///
     /// - Returns: Motion의 시작·종료 시점을 담은 시간표입니다.
     /// - Throws: Motion의 Property 또는 시간 값이 유효하지 않을 때 `PulseScheduleError`를 던집니다.
-    func makeSchedule() throws -> PulseSchedule {
+    package func makeSchedule() throws -> PulseSchedule {
         let plan: CompiledPlaybackPlan
 
         do {

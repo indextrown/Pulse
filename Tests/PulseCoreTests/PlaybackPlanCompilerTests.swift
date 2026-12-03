@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Pulse
+@testable import PulseCore
 
 struct PlaybackPlanCompilerTests {
     @Test("Pulse Compiler는 Delay와 Duration을 절대 Offset으로 정규화한다")

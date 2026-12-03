@@ -2,8 +2,8 @@
 ///
 /// `AnimateTransition`은 직접 재생하지 않습니다. `Pulse`의 Motion Builder 안에서
 /// 하나 이상의 `Motion`으로 풀리며, 재생이 끝나면 Target은 최종 상태를 유지합니다.
-public struct AnimateTransition {
-    let motions: [Motion]
+public struct AnimateTransition: Sendable {
+    package let motions: [Motion]
 
     private init(motions: [Motion]) {
         self.motions = motions

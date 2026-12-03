@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Bezier는 정해진 시간 안의 가속과 감속을 표현합니다. Spring은 반동과 정착 시간을
 /// 함께 표현합니다.
-public enum Easing: Hashable {
+public enum Easing: Sendable, Hashable {
     /// 정해진 재생 시간 안에서 속도 변화를 조절하는 Bezier Easing입니다.
     case bezier(Bezier)
 
@@ -19,7 +19,7 @@ public enum Easing: Hashable {
     case spring(Spring)
 
     /// Bezier 곡선의 움직임을 의미로 구분한 Token입니다.
-    public enum Bezier: String, CaseIterable, Hashable {
+    public enum Bezier: String, CaseIterable, Sendable, Hashable {
         /// 자연스럽게 가속한 뒤 감속합니다.
         case ease
 
@@ -34,7 +34,7 @@ public enum Easing: Hashable {
     }
 
     /// Spring의 반응 속도와 반동을 의미로 구분한 Token입니다.
-    public enum Spring: String, CaseIterable, Hashable {
+    public enum Spring: String, CaseIterable, Sendable, Hashable {
         /// 가장 짧은 시간 안에 반동 없이 반응합니다.
         case quick
 

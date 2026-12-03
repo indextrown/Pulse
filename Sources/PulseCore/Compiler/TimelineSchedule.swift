@@ -1,7 +1,7 @@
 import Foundation
 
 /// Timeline 안에서 절대 시각으로 해석된 Motion입니다.
-public struct ResolvedTimelineMotion: Hashable {
+public struct ResolvedTimelineMotion: Sendable, Hashable {
     /// Motion을 적용할 대상입니다.
     public let target: TargetID
 
@@ -22,7 +22,7 @@ public struct ResolvedTimelineMotion: Hashable {
         startTime + duration
     }
 
-    init(
+    package init(
         target: TargetID,
         motion: Motion,
         startTime: TimeInterval,
@@ -38,7 +38,7 @@ public struct ResolvedTimelineMotion: Hashable {
 }
 
 /// 여러 Pulse를 하나의 시간축으로 해석한 결과입니다.
-public struct TimelineSchedule: Hashable {
+public struct TimelineSchedule: Sendable, Hashable {
     /// 시작 시점이 빠른 순서로 정렬한 Motion 목록입니다.
     ///
     /// 시작 시점이 같으면 Timeline에 먼저 선언한 Motion이 앞에 옵니다.
@@ -49,13 +49,13 @@ public struct TimelineSchedule: Hashable {
         motions.map(\.endTime).max() ?? 0
     }
 
-    init(motions: [ResolvedTimelineMotion]) {
+    package init(motions: [ResolvedTimelineMotion]) {
         self.motions = motions
     }
 }
 
 /// Timeline 시간표를 만들 수 없는 이유입니다.
-public enum TimelineScheduleError: Error, Equatable {
+public enum TimelineScheduleError: Error, Sendable, Equatable {
     /// 시간 관계 묶음에 실행할 요소가 없습니다.
     case emptyGroup(TimelineGroupKind)
 
@@ -82,7 +82,7 @@ public extension Timeline {
     /// - Returns: 시작 시점과 선언 순서로 정렬한 Timeline 시간표입니다.
     /// - Throws: 빈 묶음, 유효하지 않은 Stagger 간격, Pulse 오류 또는 Target 충돌이 있을 때
     ///   `TimelineScheduleError`를 던집니다.
-    func makeSchedule() throws -> TimelineSchedule {
+    package func makeSchedule() throws -> TimelineSchedule {
         let plan = try makeCompiledPlaybackPlan()
 
         let motions = plan.startBatches.flatMap(\.motions).map {
@@ -99,7 +99,7 @@ public extension Timeline {
     }
 
     /// Timeline을 새 Runtime과 Legacy Adapter가 함께 읽는 내부 Plan으로 컴파일합니다.
-    internal func makeCompiledPlaybackPlan() throws -> CompiledPlaybackPlan {
+    package func makeCompiledPlaybackPlan() throws -> CompiledPlaybackPlan {
         do {
             return try PlaybackPlanCompiler.compile(
                 PlaybackDefinitionSnapshot(timeline: self)
@@ -110,7 +110,7 @@ public extension Timeline {
     }
 }
 
-extension PlaybackPlanCompilerError {
+package extension PlaybackPlanCompilerError {
     var timelineScheduleError: TimelineScheduleError {
         switch self {
         case .invalidMotion(let targetID, let error):

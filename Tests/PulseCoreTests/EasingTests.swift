@@ -6,7 +6,7 @@
 //
 
 import Testing
-@testable import Pulse
+@testable import PulseCore
 
 struct EasingTests {
     

@@ -1,24 +1,24 @@
 import Foundation
 
 /// Target 연결과 재생 Closure를 제거하고 Pulse 선언 값만 보존한 Compiler 입력입니다.
-struct PulseDefinitionSnapshot: Equatable {
-    let targetID: TargetID
-    let motions: [Motion]
+package struct PulseDefinitionSnapshot: Equatable {
+    package let targetID: TargetID
+    package let motions: [Motion]
 
-    init(_ pulse: Pulse) {
+    package init(_ pulse: Pulse) {
         self.targetID = pulse.target
         self.motions = pulse.motions
     }
 }
 
 /// Target 객체를 참조하지 않고 Timeline의 시간 관계만 보존한 Compiler 입력입니다.
-indirect enum TimelineDefinitionSnapshot: Equatable {
+package indirect enum TimelineDefinitionSnapshot: Equatable {
     case pulse(PulseDefinitionSnapshot)
     case serial([TimelineDefinitionSnapshot])
     case parallel([TimelineDefinitionSnapshot])
     case stagger(interval: TimeInterval, [TimelineDefinitionSnapshot])
 
-    init(_ node: TimelineNode) {
+    package init(_ node: TimelineNode) {
         switch node {
         case .pulse(let pulse):
             self = .pulse(PulseDefinitionSnapshot(pulse))
@@ -33,15 +33,15 @@ indirect enum TimelineDefinitionSnapshot: Equatable {
 }
 
 /// Pulse와 Timeline을 같은 Compiler 경로로 전달하는 Target 독립적인 선언 값입니다.
-enum PlaybackDefinitionSnapshot: Equatable {
+package enum PlaybackDefinitionSnapshot: Equatable {
     case pulse(PulseDefinitionSnapshot)
     case timeline(TimelineDefinitionSnapshot)
 
-    init(pulse: Pulse) {
+    package init(pulse: Pulse) {
         self = .pulse(PulseDefinitionSnapshot(pulse))
     }
 
-    init(timeline: Timeline) {
+    package init(timeline: Timeline) {
         self = .timeline(
             .serial(timeline.nodes.map(TimelineDefinitionSnapshot.init))
         )
