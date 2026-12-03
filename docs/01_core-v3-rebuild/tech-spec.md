@@ -1,0 +1,476 @@
+# Pulse Core v3 다시 짓기
+
+- 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
+- 브랜치: 아직 없음 (main `fa95f6e`에서 시작)
+- 상태: 구현 중 (단계 0/8, main `fa95f6e`, 2026-12-03)
+- 작성일: 2026-12-03
+- 출처: 사용자 요청(2026-12-03) "이거 구현하다가 말았는데 pr 머지하고 다시 방향성 찾아줄래? 전체로그보면 막 우회하는 코드들도 많고 그런데 다시 다 뜯어고쳐도 괜찮으니 기획을 다시하고 docs 에 기획만들자" · 이전 방향 문서 `docs/core-v3-tech-spec.html`
+- 같은 내용: `tech-spec.html` · https://claude.ai/artifact/AFSzxEsUCeCQfaDxNcFt7H
+
+Pulse의 재생 코어를 "시간은 값이다"(`sample(plan, t)`) 모델 하나로 다시 지어요. 그러면서 Legacy · Runtime V2 두 런타임, 최초 진입 우회 코드, P1에서 생긴 연결 코드를 한 번에 걷어내요. 공개 DSL의 선언 문법(Easing → Motion → Pulse → Timeline, `@PulseTarget`, `.pulseTarget`)은 그대로 둬요.
+
+## 한눈에 보기: 고칠 문제 · 방향 · 진행 · 경계
+
+main `fa95f6e` 기준이에요.
+
+### ① 고칠 문제: 재생 경로 두 개와 우회 · 연결 코드가 함께 쌓였어요
+
+![① 고칠 문제: 재생 경로 두 개와 우회 · 연결 코드가 함께 쌓였어요](images/overview-1.svg)
+
+```text
+main fa95f6e의 재생 경로 두 개
+  Legacy (라이브러리 기본)   MotionPlaybackSession · Barrier, Task.sleep으로 Motion 경계 대기
+  Runtime V2 (데모 v2)       Runtime/ 1,281줄 · Gate, PULSE_RUNTIME=v2
+  Pulse/SwiftUI 1,831줄
+최초 진입 정책이 세 번 뒤집혔어요
+  A 전환 끝 → B 다음 프레임 → C 전환 시작
+P1이 남긴 연결 코드
+  PulseTargetBinding · CompiledPlaybackPlan → MotionPlan
+  PlaybackRuntimeSelector · package로 연 API
+```
+
+- 라이브러리 기본 런타임은 Legacy예요(`PlaybackRuntimeMode.swift:53-58`). 데모 scheme만 `PULSE_RUNTIME=v2`로 V2를 써요(`PulseDemo.xcscheme:55`).
+- 최초 진입 문제를 UIKit 상태 추측(전환 끝, 다음 프레임, 전환 시작)으로 세 번 막았어요(v3 02절).
+- P1은 두 런타임을 살려 둔 채 모듈을 나눠서 연결 코드가 새로 생겼어요(`Pulse.swift:44-62`, `MotionPlan.swift:5-7`).
+
+### ② 방향: sample(plan, t) · TimelineView · 원점 규칙 B는 그대로 둬요
+
+![② 방향: sample(plan, t) · TimelineView · 원점 규칙 B는 그대로 둬요](images/overview-2.svg)
+
+```text
+TimelineView 프레임 → OriginRule: 25ms 이하 × 2 → t = 0
+                      (모든 Target이 시작 상태로 그려진 뒤 · 상한 250ms)
+                    → t 누적: 한 프레임 최대 33.3ms (같은 프레임 묶기 2ms)
+                    → sample(plan, t) → MotionValues
+pause · seek · progress는 t를 만드는 방법만 달라요
+대안 비교: CustomAnimation은 seek 없음, KeyframeTimeline은 SwiftUI 전용
+스파이크 통과: Push · Zoom · Sheet · Tab · 조건부 삽입
+```
+
+- 다시 짜도 방향은 바꾸지 않아요. 바꿀 대상은 진행 방식이에요(D-1, D-2).
+- `CustomAnimation`과 `KeyframeAnimator`에는 밖에서 진행도를 조회하거나 seek하는 API가 없어요(근거 2).
+- 원점 규칙 B는 상수 5개로 된 휴리스틱이에요. 실기기 확인이 정성 평가뿐이라 수치 확정은 별도 성능 스펙으로 넘겨요(Q10).
+
+### ③ 진행: 순수 Core를 먼저 만들고 교체는 한 번에 해요
+
+![③ 진행: 순수 Core를 먼저 만들고 교체는 한 번에 해요](images/overview-3.svg)
+
+```text
+[1 Evaluator] [2 Playback] [3 Coordinator]   ← PulseCore만 바꿔요. Pulse 모듈은 그대로예요
+        ↓
+[4 새 Adapter 연결 + Runtime 14개 파일 · 우회 코드 삭제]
+        ↓
+[5 CompiledPlaybackPlan · PulseTargetBinding 0건]
+        ↓
+[6 데모] [7 문서] [8 실기기 5개]
+```
+
+- 1~3단계는 새 파일만 더해요. 런타임이 둘 이상 동시에 도는 기간이 없어요(D-3).
+- 4단계 한 PR에서 Sources 22개 파일(2,311줄)과 런타임 테스트 10개 파일을 지워요. 완료 조건은 데모 빌드와 Simulator 눈 확인이에요.
+
+### ④ 경계: 이번 범위에서 안 하는 것
+
+![④ 경계: 이번 범위에서 안 하는 것](images/overview-4.svg)
+
+```text
+[Haptic · Variable]          철학 문서 기능, 별도 테크 스펙
+[Replay 이어가기]             v3.0은 처음부터 다시 재생
+[codex/feat/#15 병합]        보관만 해요
+[120Hz 수치 · 50 Target]     별도 성능 스펙 (Q10)
+[전환 뒤 시작 옵션]           Q3 답 전 · 추천은 범위에서 빼기
+```
+
+- 전환이 끝난 뒤 시작하는 옵션은 UIKit 전환 추적을 다시 들여오므로 추천하지 않아요(Q3).
+- 원점 상수의 120Hz 수치, 250ms 상한 빈도, Target 50개 성능, 단일 프레임 공급원 실험은 Instruments 계측이 필요해 별도 스펙으로 나눠요(Q10).
+
+## 요약
+
+Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임과 우회 · 연결 코드를 걷어내는 기획이에요.
+
+지금 상태: P1(PulseCore 타깃 분리, PR #24)이 2026-12-03에 main `fa95f6e`로 머지됐어요. `swift test` 119개(Pulse 86 + PulseCore 33)가 통과하고, `Scripts/check-core-imports.sh`는 종료 코드 0이에요. Evaluator와 Playback은 아직 코드에 없고 스파이크(`Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift`)에만 있어요.
+
+### 범위
+
+| 구분 | 내용 |
+| --- | --- |
+| 한다 | PulseCore에 Evaluator(Bezier · Spring · `sample`), Playback(원점 규칙 B · pause · seek · progress), PlaybackCoordinator를 더해요 |
+| 한다 | SwiftUI Adapter를 Target별 `TimelineView(.animation(paused:))` 샘플링으로 바꿔요 |
+| 한다 | Legacy · V2 런타임과 최초 진입 우회 코드를 지워요 |
+| 한다 | 연결 코드를 지워요: `PulseTargetBinding`, `CompiledPlaybackPlan`과 `MotionPlan` 이중 표현, 임시로 `package`로 연 API |
+| 한다 | 데모 · README · 문서를 정리하고 실기기 다섯 시나리오를 눈으로 확인해요 |
+| 안 한다 | Haptic, Variable |
+| 안 한다 | 재생 중 Replay를 현재 값에서 이어가기. v3.0은 처음부터 다시 재생해요 |
+| 안 한다 | codex/feat/#15 병합 |
+| 한다 | Spring 잔여 진동 허용과 같은 Property 이어받기(Q2), `PulsePlayback` 한 타입(Q5), Spike 다섯 시나리오 화면 유지(Q7), 이슈 재구성(Q8), 기존 문서 대체 표시와 archive 이동(Q9), 단계마다 PR(Q11) |
+| 안 한다 | 전환이 끝난 뒤 시작하는 옵션(Q3) |
+| 안 한다 | 원점 상수 수치 확정, 50 Target 성능, 단일 프레임 공급원(CADisplayLink) 비교 실험. 별도 테크 스펙으로 다뤄요(Q10) |
+
+### 남은 결정
+
+없음. 2026-12-03 승인 때 Q2 · Q3 · Q5 · Q7~Q11의 추천을 모두 채택했어요(결정과 질문 표).
+
+### 확인 못 한 것
+
+| 무엇 | 왜 못 했나 | 영향 받는 곳 | 확인할 방법 |
+| --- | --- | --- | --- |
+| `TimelineView` `context.date`가 실제 표시 시각인지 | 문서는 "스케줄의 date"라고만 해요 | R4, R7, D-2 | 8단계 실기기 녹화 |
+| 같은 화면 갱신에서 여러 `TimelineView`가 같은 date를 받는지 | 공식 언급이 없어요 | R4(2ms 묶기) | Fixture와 실기기 로그 비교 |
+| `.animation` 스케줄의 `cadence`와 `minimumInterval: nil`일 때 실제 간격 | 문서에 없어요 | R4, R7 | Q10 별도 스펙(Instruments) |
+| 저전력 · 열 상태로 30Hz가 되면 25ms 기준을 못 넘어 매번 250ms 상한으로 시작하는지 | 프레임레이트가 떨어질 수 있다는 문서와 상수에서 추론했을 뿐 측정하지 않았어요 | R4, D-2 | 8단계 저전력 모드 확인, Q10 |
+| 재생 중(paused가 아닐 때) `TimelineView`가 같은 화면의 다른 애니메이션을 떨리게 하는지 | 실기기 iOS 17 · 18 포럼 보고가 있고 Apple 답이 없어요 | R7, R13 | 8단계 실기기 확인 |
+| 120Hz · 가변 주사율에서 25ms 기준, 250ms 상한 빈도, 50 Target 비용 | 스파이크 2차 결과가 정성 평가뿐이에요 | D-2, R13 | Q10 별도 스펙 |
+| Spring damping 수식의 공식 원문 | 문서에 수식이 없고 예시 숫자로만 검산했어요 | R2 | 1단계 `SpringContractTests`(SwiftUI 대조) |
+| Spring 할당 구간 뒤 정착까지 남는 시간 | SwiftUI `duration`은 정착 시간과 다를 수 있어요 | Q2, `settleDuration` | `SpringContractTests`의 `settlingDuration` 비교 |
+| macOS `TimelineView` 프레임 특성 | 스파이크는 iOS만 확인했어요 | R7 | macOS 데모 화면에서 원점 로그 |
+| iOS 26 zoom 전환 회귀가 Zoom 시나리오에 주는 영향 | 포럼 사례가 push가 아니라 zoom이에요 | R13 | 8단계 Zoom 시나리오 |
+| `PulseTargetTests` 13개 중 준비 장벽 테스트가 몇 개인지 | 파일을 분류하지 않았어요 | 4단계 | 4단계 시작 때 파일을 읽어 분류 |
+| `@Test` 127개와 실행 결과 119개의 차이 | 원인을 확인하지 않았어요 | 완료 조건 기준 수 | `swift test` 출력과 grep 비교 |
+| `Motion+SwiftUI` · `MotionValues+SwiftUI`의 공개 멤버 | 코드 조사가 본문을 읽지 않았어요 | 4단계 | 4단계 시작 때 파일 확인 |
+| 데모 `xcodebuild`의 Simulator(iPhone 16 Pro Max, OS=26.0)가 이 기기에 있는지 | 명령 출처가 2026-08 문서예요 | 검증 명령 | `xcrun simctl list devices`로 확인하고 없으면 있는 기기로 바꿔요 |
+
+## 개념 정리
+
+| 개념 | 한 줄 뜻 | 이 기능에서 왜 필요한가 | 자세한 곳 |
+| --- | --- | --- | --- |
+| 시간은 값 (`sample`) | `sample(plan, t) → [TargetID: MotionValues]`. 재생 · pause · seek는 t를 만드는 방법만 달라요 | 시계를 하나로 만들고 pause · seek · progress를 가능하게 해요 | v3 05 · 13절 |
+| Segment | Target별 (start, length, motion, declarationIndex). 같은 Target 안에서는 구간이 겹치지 않아요 | Evaluator와 Playback의 유일한 입력이에요 | `MotionPlan.swift:8-34` |
+| settleDuration | Spring 잔여 진동까지 포함한 끝 시각. `duration` 이상이에요 | finished 판정 기준이에요 | v3 12절, Q2 |
+| 원점 규칙 B | 모든 마운트된 Target이 시작 상태로 그려진 뒤 25ms 이하 프레임 간격이 2번 이어지는 프레임을 t = 0으로 잡아요. 250ms가 지나면 무조건 시작해요 | onAppear나 Task가 아니라 실제로 화면이 움직이기 시작한 시점을 원점으로 삼아요 | v3 07절, 근거 1 |
+| 같은 프레임 묶기 | 직전 프레임과 2ms 이내면 같은 프레임으로 봐요 | Target마다 `TimelineView` date가 수백 µs씩 달라요 | v3 14절, `SpikeEngine.swift:296` |
+| 시간 누적 상한 | 원점 뒤 프레임 간격을 33.3ms로 잘라 더해요 | 프레임이 끊겨도 애니메이션을 건너뛰지 않아요 | v3 09절 |
+| 재생 슬롯 | TargetID마다 소유 재생 하나. 최신 요청이 이겨요 | Lease · Generation · Registry를 대체해요 | v3 05 · 15절 |
+| restingValues | 소유자가 없을 때 그리는 값. `.hidden`이면 opacity 0으로 시작해요 | Barrier 숨김 레이어를 대체해요 | v3 16 · 19절 |
+| 우회 코드 | 최초 진입 시점을 UIKit 상태나 DisplayLink 대기로 맞추려고 넣은 코드(Barrier, Gate, FrameBoundaryProvider, Readiness) | 4단계에서 지울 대상이에요 | 근거 1 |
+| 연결 코드 | 두 런타임이나 두 모듈을 동시에 살리려고 넣은 코드(`PulseTargetBinding`, `MotionPlan.init(_ compiledPlan:)`, `PlaybackRuntimeSelector`) | 4 · 5단계에서 지울 대상이에요 | 근거 1 |
+
+## 요구사항과 동작
+
+| 번호 | 조건 | 결과 | 예외 · 비고 | 결정 |
+| --- | --- | --- | --- | --- |
+| R1 | Bezier 토큰(ease, out, expo, back)을 x로 평가해요 | Newton 8회, 수렴하지 않으면 이분법으로 1e-6까지 좁혀 y를 구해요. 101개 x에서 참조 구현과 오차 1e-4 이하, 끝점 0과 1은 정확히 일치해요 | 제어점은 `Easing+SwiftUI.swift:28-37`에서 Core `Easing`으로 옮겨요 | D-1 |
+| R2 | Spring 6토큰을 평가해요 | 질량 1, ω₀ = 2π/duration, ζ = 1 − bounce. SwiftUI `Spring.value`와 1ms 간격 오차 1e-3 이하, 정착 시간은 `settlingDuration`과 ±10% 이내예요 | 토큰 bounce가 모두 0 이상이라 음수 분기는 만들지 않아요. 구간 밖 정착은 Q2 | D-1 |
+| R3 | `sample(plan, t)`를 불러요 | t가 nil이거나 첫 start보다 앞이면 첫 Segment의 시작값이에요. 그 뒤로는 start ≤ t인 Segment를 시간순으로 적용하고, 같은 Property는 나중 Segment가 덮어요 | Bezier는 elapsed를 length에서 잘라요. Spring은 정착까지 계속 계산해요 | D-1 |
+| R4 | 재생이 armed 상태에서 프레임이 들어와요 | 모든 마운트된 Target이 그려진 뒤 25ms 이하 간격이 2번 이어지면 그 프레임이 t = 0이에요. 250ms가 지나면 무조건 시작해요. 2ms 이내 프레임은 같은 프레임으로 묶어요 | 원점 전에 언마운트된 Target은 required에서 빼요. 상수 5개는 `OriginRule` 값 하나에 기본값으로 모아요 | D-2 |
+| R5 | 원점 뒤 프레임이 진행되거나 사용자가 조작해요 | elapsed += min(delta, 33.3ms). pause 동안의 시간은 더하지 않아요. 원점 전 seek는 보관했다가 원점에서 적용해요. progress = min(elapsed / duration, 1). elapsed ≥ settleDuration이면 finished예요 | 상태는 armed, running, paused, finished, cancelled 5개예요 | D-2, D-6 |
+| R6 | 같은 Target을 다시 재생해요 | 최신 요청이 Target 슬롯을 가져가요. 이전 재생은 다음 프레임부터 그 Target을 샘플링하지 않고, 남은 Target이 없으면 cancelled예요. Replay 100회 뒤 남는 재생은 0개예요 | 소유자가 없는 Target은 마지막 샘플(restingValues)을 유지해요 | D-6 |
+| R7 | `.pulseTarget`이 붙은 View를 그려요 | Target마다 `TimelineView(.animation(paused:))`를 두고 재생 중이 아니면 paused예요. `.hidden`이면 첫 body가 opacity 0이에요 | Gate · Barrier · DisplayLink는 쓰지 않아요. SwiftUI가 관찰하는 값(재생 상태)은 body 안에서 바꾸지 않고 다음 런루프로 미뤄요(v3 14절). Push 중 동작은 Q3 | D-1 |
+| R8 | 사용자가 `play()`를 불러요 | 선언 문법은 그대로예요. `@discardableResult`로 `PulsePlayback`을 돌려줘요. `PulseTarget.cancel()`과 `isPlaying`은 슬롯 소유자에게 맡겨요. `TargetID`로 만든 Pulse도 마운트된 Target이 있으면 재생돼요 | `PulsePlayer`는 지워요. 같은 TargetID가 둘 이상 마운트되면 모두 같은 값으로 그려요 | D-4, D-5 |
+| R9 | `Sources/`를 검사해요 | v3 19절 금지 문자열(transitionCoordinator, keyWindow, CADisplayLink, RunLoop.main.perform, DispatchQueue.main.asyncAfter, Task.sleep, PlaybackRuntimeSelector, UIDesignRequiresCompatibility, import UIKit)과 `PulseTargetBinding`이 0건이에요 | 테스트 코드는 검사하지 않아요 | D-8, D-5 |
+| R10 | Compiler가 선언을 컴파일해요 | `MotionPlan` 하나만 출력하고 `CompiledPlaybackPlan`은 없어요. 정렬 · 충돌 규칙, 오류 타입, Golden 값은 그대로예요. `PulseSchedule` · `TimelineSchedule`은 MotionPlan에서 만들어요 | Pulse 모듈이 쓰는 `MotionPlan` · compile 진입점은 `package`로 남아요 | D-7, D-4 |
+| R11 | 데모를 실행해요 | scheme에 `PULSE_RUNTIME`이 없어요. TimelinePreviewView 제목 translateY가 16이에요. Spike 화면은 Q7대로 처리해요 | SpikeTools는 8단계 녹화 분석에 쓰므로 남겨요 | Q7 |
+| R12 | README와 docs를 읽어요 | README가 `play()`의 `PulsePlayback` 반환과 `PulsePlayer` 제거를 설명하고, `README.md:291`의 "TargetID로 만든 Pulse는 직접 재생할 수 없다"는 문장이 없어요. troubleshooting 문서는 원점 규칙 B를 설명해요 | 기존 문서 처리는 Q9 | Q9 |
+| R13 | iPhone 15 Pro Max에서 Release로 Push, Zoom, Sheet, Tab, 조건부 삽입을 실행해요 | 완성 상태가 깜빡이지 않아요. 시작 상태가 1프레임 이상 보여요. 같은 원점의 Target은 같은 프레임에 출발해요. Replay와 첫 진입의 곡선이 같아요 | 수치 계측은 Q10 | D-2 |
+
+## 구현 설계
+
+![Pulse Core v3 다시 짓기 아키텍처 변경(안)](images/core-v3-rebuild-arch-plan.svg)
+
+```text
+범례 (안): + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
+
+데모 · 스크립트        ~ PulseDemo.xcscheme  [-PULSE_RUNTIME=v2-]
+                       ~ SpikeScenarioViews  다섯 시나리오를 Pulse API로
+                       - SpikeEngine  [-SpikePlayback · SpikeEasing-]
+                       ~ TimelinePreviewView  제목 translateY 8 → 16
+                       ~ check-core-imports.sh  Sources/ 금지 문자열 검사
+테스트                 + EvaluatorTests  Bezier 4토큰 × 101점, sample
+                       + SpringContractTests  SwiftUI Spring.value 대조
+                       + OriginRuleTests  Fixture 6개 원점
+                       + PulseTargetAdapterTests  .hidden 첫 body opacity 0
+                       - 런타임 테스트 10개 파일  [-PresentationGateTests 외 9개-]
+Pulse SwiftUI Adapter  ~ Pulse+SwiftUI · Timeline+SwiftUI  play() → PulsePlayback · [-legacy / runtimeV2 분기-]
+                       ~ PulseTarget  cancel · isPlaying → 슬롯 소유자
+                       ~ PulseTargetModifier  TimelineView(.animation(paused:)) · [-숨김 레이어 · .task 대기-]
+                       ~ SwiftUITargetStore  id · restingValues만 · [-activeSession · activeLease-]
+                       ~ SwiftUITargetRegistry  TargetID → Store · [-PulseTargetBinding 조회-]
+                       ~ Easing+SwiftUI  제어점을 Core Easing에서 읽음
+                       - PulsePlayer · MotionPlaybackSession  [-Legacy 재생 경로-]
+                       - PulseInitialPresentationBarrier  [-keyWindow · transitionCoordinator-]
+                       - SwiftUIPresentationGate  [-FrameBoundaryProvider · MountToken-]
+                       - SwiftUIRenderer  [-경계 쓰기 + withAnimation-]
+Pulse Runtime          - Runtime/ 14개 파일  [-PlaybackRuntime(PlaybackRuntimeV2.swift)-] · [-Scheduler · Lease · Selector-]
+PulseCore Playback     + PlaybackCoordinator  TargetID별 슬롯 하나
+                       + PulsePlayback  상태 5개 · pause · resume · seek · progress
+                       + OriginRule  25ms × 2 · 250ms · 33.3ms · 2ms
+PulseCore Evaluator    + MotionPlan+Sample  sample(plan, t) · settleDuration
+                       + CubicBezier  Newton 8회 + 이분법 1e-6
+                       + SpringCurve  ω₀ = 2π/duration, ζ = 1 − bounce
+PulseCore Compiler     ~ PlaybackPlanCompiler  MotionPlan 직접 출력
+                       ~ MotionPlan  [-init(_ compiledPlan:)-]
+                       - CompiledPlaybackPlan  [-CompiledMotion · PlaybackStartBatch-]
+                       ~ PulseSchedule · TimelineSchedule  MotionPlan에서 만듦
+PulseCore Description  ~ Pulse  [-PulseTargetBinding · binding-]
+                       ~ Easing  Bezier 제어점 · Spring bounce
+                       ~ MotionValues  interpolating(_:progress:)
+PulseCore Preset       바뀌지 않음
+
+흐름: SpikeScenarioViews → Pulse+SwiftUI · Timeline+SwiftUI(play()), Pulse+SwiftUI · Timeline+SwiftUI → SwiftUITargetRegistry(마운트 Target), Pulse+SwiftUI · Timeline+SwiftUI → PlaybackCoordinator(start), PulseTargetModifier → PlaybackCoordinator(owner), PulseTargetModifier → PulsePlayback(values), PulsePlayback → OriginRule(원점 판정), PulsePlayback → MotionPlan+Sample(sample), MotionPlan+Sample → CubicBezier(y(x)), MotionPlan+Sample → SpringCurve(x(t)), PulseSchedule · TimelineSchedule → MotionPlan(투영)
+```
+
+### 레이어별로 둘 것
+
+기준 커밋은 main `fa95f6e`예요.
+
+| 레이어 | 추가 | 변경 | 그대로 씀 |
+| --- | --- | --- | --- |
+| 데모 · 스크립트 | — | `PulseDemo.xcscheme`(:55 `PULSE_RUNTIME` 삭제), `TimelinePreviewView.swift:34`(translateY 8 → 16), `SpikeScenarioViews`(Q7), `Scripts/check-core-imports.sh:8-14`(금지 문자열 추가) | `Benchmarks/PulseRuntimeBaseline`(`makeSchedule()`), SpikeTools |
+| 테스트 | PulseCoreTests: `EvaluatorTests`, `OriginRuleTests`, `PulsePlaybackTests`, `PlaybackCoordinatorTests`. PulseTests: `SpringContractTests`, `PulseTargetAdapterTests` | `PublicDSLCompileTests`(PulsePlayer 줄), `PulseTests.swift`(PulsePlayer 테스트), `RuntimeContractTests`(런타임 테스트 3개), `PulseTargetTests`(준비 장벽 테스트, :232 TargetID 재생 테스트), `MotionPlanTests`(:74-86 binding 테스트), `PlaybackPlanCompilerTests`, `TimelineConflictValidatorTests` | PulseCoreTests 나머지 |
+| Pulse: SwiftUI Adapter | — | `View+PulseTarget.swift`(:22 `PulseTargetModifier`를 TimelineView 샘플링으로), `PulseTarget`, `SwiftUITargetStore`, `SwiftUITargetRegistry`, `Pulse+SwiftUI`, `Timeline+SwiftUI`, `Easing+SwiftUI` | `Motion+SwiftUI`, `MotionValues+SwiftUI` |
+| Pulse: SwiftUI Adapter (삭제) | — | `PulsePlayer`, `MotionPlaybackSession`, `PulseInitialPresentationBarrier`, `SwiftUIPresentationGate`, `SwiftUIFrameBoundaryProvider`, `TargetMountToken`, `SwiftUIRenderer`, 루트 `PlaybackRuntime.swift` | — |
+| Pulse: Runtime | — | 폴더 전체 삭제(14개 파일, 1,281줄) | — |
+| PulseCore: Playback | `PulsePlayback`, `OriginRule`, `PlaybackCoordinator` | — | — |
+| PulseCore: Evaluator | `CubicBezier`, `SpringCurve`, `MotionPlan+Sample` | — | — |
+| PulseCore: Compiler | — | `PlaybackPlanCompiler`(MotionPlan 직접 출력), `MotionPlan`(:43-55 변환기 삭제), `TimelineConflictValidator`(Segment 입력), `PulseSchedule` · `TimelineSchedule`(MotionPlan에서 만듦). 삭제: `CompiledPlaybackPlan` | `MotionValidator`, `MotionDurationResolver` |
+| PulseCore: Description | — | `Pulse`(:44-62 binding 삭제), `Easing`(제어점 · bounce 수치), `MotionValues`(`interpolating(_:progress:)`) | `Timeline`, `TargetID`, `MotionBuilder` |
+| PulseCore: Preset | — | — | `AnimateTransition` |
+
+### 우회 · 연결 코드 처리
+
+| 대상 | 지금 위치 | 처리 단계 | 대체 수단 |
+| --- | --- | --- | --- |
+| `PulseInitialPresentationBarrier` (138줄) | `Pulse/SwiftUI` | 4 삭제 | 원점 규칙 B |
+| Legacy 숨김 레이어와 `.task` 대기 | `View+PulseTarget.swift:36-41`, `:59-78` | 4 재작성 | restingValues(`.hidden`이면 opacity 0) |
+| Gate · FrameBoundaryProvider · TargetMountToken · PlaybackReadiness | `Pulse/SwiftUI`, `Pulse/Runtime` | 4 삭제 | `PulsePlayback`의 presented ⊇ required |
+| `MotionPlaybackSession`(Task.sleep), `PulsePlayer`, `PlaybackRuntime.swift` | `Pulse/SwiftUI`, `Pulse` 루트 | 4 삭제 | `PulsePlayback` |
+| `PlaybackRuntimeSelector`와 분기 | `PlaybackRuntimeMode.swift`, `Pulse+SwiftUI.swift:50-64`, `Timeline+SwiftUI.swift:55-62`, `PulseTarget.swift:153-155` | 4 삭제 | 단일 경로 |
+| Runtime 나머지(Session, Registry, Scheduler, Lease, Binding, Clock) | `Pulse/Runtime` | 4 삭제 | `PlaybackCoordinator` |
+| Store의 두 런타임 필드 | `SwiftUITargetStore.swift:23-45` | 4 재작성 | Store는 id와 restingValues만 |
+| Registry의 토큰 조회 | `SwiftUITargetRegistry.swift:10-18` | 4 재작성 | TargetID 조회 |
+| `PulseTargetBinding`, `Pulse.binding` | `Pulse.swift:44-62` | 5 삭제 | 없음(Adapter는 4단계부터 쓰지 않아요) |
+| `CompiledPlaybackPlan` → `MotionPlan` 변환 | `MotionPlan.swift:5-7`, `:43-55` | 5 삭제 | Compiler가 MotionPlan을 직접 출력 |
+| `package`로 연 Compiler 타입(CompiledMotion, `Duration.timeInterval` 등) | `PulseCore/Compiler` | 5 정리 | 남는 `package`는 Adapter SPI만(D-4) |
+| Easing 수치 중복 | `Easing+SwiftUI.swift:28-63`, `SpikeEngine.swift:140-150` | 1 Core로 이동, 6 Spike 정리 | Core `Easing` |
+| scheme `PULSE_RUNTIME=v2` | `PulseDemo.xcscheme:55` | 6 삭제 | — |
+| 데모 translateY 16 → 6(지금 8) | `TimelinePreviewView.swift:34` | 6 원복(16) | — |
+| `@_exported import PulseCore` | `Exports.swift:2` | 유지 | — |
+| `SwiftUIContainerTransitionProvider`, Liquid Glass 진단 데모 | codex/feat/#15(미병합) | 병합 안 함 | — |
+
+### 데이터 · API · 상태 설계
+
+**모듈 경계(D-4)**: PulseCore와 Pulse 두 타깃을 유지해요. `package`는 Pulse 모듈이 쓰는 SPI에만 남겨요. 남는 SPI는 `MotionPlan`과 compile 진입점(`MotionPlan.compile`, `PlaybackDefinitionSnapshot`), `PulsePlayback`의 프레임 입력과 `values(for:frame:)`, `PlaybackCoordinator`예요.
+
+**공개 재생 핸들(D-6)**: `PulsePlayback` 한 타입이 상태 머신이자 공개 핸들이에요.
+
+| 멤버 | 공개 범위 | 동작 |
+| --- | --- | --- |
+| `state` | public | armed · running · paused · finished · cancelled |
+| `progress` | public | min(elapsed / duration, 1) |
+| `pause()` · `resume()` | public | 프레임 공급을 끄고 켜요. 멈춘 시간은 더하지 않아요 |
+| `seek(to:)` | public | elapsed = progress × duration. 원점 전이면 보관했다가 원점에서 적용해요 |
+| `cancel()` | public | cancelled로 바꾸고 마지막 샘플을 restingValues로 남겨요 |
+| `frame(target:timestamp:)` · `values(for:frame:)` | package | Adapter가 프레임마다 불러요 |
+
+**소유권(R6)**: `PlaybackCoordinator`는 MainActor에 격리된 객체 하나예요. `start(_:mounted:)`가 Plan의 모든 Target 슬롯을 새 `PulsePlayback`으로 바꾸고, Adapter는 프레임마다 `owner(of:)`를 물어요. 오래된 재생이 값을 쓰는 경로 자체가 없어서 Generation · Lease 검사가 필요 없어요.
+
+**Target 찾기(D-5)**: `Pulse`는 `target: TargetID`와 `motions`만 가져요. Adapter의 `SwiftUITargetRegistry`가 TargetID로 마운트된 Store를 찾아요. 이름 없는 `PulseTarget`은 UUID로 ID를 만들어서 서로 겹치지 않아요(`PulseTarget.swift:64-80`).
+
+## 결정과 질문
+
+### 결정
+
+| 번호 | 결정 | 이유 | 정한 사람 · 날짜 | 반영한 곳 |
+| --- | --- | --- | --- | --- |
+| D-1 | 시간 모델(`sample(plan, t)`)과 렌더러(Target별 `TimelineView` 샘플링)는 유지해요 | (채택) TimelineView 샘플링: 스파이크 다섯 시나리오 통과, pause · seek · progress 가능. / CustomAnimation 위임: 밖에서 progress 조회 · seek API가 없고, `time` 원점과 같은 프레임 출발 여부를 확인 못 했어요. / KeyframeTimeline: `value(time:)`로 샘플링은 되지만 SwiftUI 전용이라 Foundation만 쓰는 Core에 둘 수 없어요. / CADisplayLink 단일 공급: 2ms 묶기는 없앨 수 있지만 스파이크에서 검증하지 않았고 금지 문자열과 충돌해요(Q10에서 실험) | 사용자 · 2026-10-24(v3 스파이크 채택), 이 스펙에서 유지 | R1~R3, R7 |
+| D-2 | 원점 규칙 B를 유지해요. 상수 5개(25ms, 2회, 250ms, 33.3ms, 2ms)는 `OriginRule` 값 하나에 기본값으로 모으고, v3 18절 Fixture 6개로 고정해요 | 규칙 B는 프레임 간격 안정을 표시 시작의 대리 신호로 쓰는 휴리스틱이고, 조건부 삽입에서는 약 160ms 늦어요. / 규칙 A(다음 프레임): Sheet t=136ms에서 실패, Zoom 앞부분 손실. / UIKit 전환 추적: 정책 A → B → C로 세 번 뒤집힌 방식이에요. 다섯 시나리오를 모두 통과한 것은 B뿐이에요 | 사용자 · 2026-10-24(v3 스파이크 채택), 이 스펙에서 유지 | R4, R5, R13 |
+| D-3 | 진행 방식: 순수 Core 1~3단계 → 4단계에서 새 Adapter 연결과 기존 런타임 · 우회 코드 삭제를 한 번에 → 5~8단계 정리 | (채택) 런타임이 둘 이상 동시에 도는 기간과 새 연결 코드가 없고, 4단계 완료 조건이 데모 빌드라 main 데모가 깨지는 기간도 없어요. 대신 4단계가 커요(Sources 22개 파일 2,311줄, 테스트 10개 파일 삭제). / 병행 후 제거(v3 P2~P6): P4~P5 사이에 세 런타임이 공존하고 연결 코드가 P5까지 남아요. / 먼저 걷어내기: 새 Adapter가 들어올 때까지 데모와 PulseTests 빌드가 깨져요 | 사용자 · 2026-12-03(Q1 답) | 개발 체크리스트 |
+| D-4 | PulseCore · Pulse 두 타깃과 `@_exported import PulseCore`를 유지하고, `package`는 Adapter SPI에만 남겨요 | (추천) 두 타깃: 철학 문서 성공 기준 6번(Core는 SwiftUI · UIKit 비의존)을 import 검사로 지키고, 사용자는 `import Pulse`만 써요. / 한 타깃: `package`와 `@_exported`가 사라지지만 Core 경계를 폴더 규칙에만 맡겨요. / 전부 public: 공개 API가 내부 타입으로 오염돼요 | 사용자 · 2026-12-03(승인 때 추천 채택) | R8, R10, 5단계 |
+| D-5 | `PulseTargetBinding`을 지우고 TargetID로 Target을 찾아요. 같은 ID가 둘 이상 마운트되면 모두 같은 값으로 그리고, ambiguousTarget · unboundTarget 오류는 없애요 | (채택) Pulse가 순수 값이 되고 Registry의 토큰 조회가 사라져요. / 토큰 유지: ambiguousTarget 계약은 지키지만 연결 코드가 Core에 남아요 | 사용자 · 2026-12-03(Q4 답) | R8, R9, 4 · 5단계 |
+| D-6 | `PulsePlayback` 한 타입이 재생 상태 머신이자 공개 핸들이에요 | (추천) 같은 재생을 두 표현으로 들지 않아요. / v3 방식(내부 Playback + 공개 래퍼): 공개면은 깔끔하지만 상태를 두 타입이 나눠 들어요 | 사용자 · 2026-12-03(승인 때 추천 채택, Q5) | R5, R6, 2단계 |
+| D-7 | Compiler는 `MotionPlan`만 출력하고, `PulseSchedule` · `TimelineSchedule`은 MotionPlan에서 만든 공개 결과로 남겨요. `CompiledPlaybackPlan`만 지워요 | (채택) README의 시간표 기능, 오류 계약 테스트(`RuntimeContractTests`), Benchmarks가 그대로 돌아요. / 삭제(v3 17절): 오류 계약을 다른 공개 진입점으로 옮겨야 해요 | 사용자 · 2026-12-03(Q6 답) | R10, 5단계 |
+| D-8 | 제거 확인은 `Scripts/check-core-imports.sh`를 늘려 `Sources/` 전체 금지 문자열 검사를 더해요 | (추천) 검증 명령이 하나로 유지돼요. / 새 스크립트: 이름은 맞지만 검증 명령이 늘어나요 | 사용자 · 2026-12-03(승인 때 추천 채택) | R9, 4단계 |
+
+### 질문
+
+| 번호 | 질문 | 추천 | 이유 | 답 |
+| --- | --- | --- | --- | --- |
+| Q1 | 진행 방식을 "순수 Core → 한 번에 교체 → 정리"로 할까요? | 네 | 런타임 공존과 새 연결 코드가 없어요 | 네 (2026-12-03) → D-3 |
+| Q2 | Spring이 할당 구간을 넘어 정착할 때 끝값으로 스냅하지 않고 잔여 진동을 허용할까요? 다음 Segment가 같은 Property면 그 시점 값에서 이어받아요 | 네 (v3 08절 권장안) | 1단계 `sample`과 `settleDuration` 계산이 여기에 달려 있어요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q3 | Push 중 콘텐츠 애니메이션을 "그려지는 즉시"(전환과 겹침) 시작하고, 전환 뒤 시작 옵션은 이번 범위에서 뺄까요? | 네 (v3 08절 권장안) | 규칙 B는 전환이 움직이기 시작하는 시점을 원점으로 잡아요. 전환 뒤 옵션은 UIKit 추적을 다시 들여와요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q4 | `PulseTargetBinding`을 지우고 TargetID로 Target을 찾을까요? | 네 | Pulse가 순수 값이 돼요 | 네 (2026-12-03) → D-5 |
+| Q5 | 공개 핸들 `PulsePlayback`을 상태 머신 자체로 만들고 내부 Playback 타입은 두지 않을까요? | 네 | 같은 재생을 두 표현으로 들지 않아요(D-6) | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q6 | `PulseSchedule` · `TimelineSchedule`을 MotionPlan에서 만들어 남길까요? | 네 | README 기능과 오류 계약이 그대로 돌아요 | 네 (2026-12-03) → D-7 |
+| Q7 | Spike는 `SpikeScenarioViews` 다섯 시나리오만 Pulse API로 옮겨 시각 회귀 화면으로 남기고 `SpikeEngine` · `SpikeLog`는 지울까요? SpikeTools는 남겨요 | 네 | 8단계 실기기 확인에 다섯 시나리오 화면이 필요해요. `SpikeEngine`은 Easing 수치를 복제해 써요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q8 | 열린 이슈 #19~#23은 이 테크 스펙 링크를 남기고 닫은 뒤, 체크리스트 단계마다 새 이슈를 만들까요? | 네 | 기존 이슈는 병행 개발(P2~P6) 기준이라 새 단계와 범위가 맞지 않아요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q9 | `docs/core-v3-tech-spec.html` 첫 줄에 "대체됨: docs/01_core-v3-rebuild/tech-spec.md"를 적어 이력으로 두고, `core-runtime-redesign-plan.md` · `core-runtime-baseline.md` · `core-runtime-wbs/`는 `docs/archive/runtime-v2/`로 옮길까요? | 네 | v3의 진단(00~08절)은 이 스펙의 근거로 남아요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q10 | 원점 상수의 120Hz 수치 확정, 250ms 상한 빈도, 50 Target 성능, 단일 프레임 공급원(CADisplayLink) 비교 실험을 별도 테크 스펙으로 뺄까요? | 네 | 넣으면 9단계 이상이 돼요. Instruments 계측이라 완료 조건도 명령과 달라요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+| Q11 | 단계마다 PR 하나로 하고, 4단계 PR은 Simulator 눈 확인을, 8단계는 실기기 눈 확인을 머지 조건으로 할까요? | 네 | 저장소 관례(이슈 · PR마다 한 단계)를 따르면서 큰 4단계만 화면으로 확인해요 | 네 · 승인 때 추천 채택 (2026-12-03) |
+
+## 개발 체크리스트
+
+검증 명령: `swift build` (2026-12-03 메인 실행 확인), `swift test` (README.md:387), `sh Scripts/check-core-imports.sh` (Scripts/check-core-imports.sh:1-3), `xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Release -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max,OS=26.0' CODE_SIGNING_ALLOWED=NO build` (docs/core-runtime-baseline.md:109-117)
+
+### 1. Evaluator: Bezier · Spring · sample (R1, R2, R3)
+
+대상: PulseCore/Evaluator `CubicBezier.swift` · `SpringCurve.swift` · `MotionPlan+Sample.swift`(새 파일), Description `Easing.swift` · `Motion.swift`(MotionValues), Pulse `Easing+SwiftUI.swift`, 테스트 `EvaluatorTests`(PulseCoreTests) · `SpringContractTests`(PulseTests)
+
+건드리지 않을 것: Compiler의 `MotionPlan.swift`(`settleDuration`은 Evaluator extension의 계산 프로퍼티로 둬요), `Pulse/Runtime`, 나머지 `Pulse/SwiftUI`, 데모
+
+완료 조건: `swift test --filter EvaluatorTests` 종료 코드 0, `swift test --filter SpringContractTests` 종료 코드 0
+
+- [ ] 검사 먼저: `EvaluatorTests`(Bezier 4토큰 × 101점 오차 1e-4, 끝점 일치, R3 sample 규칙)와 `SpringContractTests`(6토큰 × 1ms 오차 1e-3, `settlingDuration` ±10%)를 추가해요. 지금은 타입이 없어 실패해야 해요
+- [ ] Bezier 제어점과 Spring bounce 수치를 Core `Easing`으로 옮기고 `Easing+SwiftUI`가 그 값을 읽게 해요
+- [ ] `MotionValues.interpolating(_:progress:)`를 더해요. progress는 0~1을 넘을 수 있어요
+- [ ] `CubicBezier`, `SpringCurve`(ζ < 1과 ζ = 1 해석해, settlingTime)를 더해요
+- [ ] `sample(plan, t)`와 `settleDuration`을 더해요. 정착 처리는 Q2 답을 따라요
+
+### 2. Playback · 원점 규칙 (R4, R5)
+
+대상: PulseCore/Playback `OriginRule.swift` · `PulsePlayback.swift`(새 파일), 테스트 `OriginRuleTests` · `PulsePlaybackTests`
+
+건드리지 않을 것: Evaluator(1단계 파일), Compiler, Description, Pulse 모듈 전체
+
+완료 조건: `swift test --filter "OriginRuleTests|PulsePlaybackTests"` 종료 코드 0
+
+- [ ] 검사 먼저: v3 18절 Fixture 6개(원점 Push 58.8, Zoom 226.0, Sheet 275.7, Tab 84.1, 조건부 삽입 186.3, 상한 300)와 pause 시간 미반영, 원점 전 seek, 33.3ms 상한, 원점 전 언마운트 테스트를 추가해요. 지금은 실패해야 해요
+- [ ] 상수 5개를 기본값으로 둔 `OriginRule` 값 타입을 더해요
+- [ ] `PulsePlayback`에 상태 5개, 프레임 입력(package), pause · resume · seek · progress · cancel을 더해요. 모양은 Q5 답을 따라요
+- [ ] Target 놓기(release)와 모든 Target을 잃으면 cancelled가 되는 동작도 이 단계에서 넣어요. 3단계가 `PulsePlayback.swift`를 다시 고치지 않게 하려는 거예요
+
+### 3. PlaybackCoordinator (R6)
+
+대상: PulseCore/Playback `PlaybackCoordinator.swift`(새 파일), 테스트 `PlaybackCoordinatorTests`
+
+건드리지 않을 것: `PulsePlayback.swift` · `OriginRule.swift`(2단계), Pulse 모듈
+
+완료 조건: `swift test --filter PlaybackCoordinatorTests` 종료 코드 0
+
+- [ ] 검사 먼저: Replay하면 이전 재생이 슬롯을 잃음, 일부 Target만 겹치는 두 Timeline, Replay 100회 뒤 남는 재생 0개를 테스트해요. 지금은 실패해야 해요
+- [ ] `start(_:mounted:)`, `owner(of:)`, `release(_:)`를 더해요
+
+### 4. SwiftUI Adapter 교체와 기존 런타임 · 우회 코드 삭제 (R7, R8, R9)
+
+대상: `Pulse/SwiftUI`(`Easing+SwiftUI` · `Motion+SwiftUI` · `MotionValues+SwiftUI` 제외), `Pulse/Runtime`(삭제), `Pulse/PlaybackRuntime.swift`(삭제), `Scripts/check-core-imports.sh`, PulseTests(런타임 테스트 10개 파일 삭제, `PulseTargetAdapterTests` 추가, `PublicDSLCompileTests` · `PulseTests.swift` · `RuntimeContractTests` · `PulseTargetTests` 수정)
+
+건드리지 않을 것: PulseCore 전체(`Pulse.swift`의 binding은 5단계에서 지워요. API를 바꿔야 하면 해당 단계로 돌아가 고쳐요), PulseCoreTests, 데모, docs
+
+완료 조건: `sh Scripts/check-core-imports.sh && swift build && swift test` 종료 코드 0, 데모 `xcodebuild … build` 종료 코드 0
+
+눈 확인: iPhone 16 Pro Max Simulator에서 Timeline Preview로 Push하면 제목이 시작 상태로 먼저 보이고, 그다음 재생돼요
+
+- [ ] 검사 먼저: `check-core-imports.sh`에 `Sources/` 금지 문자열(transitionCoordinator, keyWindow, CADisplayLink, RunLoop.main.perform, DispatchQueue.main.asyncAfter, Task.sleep, PlaybackRuntimeSelector, UIDesignRequiresCompatibility, import UIKit)을 더해요. 지금은 종료 코드 1이어야 해요
+- [ ] 검사 먼저: `PulseTargetAdapterTests`(`.hidden` 첫 body opacity 0, `play()`가 `PulsePlayback` 반환, 마운트 안 된 Target은 required에서 빠짐, TargetID로 만든 Pulse 재생)를 추가해요. 지금은 실패해야 해요
+- [ ] `SwiftUITargetStore`를 id · restingValues만 갖게, `SwiftUITargetRegistry`를 TargetID → Store와 마운트 상태만 알게 다시 써요. `PulseTargetBinding`은 더 쓰지 않아요
+- [ ] `View+PulseTarget.swift`의 `PulseTargetModifier`를 `TimelineView(.animation(paused:))` 샘플링으로 다시 써요. Push 중 동작은 Q3 답을 따라요
+- [ ] `Pulse+SwiftUI` · `Timeline+SwiftUI`의 `play()`가 `@discardableResult PulsePlayback`을 돌려주게 하고, `PulseTarget.cancel` · `isPlaying`은 슬롯 소유자에게 맡겨요
+- [ ] `Runtime/` 14개 파일, `PlaybackRuntime.swift`, `MotionPlaybackSession`, `PulsePlayer`, `PulseInitialPresentationBarrier`, `SwiftUIPresentationGate`, `SwiftUIFrameBoundaryProvider`, `TargetMountToken`, `SwiftUIRenderer`를 지워요
+- [ ] v3 19절 삭제 목록의 테스트를 지워요. `RuntimeContractTests`는 런타임 테스트 3개만, `PulseTests.swift`는 PulsePlayer 테스트만 지우고, `PulseTargetTests.swift:232` TargetID 재생 테스트는 R8에 맞게 고쳐요
+
+### 5. Core 한 표현으로 정리 (R9, R10)
+
+대상: PulseCore/Compiler(`PlaybackPlanCompiler`, `MotionPlan`, `TimelineConflictValidator`, `PulseSchedule`, `TimelineSchedule`, `CompiledPlaybackPlan` 삭제), Description `Pulse.swift`(binding 삭제), PulseCoreTests의 `MotionPlanTests` · `PlaybackPlanCompilerTests` · `TimelineConflictValidatorTests`
+
+건드리지 않을 것: Pulse 모듈, PulseTests(`makeSchedule()` 공개 API는 D-7대로 그대로), Benchmarks, `Scripts/check-core-imports.sh`
+
+완료 조건: `! git grep -q -e CompiledPlaybackPlan -e PulseTargetBinding -- Sources Tests && swift test` 종료 코드 0
+
+- [ ] 검사 먼저: 위 grep 조건을 4단계가 끝난 시점에 돌리면 종료 코드 1이에요(`CompiledPlaybackPlan`은 Compiler 5개 파일과 `MotionPlanTests`, `PulseTargetBinding`은 `Pulse.swift`와 `MotionPlanTests:74-86`에서 나와요)
+- [ ] Compiler가 MotionPlan을 직접 출력하게 하고 `MotionPlan.init(_ compiledPlan:)`을 지워요
+- [ ] `TimelineConflictValidator` 입력을 Segment로 바꿔요. 비교 횟수 지표는 남겨요
+- [ ] `PulseSchedule` · `TimelineSchedule`을 MotionPlan에서 만들게 해요(D-7). 오류 변환은 그대로예요
+- [ ] `Pulse.swift`에서 `PulseTargetBinding`, `binding`, package init을 지우고 `MotionPlanTests:74-86` binding 테스트를 지워요(D-5)
+- [ ] PulseCore에 남은 `package` 선언을 Adapter SPI만 남도록 정리해요(D-4)
+
+### 6. 데모 정리 (R11)
+
+대상: `Demo/PulseDemo/PulseDemo.xcodeproj/xcshareddata/xcschemes/PulseDemo.xcscheme`, `TimelinePreviewView.swift`, `Demo/PulseDemo/PulseDemo/Spike/`(Q7)
+
+건드리지 않을 것: Sources, Tests, SpikeTools
+
+완료 조건: `! git grep -q -e PULSE_RUNTIME -e SpikeEngine -- Demo` 종료 코드 0, 데모 `xcodebuild … build` 종료 코드 0
+
+눈 확인: Simulator에서 Timeline Preview 제목이 16pt 아래에서 올라오고, Spike 다섯 시나리오 화면이 Pulse API로 재생돼요
+
+- [ ] 검사 먼저: 위 grep 조건이 지금 종료 코드 1이에요
+- [ ] scheme에서 `PULSE_RUNTIME`을 지우고 제목 translateY를 8에서 16으로 되돌려요
+- [ ] `SpikeScenarioViews` 다섯 시나리오를 Pulse API로 옮기고 `SpikeEngine` · `SpikeLog`를 지워요(Q7)
+
+### 7. 문서 (R12)
+
+대상: `README.md`, `docs/timeline-initial-playback-troubleshooting.md`, 기존 문서 처리(Q9)
+
+건드리지 않을 것: Sources, Tests, Demo
+
+완료 조건: `! git grep -q -e PulseInitialPresentationBarrier -e PlaybackReadinessBarrier -- docs/timeline-initial-playback-troubleshooting.md && git grep -q PulsePlayback -- README.md` 종료 코드 0
+
+- [ ] 검사 먼저: 위 조건이 지금 종료 코드 1이에요(troubleshooting 문서 :85, :87에 Barrier 이름이 있어요)
+- [ ] README에 `play()`의 `PulsePlayback` 반환과 사용 예, `PulsePlayer` 제거를 반영하고 `README.md:291` 문장을 R8에 맞게 고쳐요
+- [ ] troubleshooting 문서를 원점 규칙 B 설명으로 다시 써요
+- [ ] Q9 답대로 v3 html에 대체 표시를 붙이고 runtime-v2 문서를 archive로 옮겨요
+
+### 8. 통합 확인 (R13)
+
+대상: 없음(확인만)
+
+건드리지 않을 것: 모든 코드
+
+완료 조건: `swift build && swift test && sh Scripts/check-core-imports.sh` 종료 코드 0, 데모 Release `xcodebuild` 종료 코드 0
+
+눈 확인: iPhone 15 Pro Max에서 Release로 Push, Zoom, Sheet, Tab, 조건부 삽입을 확인해요. 완성 상태가 깜빡이지 않고, 시작 상태가 1프레임 이상 보이고, 같은 원점의 Target이 같은 프레임에 출발하고, Replay와 첫 진입의 곡선이 같아야 해요. SpikeTools로 녹화해 첫 표시 프레임을 진행 기록에 남겨요
+
+- [ ] 전체 명령을 실행해요
+- [ ] 실기기 다섯 시나리오를 눈으로 확인하고 기록해요
+- [ ] 저전력 모드에서 한 시나리오를 확인해요(확인 못 한 것의 "저전력 · 열 상태로 30Hz가 되면…" 항목)
+
+## 근거 1. 이 저장소 코드 조사 (main fa95f6e, 2026-12-03)
+
+| 항목 | 내용 | 근거 |
+| --- | --- | --- |
+| 기본 런타임 | 인자 `-PulseRuntimeV2`나 `PULSE_RUNTIME=v2`가 없으면 `.legacy` | `Sources/Pulse/Runtime/PlaybackRuntimeMode.swift:53-58` |
+| 데모 런타임 | scheme LaunchAction에 `PULSE_RUNTIME=v2` | `PulseDemo.xcscheme:55` |
+| 최초 진입 우회 | Barrier가 keyWindow에서 ViewController 트리를 훑어 `transitionCoordinator`를 기다려요. DisplayLink 대기는 `refreshCount: 0`이라 실제로 돌지 않아요 | `PulseInitialPresentationBarrier.swift:14-31`, `:19`, `:92` |
+| V2 Gate | 같은 표시 주기에 마운트된 Target을 공유 FrameBoundary 뒤에 Ready로 만들어요 | `SwiftUIPresentationGate.swift:13-16`, `:48-79` |
+| 두 런타임 분기 | `play()`가 selector로 `PulsePlayer`와 `PlaybackRuntime.shared.play`로 갈려요 | `Pulse+SwiftUI.swift:50-64`, `Timeline+SwiftUI.swift:55-62` |
+| Store 이중 필드 | `activeSession`(Legacy)과 `activeLease`(V2), `presentationState`, `mountTokens`를 한 객체에 들어요 | `SwiftUITargetStore.swift:23-45` |
+| P1 연결 코드 | `package struct PulseTargetBinding`(UUID), `Pulse.binding`, ==와 hash에서 제외 | `Pulse.swift:44-62`, `:85-108` |
+| 이중 표현 | "기존 Runtime이 사라지는 P5까지 두 표현을 함께 만듭니다", `MotionPlan.init(_ compiledPlan:)` | `MotionPlan.swift:5-7`, `:43-55` |
+| 줄 수 | Sources 4,437줄. Pulse/Runtime 1,281, Pulse/SwiftUI 1,831, PulseCore/Compiler 805, Description 436 | `wc -l` |
+| 공개 API | `play()`는 Void. `PulsePlayer`, `PulseSchedule`, `TimelineSchedule`이 공개예요 | `Pulse+SwiftUI.swift:43`, `Timeline+SwiftUI.swift:53`, `PulsePlayer.swift:11` |
+| Easing 수치 | Bezier ease(0.42,0,0.58,1) · out(0,0,0.58,1) · expo(0.16,1,0.3,1) · back(0.34,1.56,0.64,1). Spring quick 0.25/0, basic 0.50/0, small 0.38/0, medium 0.35/0.12, large 0.55/0.18, slow 1.10/0 | `Easing+SwiftUI.swift:28-63`, `Easing.swift:60-70` |
+| 스파이크 상수 | 25ms `:235-236`, 2회 `:331-333`, 250ms `:232-233`, 33.3ms `:238-239`, 2ms `:296` · `:359` | `Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift` |
+| 철학 문서 약속 | `timeline.play()`가 Handle을 돌려주고 pause · resume · cancel · seek를 약속해요. 지금 코드에는 없어요 | `docs/pulse-motion-system-core-philosophy.md:521-545` |
+| 테스트 | PulseCoreTests 33개는 모두 순수 DSL · Compiler. PulseTests 중 10개 파일이 Legacy · V2 런타임 계약 | 각 테스트 파일 `@Test` |
+| 검증 명령 | `swift test`, `sh Scripts/check-core-imports.sh`, 데모 `xcodebuild`. `.github/`가 없어 CI는 없어요 | README.md:387, `Scripts/check-core-imports.sh`, `docs/core-runtime-baseline.md:109-117` |
+| 미병합 우회 | `codex/feat/#15`에만 `SwiftUIContainerTransitionProvider`(45d61fe), Liquid Glass 진단 데모(2e1d21d)가 있어요 | `git diff --name-status main...origin/codex/feat/#15` |
+
+## 근거 2. 웹 조사 (Apple 공식 문서 · WWDC23 · 포럼, 2026-12-03)
+
+| 항목 | 내용 | 근거 |
+| --- | --- | --- |
+| `TimelineView` date | "스케줄에서 이번 갱신을 일으킨 date"예요. 렌더 · 표시 시각이라는 문구는 없어요 | developer.apple.com/documentation/swiftui/timelineview/context/date |
+| `.animation(paused:)` | iOS 15+. `paused`는 "If the schedule should stop generating updates" | developer.apple.com/documentation/swiftui/timelineschedule/animation(minimuminterval:paused:) |
+| `TimelineView` 알려진 문제 | 배경 `TimelineView(.animation)`이 같은 화면의 다른 애니메이션을 떨리게 해요. 실기기 iOS 17 · 18, paused면 사라져요. Apple 답 없음 | developer.apple.com/forums/thread/766948 (2024-10) |
+| CustomAnimation | iOS 17+. `animate(value:time:context:)`로 자체 곡선을 그려요. 밖에서 progress를 조회하거나 seek하는 API는 없어요 | developer.apple.com/documentation/swiftui/customanimation |
+| KeyframeTimeline | iOS 17+. `value(time:)`로 임의 시각 샘플링이 돼요. 도중에 keyframe을 바꾸면 부드럽게 이어지지 않아요 | developer.apple.com/documentation/swiftui/keyframetimeline, WWDC23 10157 |
+| Spring | `init(duration:bounce:)` 예시 (0.5, 0.3) = mass 1, stiffness 157.9, damping 17.6. ω₀ = 2π/duration, ζ = 1 − bounce로 검산하면 맞아요. 수식 원문은 문서에 없어요 | developer.apple.com/documentation/swiftui/spring |
+| `settlingDuration` | target 1.0, initialVelocity 0, epsilon 0.001로 계산해요. iOS 17 · macOS 14 | developer.apple.com/documentation/swiftui/spring/settlingduration |
+| CADisplayLink | `targetTimestamp`는 다음 프레임 표시 시각이에요. 실제 프레임레이트는 저전력 · 열 상태에 따라 떨어질 수 있어요(iOS 15+) | developer.apple.com/documentation/quartzcore/cadisplaylink/targettimestamp |
+| macOS | `NSView.displayLink(target:selector:)`는 macOS 14+ | developer.apple.com/documentation/appkit/nsview/displaylink(target:selector:) |
+| iOS 26 전환 | `navigationTransition(.zoom)`에서 원본 뷰 사라짐 · 깜빡임 보고(iOS 26.0 · 26.1). onAppear 시점 어긋남을 직접 다룬 공식 언급은 없어요 | developer.apple.com/forums/thread/807208 |
+
+## 근거 3. 이전 방향 문서 (docs/core-v3-tech-spec.html, 8f30bb1 · 2026-10-24)
+
+| 항목 | 내용 | 근거 |
+| --- | --- | --- |
+| 근본 원인 | F1 재생 시작 시각이 모델 밖, F2 시계 두 개, F3 철학 문서와 반대 실행 모델, F4 무거운 소유권 장치, F5 이중 런타임, F6 DSL 값이 실행 객체를 품음 | v3 03절 |
+| 우회 정책 이력 | 정책 A(전환 끝 대기 + DisplayLink) 6c8d86c, 10ba1d5 · 데모 값 축소 57f4c7b · 정책 B(다음 프레임) WBS 01~06 · 정책 C(전환 시작) 45d61fe | v3 02절 |
+| 스파이크 1차 | Simulator 60Hz. 규칙 A는 Sheet t=136ms 실패 · Zoom 앞부분 손실, 규칙 B는 다섯 시나리오 통과. 조건부 삽입은 약 160ms 대기 | v3 07절 |
+| 스파이크 2차 | iPhone 15 Pro Max Release에서 규칙 B를 육안 확인. 반복 측정값과 Instruments 기록은 없어요 | v3 07절 |
+| 원점 Fixture | Push 58.8 · Zoom 226.0 · Sheet 275.7 · Tab 84.1 · 조건부 삽입 186.3 · 상한 300 (ms) | v3 18절 |
+| 확정 결정 | DSL 선언 문법 유지 · `play()` 반환형만 변경, codex/feat/#15 보관, iOS 17 · macOS 14 유지 | v3 08절(2026-10-25) |
+
+## 진행과 이력
+
+### 진행 기록
+
+- 2026-12-03: PR #24(Core v3 P1)를 머지 전 검증했어요(`swift build` 성공, `swift test` 119개 통과, `check-core-imports.sh` 종료 코드 0). squash 머지로 main `fa95f6e`가 됐고 이슈 #18이 닫혔어요.
+- 2026-12-03: 조사는 이 저장소(gp-research-code · sonnet)와 웹(gp-research-web · sonnet)으로 했어요. 다른 앱 조사는 띄우지 않았어요(다른 앱 기준 없음, 찾아본 말: 다른 플랫폼 저장소, "~처럼"). 계획은 gp-plan(opus)이 통합했어요.
+- 2026-12-03: 검토: 어긋남 13건 중 13건 반영(판정: 어긋남 13 · 애매 10 · 대조 못 함 2). 애매 10건 중 7건 반영(4단계 대상에서 `Easing+SwiftUI` 제외, 단일 프레임 공급원 실험과 전환 뒤 옵션을 "정하지 않은 것"으로, cadence 항목 추가, R7에 관찰 값 미루기 추가, 삭제 줄 수를 2,311줄로, ProfileAction 행 삭제, slug 확정). 순차 단계 의존과 WAAPI 항목, 지시문 항목은 그대로 뒀어요.
+- 2026-12-03: 사용자 답 Q1 · Q4 · Q6을 추천대로 받아 D-3 · D-5 · D-7로 정했어요.
+- 2026-12-03: 사용자가 "네, 1단계부터 구현해줘"로 승인했어요. 남은 질문 8개는 추천을 채택했어요.
+
+### 버전 히스토리
+
+| 날짜 | 내용 |
+| --- | --- |
+| 2026-12-03 | 처음 작성. v3 방향은 유지하고 진행 방식을 "순수 Core → 한 번에 교체 → 정리"로 다시 짠 8단계 체크리스트 |
+| 2026-12-03 | 구현 승인. 남은 질문 8개의 추천 채택을 질문 · 결정 · 범위에 반영 |

@@ -1,0 +1,387 @@
+{
+  "title": "Pulse Core v3 다시 짓기 아키텍처 변경(안)",
+  "plan": true,
+  "layers": [
+    {
+      "name": "데모 · 스크립트",
+      "boxes": [
+        {
+          "id": "scheme",
+          "kind": "mod",
+          "name": "PulseDemo.xcscheme",
+          "lines": [
+            "- PULSE_RUNTIME=v2"
+          ]
+        },
+        {
+          "id": "spikeviews",
+          "kind": "mod",
+          "name": "SpikeScenarioViews",
+          "lines": [
+            "다섯 시나리오를 Pulse API로"
+          ]
+        },
+        {
+          "id": "spikeengine",
+          "kind": "del",
+          "name": "SpikeEngine",
+          "lines": [
+            "- SpikePlayback · SpikeEasing"
+          ]
+        },
+        {
+          "id": "tlpreview",
+          "kind": "mod",
+          "name": "TimelinePreviewView",
+          "lines": [
+            "제목 translateY 8 → 16"
+          ]
+        },
+        {
+          "id": "check",
+          "kind": "mod",
+          "name": "check-core-imports.sh",
+          "lines": [
+            "Sources/ 금지 문자열 검사"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "테스트",
+      "boxes": [
+        {
+          "id": "evaltests",
+          "kind": "add",
+          "name": "EvaluatorTests",
+          "lines": [
+            "Bezier 4토큰 × 101점, sample"
+          ]
+        },
+        {
+          "id": "springtests",
+          "kind": "add",
+          "name": "SpringContractTests",
+          "lines": [
+            "SwiftUI Spring.value 대조"
+          ]
+        },
+        {
+          "id": "origintests",
+          "kind": "add",
+          "name": "OriginRuleTests",
+          "lines": [
+            "Fixture 6개 원점"
+          ]
+        },
+        {
+          "id": "adaptertests",
+          "kind": "add",
+          "name": "PulseTargetAdapterTests",
+          "lines": [
+            ".hidden 첫 body opacity 0"
+          ]
+        },
+        {
+          "id": "oldtests",
+          "kind": "del",
+          "name": "런타임 테스트 10개 파일",
+          "lines": [
+            "- PresentationGateTests 외 9개"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pulse",
+      "sub": "SwiftUI Adapter",
+      "boxes": [
+        {
+          "id": "pulseswiftui",
+          "kind": "mod",
+          "name": "Pulse+SwiftUI · Timeline+SwiftUI",
+          "lines": [
+            "play() → PulsePlayback",
+            "- legacy / runtimeV2 분기"
+          ]
+        },
+        {
+          "id": "target",
+          "kind": "mod",
+          "name": "PulseTarget",
+          "lines": [
+            "cancel · isPlaying → 슬롯 소유자"
+          ]
+        },
+        {
+          "id": "modifier",
+          "kind": "mod",
+          "name": "PulseTargetModifier",
+          "lines": [
+            "TimelineView(.animation(paused:))",
+            "- 숨김 레이어 · .task 대기"
+          ]
+        },
+        {
+          "id": "store",
+          "kind": "mod",
+          "name": "SwiftUITargetStore",
+          "lines": [
+            "id · restingValues만",
+            "- activeSession · activeLease"
+          ]
+        },
+        {
+          "id": "registry",
+          "kind": "mod",
+          "name": "SwiftUITargetRegistry",
+          "lines": [
+            "TargetID → Store",
+            "- PulseTargetBinding 조회"
+          ]
+        },
+        {
+          "id": "easingui",
+          "kind": "mod",
+          "name": "Easing+SwiftUI",
+          "lines": [
+            "제어점을 Core Easing에서 읽음"
+          ]
+        },
+        {
+          "id": "legacy",
+          "kind": "del",
+          "name": "PulsePlayer · MotionPlaybackSession",
+          "lines": [
+            "- Legacy 재생 경로"
+          ]
+        },
+        {
+          "id": "barrier",
+          "kind": "del",
+          "name": "PulseInitialPresentationBarrier",
+          "lines": [
+            "- keyWindow · transitionCoordinator"
+          ]
+        },
+        {
+          "id": "gate",
+          "kind": "del",
+          "name": "SwiftUIPresentationGate",
+          "lines": [
+            "- FrameBoundaryProvider · MountToken"
+          ]
+        },
+        {
+          "id": "renderer",
+          "kind": "del",
+          "name": "SwiftUIRenderer",
+          "lines": [
+            "- 경계 쓰기 + withAnimation"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pulse",
+      "sub": "Runtime",
+      "boxes": [
+        {
+          "id": "runtime",
+          "kind": "del",
+          "name": "Runtime/ 14개 파일",
+          "lines": [
+            "- PlaybackRuntime(PlaybackRuntimeV2.swift)",
+            "- Scheduler · Lease · Selector"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PulseCore",
+      "sub": "Playback",
+      "boxes": [
+        {
+          "id": "coord",
+          "kind": "add",
+          "name": "PlaybackCoordinator",
+          "lines": [
+            "TargetID별 슬롯 하나"
+          ]
+        },
+        {
+          "id": "playback",
+          "kind": "add",
+          "name": "PulsePlayback",
+          "lines": [
+            "상태 5개",
+            "pause · resume · seek · progress"
+          ]
+        },
+        {
+          "id": "origin",
+          "kind": "add",
+          "name": "OriginRule",
+          "lines": [
+            "25ms × 2 · 250ms · 33.3ms · 2ms"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PulseCore",
+      "sub": "Evaluator",
+      "boxes": [
+        {
+          "id": "sample",
+          "kind": "add",
+          "name": "MotionPlan+Sample",
+          "lines": [
+            "sample(plan, t) · settleDuration"
+          ]
+        },
+        {
+          "id": "bezier",
+          "kind": "add",
+          "name": "CubicBezier",
+          "lines": [
+            "Newton 8회 + 이분법 1e-6"
+          ]
+        },
+        {
+          "id": "spring",
+          "kind": "add",
+          "name": "SpringCurve",
+          "lines": [
+            "ω₀ = 2π/duration, ζ = 1 − bounce"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PulseCore",
+      "sub": "Compiler",
+      "boxes": [
+        {
+          "id": "compiler",
+          "kind": "mod",
+          "name": "PlaybackPlanCompiler",
+          "lines": [
+            "MotionPlan 직접 출력"
+          ]
+        },
+        {
+          "id": "motionplan",
+          "kind": "mod",
+          "name": "MotionPlan",
+          "lines": [
+            "- init(_ compiledPlan:)"
+          ]
+        },
+        {
+          "id": "compiled",
+          "kind": "del",
+          "name": "CompiledPlaybackPlan",
+          "lines": [
+            "- CompiledMotion · PlaybackStartBatch"
+          ]
+        },
+        {
+          "id": "schedule",
+          "kind": "mod",
+          "name": "PulseSchedule · TimelineSchedule",
+          "lines": [
+            "MotionPlan에서 만듦"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PulseCore",
+      "sub": "Description",
+      "boxes": [
+        {
+          "id": "pulse",
+          "kind": "mod",
+          "name": "Pulse",
+          "lines": [
+            "- PulseTargetBinding · binding"
+          ]
+        },
+        {
+          "id": "easing",
+          "kind": "mod",
+          "name": "Easing",
+          "lines": [
+            "Bezier 제어점 · Spring bounce"
+          ]
+        },
+        {
+          "id": "values",
+          "kind": "mod",
+          "name": "MotionValues",
+          "lines": [
+            "interpolating(_:progress:)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PulseCore",
+      "sub": "Preset",
+      "boxes": []
+    }
+  ],
+  "arrows": [
+    {
+      "from": "spikeviews",
+      "to": "pulseswiftui",
+      "label": "play()"
+    },
+    {
+      "from": "pulseswiftui",
+      "to": "registry",
+      "label": "마운트 Target"
+    },
+    {
+      "from": "pulseswiftui",
+      "to": "coord",
+      "label": "start"
+    },
+    {
+      "from": "modifier",
+      "to": "coord",
+      "label": "owner"
+    },
+    {
+      "from": "modifier",
+      "to": "playback",
+      "label": "values"
+    },
+    {
+      "from": "playback",
+      "to": "origin",
+      "label": "원점 판정"
+    },
+    {
+      "from": "playback",
+      "to": "sample",
+      "label": "sample"
+    },
+    {
+      "from": "sample",
+      "to": "bezier",
+      "label": "y(x)"
+    },
+    {
+      "from": "sample",
+      "to": "spring",
+      "label": "x(t)"
+    },
+    {
+      "from": "schedule",
+      "to": "motionplan",
+      "label": "투영"
+    }
+  ]
+}
