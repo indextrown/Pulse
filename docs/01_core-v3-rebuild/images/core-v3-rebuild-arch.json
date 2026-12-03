@@ -1,5 +1,5 @@
 {
-  "title": "Pulse Core v3 다시 짓기 구현 (4단계까지)",
+  "title": "Pulse Core v3 다시 짓기 구현 (5단계까지)",
   "plan": false,
   "layers": [
     {
@@ -72,6 +72,15 @@
           "name": "PulseTargetTests · PulseTests · RuntimeContractTests · PublicDSLCompileTests",
           "lines": [
             "준비 장벽 · PulsePlayer · 런타임 테스트를 지우고 슬롯 기준으로"
+          ]
+        },
+        {
+          "id": "compilertests",
+          "kind": "mod",
+          "name": "MotionPlanTests · PlaybackPlanCompilerTests · TimelineConflictValidatorTests",
+          "lines": [
+            "Segment · orderedSegments 기준으로",
+            "- binding 테스트 · startBatches · motionIndex"
           ]
         },
         {
@@ -267,11 +276,68 @@
       "sub": "Compiler",
       "boxes": [
         {
+          "id": "compiler",
+          "kind": "mod",
+          "name": "PlaybackPlanCompiler",
+          "lines": [
+            "MotionPlan 직접 출력 · (시작, 선언 순서) 정렬"
+          ]
+        },
+        {
           "id": "motionplan",
-          "kind": "same",
+          "kind": "mod",
           "name": "MotionPlan",
           "lines": [
-            "tracks · Segment 그대로 씀"
+            "orderedSegments · isOrdered",
+            "- init(_ compiledPlan:)"
+          ]
+        },
+        {
+          "id": "validator",
+          "kind": "mod",
+          "name": "TimelineConflictValidator",
+          "lines": [
+            "(Target, Segment) 입력 · 비교 횟수 지표 유지"
+          ]
+        },
+        {
+          "id": "schedules",
+          "kind": "mod",
+          "name": "PulseSchedule · TimelineSchedule",
+          "lines": [
+            "MotionPlan에서 만듦 · 오류 변환 그대로"
+          ]
+        },
+        {
+          "id": "duration",
+          "kind": "add",
+          "name": "Duration+TimeInterval",
+          "lines": [
+            "init(validatedTimeInterval:) · timeInterval"
+          ]
+        },
+        {
+          "id": "access",
+          "kind": "mod",
+          "name": "MotionValidator · MotionDurationResolver",
+          "lines": [
+            "package → internal (D-4)"
+          ]
+        },
+        {
+          "id": "snapshot",
+          "kind": "mod",
+          "name": "PlaybackDefinitionSnapshot",
+          "lines": [
+            "case 값 타입은 package · 그 멤버는 internal (D-13)"
+          ]
+        },
+        {
+          "id": "compiled",
+          "kind": "del",
+          "name": "CompiledPlaybackPlan",
+          "lines": [
+            "- CompiledMotion · CompiledTargetTrack · PlaybackStartBatch"
           ]
         }
       ]
@@ -280,6 +346,15 @@
       "name": "PulseCore",
       "sub": "Description",
       "boxes": [
+        {
+          "id": "pulse",
+          "kind": "mod",
+          "name": "Pulse",
+          "lines": [
+            "target · motions만 가진 값",
+            "- PulseTargetBinding · binding · package init"
+          ]
+        },
         {
           "id": "easing",
           "kind": "mod",
@@ -301,7 +376,16 @@
     {
       "name": "PulseCore",
       "sub": "Preset",
-      "boxes": []
+      "boxes": [
+        {
+          "id": "preset",
+          "kind": "mod",
+          "name": "AnimateTransition",
+          "lines": [
+            "motions package → internal (D-4)"
+          ]
+        }
+      ]
     }
   ],
   "arrows": [
@@ -374,6 +458,21 @@
       "from": "target",
       "to": "registry",
       "label": "cancel"
+    },
+    {
+      "from": "compiler",
+      "to": "motionplan",
+      "label": ""
+    },
+    {
+      "from": "compiler",
+      "to": "validator",
+      "label": "충돌 검사"
+    },
+    {
+      "from": "schedules",
+      "to": "compiler",
+      "label": "compile"
     }
   ]
 }
