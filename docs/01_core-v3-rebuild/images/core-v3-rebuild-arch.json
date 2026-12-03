@@ -1,7 +1,46 @@
 {
-  "title": "Pulse Core v3 다시 짓기 구현 (6단계까지)",
+  "title": "Pulse Core v3 다시 짓기 구현 (7단계까지)",
   "plan": false,
   "layers": [
+    {
+      "name": "문서",
+      "boxes": [
+        {
+          "id": "readme",
+          "kind": "mod",
+          "name": "README.md",
+          "lines": [
+            "재생 핸들 PulsePlayback 절 · 사용 예 · 범위 표 · PulsePlayer 없음 안내",
+            "- TargetID Pulse는 play() 불가 · 값 관찰 설명"
+          ]
+        },
+        {
+          "id": "trouble",
+          "kind": "mod",
+          "name": "timeline-initial-playback-troubleshooting.md",
+          "lines": [
+            "원점 규칙 B · 구현 위치 · 알려진 한계",
+            "- PulseInitialPresentationBarrier · PlaybackReadinessBarrier"
+          ]
+        },
+        {
+          "id": "v3html",
+          "kind": "mod",
+          "name": "core-v3-tech-spec.html",
+          "lines": [
+            "대체됨 주석 · 머리 안내 문단(Q9)"
+          ]
+        },
+        {
+          "id": "archive",
+          "kind": "mod",
+          "name": "runtime-v2 문서 11개",
+          "lines": [
+            "docs/archive/runtime-v2/로 이동(Q9) · wbs 05 · 09 링크 경로"
+          ]
+        }
+      ]
+    },
     {
       "name": "데모 · 스크립트",
       "boxes": [
@@ -28,6 +67,15 @@
           "name": "SpikeTapClock",
           "lines": [
             "탭 시각 · tap+ 기준점 (기존 파일 안)"
+          ]
+        },
+        {
+          "id": "spikereadme",
+          "kind": "mod",
+          "name": "SpikeTools/README.md",
+          "lines": [
+            "화면 위 계측 문자열 절 · 스펙 8단계 링크(D-14)",
+            "- 로그 절(Pulse.Spike)"
           ]
         },
         {
