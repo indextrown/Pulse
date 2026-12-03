@@ -82,7 +82,7 @@ public extension Timeline {
     /// - Returns: 시작 시점과 선언 순서로 정렬한 Timeline 시간표입니다.
     /// - Throws: 빈 묶음, 유효하지 않은 Stagger 간격, Pulse 오류 또는 Target 충돌이 있을 때
     ///   `TimelineScheduleError`를 던집니다.
-    package func makeSchedule() throws -> TimelineSchedule {
+    func makeSchedule() throws -> TimelineSchedule {
         let plan: MotionPlan
 
         do {
