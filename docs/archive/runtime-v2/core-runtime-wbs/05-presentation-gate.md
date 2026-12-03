@@ -29,7 +29,7 @@ Presentation Gate는 Target Store의 Presentation State와 Session Lease를 사�
 - [Presentation Gate 설계](../core-runtime-redesign-plan.md#presentation-gate-설계)
 - [Target Store와 소유권 설계](../core-runtime-redesign-plan.md#target-store와-소유권-설계)
 - [SwiftUI Renderer 설계](../core-runtime-redesign-plan.md#swiftui-renderer-설계)
-- [Timeline 최초 진입 애니메이션 동기화](../timeline-initial-playback-troubleshooting.md)
+- [Timeline 최초 진입 애니메이션 동기화](../../../timeline-initial-playback-troubleshooting.md)
 
 ## 현재 구현과 문제점
 

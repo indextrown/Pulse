@@ -28,7 +28,7 @@ Legacy가 남아 있는 동안 문서를 최종 Runtime 기준으로 먼저 바�
 
 - [Pulse Motion System — Core Philosophy](../pulse-motion-system-core-philosophy.md)
 - [Pulse Core Runtime Redesign Plan](../core-runtime-redesign-plan.md)
-- [Timeline 최초 진입 애니메이션 동기화](../timeline-initial-playback-troubleshooting.md)
+- [Timeline 최초 진입 애니메이션 동기화](../../../timeline-initial-playback-troubleshooting.md)
 - [Pulse Core Runtime Redesign Plan의 구현 WBS](../core-runtime-redesign-plan.md#구현-wbs)
 
 ## 문서 역할
