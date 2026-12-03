@@ -161,7 +161,8 @@ private final class DrawRecorder {
     var firstOpacity: Double?
 }
 
-/// 그려진 값을 `GeometryReader` 없이 기록하려고 `.pulseTarget` 안쪽 View의 body에서 Target 값을 읽습니다.
+/// `.pulseTarget`의 `TimelineView`가 그린 값은 Store의 `values`에 남으므로, 첫 body 뒤 `onAppear`에서
+/// `target.values`를 읽어 그린 값을 확인합니다.
 @MainActor
 private struct HiddenTargetFixture: View {
     let recorder: DrawRecorder
