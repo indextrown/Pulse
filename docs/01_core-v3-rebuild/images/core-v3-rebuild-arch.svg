@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="arch-svg" viewBox="0 0 980 1066" role="img" aria-label="Pulse Core v3 다시 짓기 구현 (3단계까지)" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="arch-svg" viewBox="0 0 980 1636" role="img" aria-label="Pulse Core v3 다시 짓기 구현 (4단계까지)" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
 <style>
 svg.arch-svg{--a-bg:#ffffff;--a-band:#f1f4f7;--a-fg:#1b2430;--a-muted:#5d6b78;--a-add:#1f9d55;--a-add-bg:#e8f6ee;--a-mod:#d9730d;--a-mod-bg:#fdf0e3;--a-del:#d93636;--a-del-bg:#fdecec;--a-same:#8a96a3;--a-box:#ffffff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) svg.arch-svg,svg.arch-svg:root{--a-bg:#12171d;--a-band:#1b232c;--a-fg:#e4e9ee;--a-muted:#98a6b3;--a-add:#4cc38a;--a-add-bg:#15302a;--a-mod:#f0a050;--a-mod-bg:#33261a;--a-del:#f07070;--a-del-bg:#3a1d1f;--a-same:#7d8995;--a-box:#151c23}}
@@ -10,111 +10,167 @@ svg.arch-svg .del{fill:var(--a-del-bg);stroke:var(--a-del);stroke-width:1.8;stro
 svg.arch-svg .s-add{fill:var(--a-add)}svg.arch-svg .s-mod{fill:var(--a-mod)}svg.arch-svg .s-del{fill:var(--a-del)}svg.arch-svg .ar{fill:none;stroke:var(--a-muted);stroke-width:1.4}svg.arch-svg .ah{fill:var(--a-muted)}svg.arch-svg .al{font-size:10.5px;fill:var(--a-muted)}svg.arch-svg .alb{fill:var(--a-band);opacity:.92}
 </style>
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
-<rect class="bg" x="0" y="0" width="980" height="1066"/>
-<rect class="band" x="6" y="10" width="968" height="56" rx="8"/>
+<rect class="bg" x="0" y="0" width="980" height="1636"/>
+<rect class="band" x="6" y="10" width="968" height="81" rx="8"/>
 <text class="lay" x="18" y="34">데모 · 스크립트</text>
-<text class="l" x="141" y="36">바뀌지 않음</text>
-<rect class="band" x="6" y="74" width="968" height="243" rx="8"/>
-<text class="lay" x="18" y="98">테스트</text>
-<rect class="band" x="6" y="325" width="968" height="98" rx="8"/>
-<text class="lay" x="18" y="349">Pulse</text>
-<text class="sub" x="18" y="365">SwiftUI Adapter</text>
-<rect class="band" x="6" y="431" width="968" height="56" rx="8"/>
-<text class="lay" x="18" y="455">Pulse</text>
-<text class="sub" x="18" y="471">Runtime</text>
-<text class="l" x="141" y="457">바뀌지 않음</text>
-<rect class="band" x="6" y="495" width="968" height="179" rx="8"/>
-<text class="lay" x="18" y="519">PulseCore</text>
-<text class="sub" x="18" y="535">Playback</text>
-<rect class="band" x="6" y="682" width="968" height="98" rx="8"/>
-<text class="lay" x="18" y="706">PulseCore</text>
-<text class="sub" x="18" y="722">Evaluator</text>
-<rect class="band" x="6" y="788" width="968" height="81" rx="8"/>
-<text class="lay" x="18" y="812">PulseCore</text>
-<text class="sub" x="18" y="828">Compiler</text>
-<rect class="band" x="6" y="877" width="968" height="81" rx="8"/>
-<text class="lay" x="18" y="901">PulseCore</text>
-<text class="sub" x="18" y="917">Description</text>
-<rect class="band" x="6" y="966" width="968" height="56" rx="8"/>
-<text class="lay" x="18" y="990">PulseCore</text>
-<text class="sub" x="18" y="1006">Preset</text>
-<text class="l" x="141" y="992">바뀌지 않음</text>
-<path class="ar" d="M307,766 L240,802" marker-end="url(#ah)"/>
-<path class="ar" d="M473,731 L501,722.5" marker-end="url(#ah)"/>
-<path class="ar" d="M473,731 L713,731" marker-end="url(#ah)"/>
-<path class="ar" d="M307,766 L663.5,891" marker-end="url(#ah)"/>
-<path class="ar" d="M141,374 H131 V917.5 H141" marker-end="url(#ah)"/>
-<path class="ar" d="M317.5,579 L260.5,607" marker-end="url(#ah)"/>
-<path class="ar" d="M141,544 H119 V731 H141" marker-end="url(#ah)"/>
-<path class="ar" d="M522,544 L494,544" marker-end="url(#ah)"/>
-<rect class="add" x="141" y="88" width="327" height="53" rx="6"/>
-<text class="t" x="153" y="108"><tspan class="s-add">+ </tspan>EvaluatorTests.swift</text>
-<text class="l" x="153" y="126">Bezier 4토큰 × 101점, Spring 정착, sample 7개</text>
-<rect class="add" x="496" y="88" width="303" height="53" rx="6"/>
-<text class="t" x="508" y="108"><tspan class="s-add">+ </tspan>SpringContractTests.swift</text>
-<text class="l" x="508" y="126">SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)</text>
-<rect class="add" x="141" y="169" width="280" height="53" rx="6"/>
-<text class="t" x="153" y="189"><tspan class="s-add">+ </tspan>OriginRuleTests.swift</text>
-<text class="l" x="153" y="207">Fixture 6개 원점 · required · 2ms 묶기</text>
-<rect class="add" x="449" y="169" width="340" height="53" rx="6"/>
-<text class="t" x="461" y="189"><tspan class="s-add">+ </tspan>PulsePlaybackTests.swift</text>
-<text class="l" x="461" y="207">pause · seek · 1/30초 상한 · finished · cancel</text>
-<rect class="add" x="141" y="250" width="307" height="53" rx="6"/>
-<text class="t" x="153" y="270"><tspan class="s-add">+ </tspan>PlaybackCoordinatorTests.swift</text>
-<text class="l" x="153" y="288">Replay 슬롯 · 부분 겹침 · Replay 100회 해제</text>
-<rect class="mod" x="141" y="339" width="225" height="70" rx="6"/>
-<text class="t" x="153" y="359"><tspan class="s-mod">~ </tspan>Easing+SwiftUI</text>
-<text class="l" x="153" y="377">제어점 · bounce를 Core에서 읽음</text>
-<text class="ld" x="153" y="394">swiftUIBounce</text>
-<rect class="add" x="141" y="509" width="353" height="70" rx="6"/>
-<text class="t" x="153" y="529"><tspan class="s-add">+ </tspan>PulsePlayback</text>
-<text class="l" x="153" y="547">armed · running · paused · finished · cancelled</text>
-<text class="l" x="153" y="564">frame · values · release · onStateChange</text>
-<rect class="add" x="522" y="509" width="273" height="70" rx="6"/>
-<text class="t" x="534" y="529"><tspan class="s-add">+ </tspan>PlaybackCoordinator</text>
-<text class="l" x="534" y="547">TargetID별 슬롯 하나 · 최신 요청이 이김</text>
-<text class="l" x="534" y="564">start · owner · release</text>
-<rect class="add" x="141" y="607" width="239" height="53" rx="6"/>
-<text class="t" x="153" y="627"><tspan class="s-add">+ </tspan>OriginRule</text>
-<text class="l" x="153" y="645">25ms × 2 · 250ms · 1/30초 · 2ms</text>
-<rect class="del" x="408" y="607" width="167.64000000000001" height="53" rx="6"/>
-<text class="t" x="420" y="627" text-decoration="line-through"><tspan class="s-del">- </tspan>Playback/.gitkeep</text>
-<text class="ld" x="420" y="645">빈 폴더 표시</text>
-<rect class="add" x="141" y="696" width="332" height="70" rx="6"/>
-<text class="t" x="153" y="716"><tspan class="s-add">+ </tspan>MotionPlan+Sample</text>
-<text class="l" x="153" y="734">sample(_:at:) · sample(at:) · settleDuration</text>
-<text class="l" x="153" y="751">Spring 잔여 진동 이어받기(Q2)</text>
-<rect class="add" x="501" y="696" width="184" height="53" rx="6"/>
-<text class="t" x="513" y="716"><tspan class="s-add">+ </tspan>CubicBezier</text>
-<text class="l" x="513" y="734">Newton 8회 + 이분법 1e-6</text>
-<rect class="add" x="713" y="696" width="248" height="70" rx="6"/>
-<text class="t" x="725" y="716"><tspan class="s-add">+ </tspan>SpringCurve</text>
-<text class="l" x="725" y="734">ω₀ = 2π/duration, ζ = 1 − bounce</text>
-<text class="l" x="725" y="751">settlingTime(ε 0.001)</text>
-<rect class="same" x="141" y="802" width="198" height="53" rx="6"/>
-<text class="t" x="153" y="822">MotionPlan</text>
-<text class="l" x="153" y="840">tracks · Segment 그대로 씀</text>
-<rect class="mod" x="141" y="891" width="346" height="53" rx="6"/>
-<text class="t" x="153" y="911"><tspan class="s-mod">~ </tspan>Easing</text>
-<text class="l" x="153" y="929">Bezier.controlPoints · Spring.bounce (package)</text>
-<rect class="mod" x="515" y="891" width="297" height="53" rx="6"/>
-<text class="t" x="527" y="911"><tspan class="s-mod">~ </tspan>MotionValues</text>
-<text class="l" x="527" y="929">interpolating(_:progress:) · value(of:)</text>
-<rect class="alb" x="275.5" y="777" width="45.800000000000004" height="15" rx="3"/><text class="al" x="279.5" y="788">tracks</text>
-<rect class="alb" x="470.4" y="683" width="33.2" height="13" rx="3"/><text class="al" x="474.4" y="694">y(x)</text>
-<rect class="alb" x="576.4" y="683" width="33.2" height="13" rx="3"/><text class="al" x="580.4" y="694">x(t)</text>
-<rect class="alb" x="487.25" y="821.5" width="29.6" height="15" rx="3"/><text class="al" x="491.25" y="832.5">보간</text>
-<rect class="alb" x="291" y="586" width="57.5" height="15" rx="3"/><text class="al" x="295" y="597">원점 판정</text>
-<rect class="alb" x="67.19999999999999" y="630.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="71.19999999999999" y="641.5">sample</text>
-<rect class="alb" x="481.95" y="496" width="52.1" height="13" rx="3"/><text class="al" x="485.95" y="507">release</text>
-<text class="lay" x="18" y="1052">범례</text>
-<rect class="add" x="82" y="1040" width="18" height="14" rx="3"/>
-<text class="l" x="106" y="1052">+ 추가</text>
-<rect class="mod" x="166" y="1040" width="18" height="14" rx="3"/>
-<text class="l" x="190" y="1052">~ 변경</text>
-<rect class="del" x="250" y="1040" width="18" height="14" rx="3"/>
-<text class="l" x="274" y="1052">- 삭제</text>
-<rect class="same" x="334" y="1040" width="18" height="14" rx="3"/>
-<text class="l" x="358" y="1052">그대로 씀</text>
-<text class="l" x="435" y="1052">화살표: 부르는 방향 · 채택 · 주입</text>
+<rect class="band" x="6" y="99" width="968" height="405" rx="8"/>
+<text class="lay" x="18" y="123">테스트</text>
+<rect class="band" x="6" y="512" width="968" height="456" rx="8"/>
+<text class="lay" x="18" y="536">Pulse</text>
+<text class="sub" x="18" y="552">SwiftUI Adapter</text>
+<rect class="band" x="6" y="976" width="968" height="81" rx="8"/>
+<text class="lay" x="18" y="1000">Pulse</text>
+<text class="sub" x="18" y="1016">Runtime</text>
+<rect class="band" x="6" y="1065" width="968" height="179" rx="8"/>
+<text class="lay" x="18" y="1089">PulseCore</text>
+<text class="sub" x="18" y="1105">Playback</text>
+<rect class="band" x="6" y="1252" width="968" height="98" rx="8"/>
+<text class="lay" x="18" y="1276">PulseCore</text>
+<text class="sub" x="18" y="1292">Evaluator</text>
+<rect class="band" x="6" y="1358" width="968" height="81" rx="8"/>
+<text class="lay" x="18" y="1382">PulseCore</text>
+<text class="sub" x="18" y="1398">Compiler</text>
+<rect class="band" x="6" y="1447" width="968" height="81" rx="8"/>
+<text class="lay" x="18" y="1471">PulseCore</text>
+<text class="sub" x="18" y="1487">Description</text>
+<rect class="band" x="6" y="1536" width="968" height="56" rx="8"/>
+<text class="lay" x="18" y="1560">PulseCore</text>
+<text class="sub" x="18" y="1576">Preset</text>
+<text class="l" x="141" y="1562">바뀌지 않음</text>
+<path class="ar" d="M307,1336 L240,1372" marker-end="url(#ah)"/>
+<path class="ar" d="M473,1301 L501,1292.5" marker-end="url(#ah)"/>
+<path class="ar" d="M473,1301 L713,1301" marker-end="url(#ah)"/>
+<path class="ar" d="M307,1336 L663.5,1461" marker-end="url(#ah)"/>
+<path class="ar" d="M510,792 V801 H131 V1487.5 H141" marker-end="url(#ah)"/>
+<path class="ar" d="M317.5,1149 L260.5,1177" marker-end="url(#ah)"/>
+<path class="ar" d="M141,1114 H119 V1301 H141" marker-end="url(#ah)"/>
+<path class="ar" d="M522,1114 L494,1114" marker-end="url(#ah)"/>
+<path class="ar" d="M296.5,596 L605.5,624" marker-end="url(#ah)"/>
+<path class="ar" d="M483,694 V707 H107 V1114 H522" marker-end="url(#ah)"/>
+<path class="ar" d="M290,694 L303.5,722" marker-end="url(#ah)"/>
+<path class="ar" d="M141,757 H95 V1114 H141" marker-end="url(#ah)"/>
+<path class="ar" d="M439,659 L467,659" marker-end="url(#ah)"/>
+<path class="ar" d="M599,596 L605.5,624" marker-end="url(#ah)"/>
+<rect class="mod" x="141" y="24" width="242" height="53" rx="6"/>
+<text class="t" x="153" y="44"><tspan class="s-mod">~ </tspan>check-core-imports.sh</text>
+<text class="l" x="153" y="62">Sources/ 금지 문자열 9개 검사 추가</text>
+<rect class="add" x="141" y="113" width="327" height="53" rx="6"/>
+<text class="t" x="153" y="133"><tspan class="s-add">+ </tspan>EvaluatorTests.swift</text>
+<text class="l" x="153" y="151">Bezier 4토큰 × 101점, Spring 정착, sample 7개</text>
+<rect class="add" x="496" y="113" width="303" height="53" rx="6"/>
+<text class="t" x="508" y="133"><tspan class="s-add">+ </tspan>SpringContractTests.swift</text>
+<text class="l" x="508" y="151">SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)</text>
+<rect class="add" x="141" y="194" width="280" height="53" rx="6"/>
+<text class="t" x="153" y="214"><tspan class="s-add">+ </tspan>OriginRuleTests.swift</text>
+<text class="l" x="153" y="232">Fixture 6개 원점 · required · 2ms 묶기</text>
+<rect class="add" x="449" y="194" width="340" height="53" rx="6"/>
+<text class="t" x="461" y="214"><tspan class="s-add">+ </tspan>PulsePlaybackTests.swift</text>
+<text class="l" x="461" y="232">pause · seek · 1/30초 상한 · finished · cancel</text>
+<rect class="add" x="141" y="275" width="307" height="53" rx="6"/>
+<text class="t" x="153" y="295"><tspan class="s-add">+ </tspan>PlaybackCoordinatorTests.swift</text>
+<text class="l" x="153" y="313">Replay 슬롯 · 부분 겹침 · Replay 100회 해제</text>
+<rect class="add" x="476" y="275" width="406" height="53" rx="6"/>
+<text class="t" x="488" y="295"><tspan class="s-add">+ </tspan>PulseTargetAdapterTests.swift</text>
+<text class="l" x="488" y="313">play() 반환 · .hidden 첫 body · required · TargetID 재생</text>
+<rect class="mod" x="141" y="356" width="613.6800000000001" height="53" rx="6"/>
+<text class="t" x="153" y="376"><tspan class="s-mod">~ </tspan>PulseTargetTests · PulseTests · RuntimeContractTests · PublicDSLCompileTests</text>
+<text class="l" x="153" y="394">준비 장벽 · PulsePlayer · 런타임 테스트를 지우고 슬롯 기준으로</text>
+<rect class="del" x="141" y="437" width="230" height="53" rx="6"/>
+<text class="t" x="153" y="457" text-decoration="line-through"><tspan class="s-del">- </tspan>런타임 테스트 10개 파일</text>
+<text class="ld" x="153" y="475">PresentationGateTests 외 9개</text>
+<rect class="mod" x="141" y="526" width="311" height="70" rx="6"/>
+<text class="t" x="153" y="546"><tspan class="s-mod">~ </tspan>Pulse+SwiftUI · Timeline+SwiftUI</text>
+<text class="l" x="153" y="564">play() → @discardableResult PulsePlayback</text>
+<text class="ld" x="153" y="581">legacy / runtimeV2 분기</text>
+<rect class="mod" x="480" y="526" width="238" height="70" rx="6"/>
+<text class="t" x="492" y="546"><tspan class="s-mod">~ </tspan>PulseTarget</text>
+<text class="l" x="492" y="564">cancel · isPlaying → 슬롯 소유자</text>
+<text class="ld" x="492" y="581">waitsForInitialPresentation</text>
+<rect class="mod" x="141" y="624" width="298" height="70" rx="6"/>
+<text class="t" x="153" y="644"><tspan class="s-mod">~ </tspan>PulseTargetModifier</text>
+<text class="l" x="153" y="662">TimelineView(.animation(paused:)) 샘플링</text>
+<text class="ld" x="153" y="679">숨김 레이어 · .task 대기</text>
+<rect class="mod" x="467" y="624" width="277" height="70" rx="6"/>
+<text class="t" x="479" y="644"><tspan class="s-mod">~ </tspan>SwiftUITargetRegistry</text>
+<text class="l" x="479" y="662">TargetID → 마운트 Store · coordinator</text>
+<text class="ld" x="479" y="679">PulseTargetBinding 조회</text>
+<rect class="mod" x="141" y="722" width="325" height="70" rx="6"/>
+<text class="t" x="153" y="742"><tspan class="s-mod">~ </tspan>SwiftUITargetStore</text>
+<text class="l" x="153" y="760">id · isFrameDriving · 마지막 값 · mountCount</text>
+<text class="ld" x="153" y="777">activeSession · activeLease · mountTokens</text>
+<rect class="mod" x="494" y="722" width="225" height="70" rx="6"/>
+<text class="t" x="506" y="742"><tspan class="s-mod">~ </tspan>Easing+SwiftUI</text>
+<text class="l" x="506" y="760">제어점 · bounce를 Core에서 읽음</text>
+<text class="ld" x="506" y="777">swiftUIBounce</text>
+<rect class="del" x="141" y="820" width="303.72" height="53" rx="6"/>
+<text class="t" x="153" y="840" text-decoration="line-through"><tspan class="s-del">- </tspan>PulsePlayer · MotionPlaybackSession</text>
+<text class="ld" x="153" y="858">Legacy 재생 경로</text>
+<rect class="del" x="472.72" y="820" width="273.48" height="53" rx="6"/>
+<text class="t" x="484.72" y="840" text-decoration="line-through"><tspan class="s-del">- </tspan>PulseInitialPresentationBarrier</text>
+<text class="ld" x="484.72" y="858">keyWindow · transitionCoordinator</text>
+<rect class="del" x="141" y="901" width="538.08" height="53" rx="6"/>
+<text class="t" x="153" y="921" text-decoration="line-through"><tspan class="s-del">- </tspan>SwiftUIPresentationGate · FrameBoundaryProvider · TargetMountToken</text>
+<text class="ld" x="153" y="939">CADisplayLink 경계 대기</text>
+<rect class="del" x="707.08" y="901" width="205" height="53" rx="6"/>
+<text class="t" x="719.08" y="921" text-decoration="line-through"><tspan class="s-del">- </tspan>SwiftUIRenderer</text>
+<text class="ld" x="719.08" y="939">경계 쓰기 + withAnimation</text>
+<rect class="del" x="141" y="990" width="350.16" height="53" rx="6"/>
+<text class="t" x="153" y="1010" text-decoration="line-through"><tspan class="s-del">- </tspan>Runtime/ 14개 파일 · PlaybackRuntime.swift</text>
+<text class="ld" x="153" y="1028">Scheduler · Session · Lease · Selector</text>
+<rect class="add" x="141" y="1079" width="353" height="70" rx="6"/>
+<text class="t" x="153" y="1099"><tspan class="s-add">+ </tspan>PulsePlayback</text>
+<text class="l" x="153" y="1117">armed · running · paused · finished · cancelled</text>
+<text class="l" x="153" y="1134">frame · values · release · onStateChange</text>
+<rect class="add" x="522" y="1079" width="273" height="70" rx="6"/>
+<text class="t" x="534" y="1099"><tspan class="s-add">+ </tspan>PlaybackCoordinator</text>
+<text class="l" x="534" y="1117">TargetID별 슬롯 하나 · 최신 요청이 이김</text>
+<text class="l" x="534" y="1134">start · owner · release</text>
+<rect class="add" x="141" y="1177" width="239" height="53" rx="6"/>
+<text class="t" x="153" y="1197"><tspan class="s-add">+ </tspan>OriginRule</text>
+<text class="l" x="153" y="1215">25ms × 2 · 250ms · 1/30초 · 2ms</text>
+<rect class="del" x="408" y="1177" width="167.64000000000001" height="53" rx="6"/>
+<text class="t" x="420" y="1197" text-decoration="line-through"><tspan class="s-del">- </tspan>Playback/.gitkeep</text>
+<text class="ld" x="420" y="1215">빈 폴더 표시</text>
+<rect class="add" x="141" y="1266" width="332" height="70" rx="6"/>
+<text class="t" x="153" y="1286"><tspan class="s-add">+ </tspan>MotionPlan+Sample</text>
+<text class="l" x="153" y="1304">sample(_:at:) · sample(at:) · settleDuration</text>
+<text class="l" x="153" y="1321">Spring 잔여 진동 이어받기(Q2)</text>
+<rect class="add" x="501" y="1266" width="184" height="53" rx="6"/>
+<text class="t" x="513" y="1286"><tspan class="s-add">+ </tspan>CubicBezier</text>
+<text class="l" x="513" y="1304">Newton 8회 + 이분법 1e-6</text>
+<rect class="add" x="713" y="1266" width="248" height="70" rx="6"/>
+<text class="t" x="725" y="1286"><tspan class="s-add">+ </tspan>SpringCurve</text>
+<text class="l" x="725" y="1304">ω₀ = 2π/duration, ζ = 1 − bounce</text>
+<text class="l" x="725" y="1321">settlingTime(ε 0.001)</text>
+<rect class="same" x="141" y="1372" width="198" height="53" rx="6"/>
+<text class="t" x="153" y="1392">MotionPlan</text>
+<text class="l" x="153" y="1410">tracks · Segment 그대로 씀</text>
+<rect class="mod" x="141" y="1461" width="346" height="53" rx="6"/>
+<text class="t" x="153" y="1481"><tspan class="s-mod">~ </tspan>Easing</text>
+<text class="l" x="153" y="1499">Bezier.controlPoints · Spring.bounce (package)</text>
+<rect class="mod" x="515" y="1461" width="297" height="53" rx="6"/>
+<text class="t" x="527" y="1481"><tspan class="s-mod">~ </tspan>MotionValues</text>
+<text class="l" x="527" y="1499">interpolating(_:progress:) · value(of:)</text>
+<rect class="alb" x="275.5" y="1347" width="45.800000000000004" height="15" rx="3"/><text class="al" x="279.5" y="1358">tracks</text>
+<rect class="alb" x="470.4" y="1253" width="33.2" height="13" rx="3"/><text class="al" x="474.4" y="1264">y(x)</text>
+<rect class="alb" x="576.4" y="1253" width="33.2" height="13" rx="3"/><text class="al" x="580.4" y="1264">x(t)</text>
+<rect class="alb" x="487.25" y="1391.5" width="29.6" height="15" rx="3"/><text class="al" x="491.25" y="1402.5">보간</text>
+<rect class="alb" x="291" y="1156" width="57.5" height="15" rx="3"/><text class="al" x="295" y="1167">원점 판정</text>
+<rect class="alb" x="67.19999999999999" y="1200.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="71.19999999999999" y="1211.5">sample</text>
+<rect class="alb" x="481.95" y="1066" width="52.1" height="13" rx="3"/><text class="al" x="485.95" y="1077">release</text>
+<rect class="alb" x="61.5" y="879.5" width="39.5" height="15" rx="3"/><text class="al" x="65.5" y="890.5">start</text>
+<rect class="alb" x="298.75" y="701" width="33.2" height="15" rx="3"/><text class="al" x="302.75" y="712">draw</text>
+<rect class="alb" x="43.199999999999996" y="928.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="47.199999999999996" y="939.5">values</text>
+<rect class="alb" x="433.25" y="611" width="39.5" height="13" rx="3"/><text class="al" x="437.25" y="622">mount</text>
+<rect class="alb" x="604.25" y="603" width="45.800000000000004" height="15" rx="3"/><text class="al" x="608.25" y="614">cancel</text>
+<text class="lay" x="18" y="1622">범례</text>
+<rect class="add" x="82" y="1610" width="18" height="14" rx="3"/>
+<text class="l" x="106" y="1622">+ 추가</text>
+<rect class="mod" x="166" y="1610" width="18" height="14" rx="3"/>
+<text class="l" x="190" y="1622">~ 변경</text>
+<rect class="del" x="250" y="1610" width="18" height="14" rx="3"/>
+<text class="l" x="274" y="1622">- 삭제</text>
+<rect class="same" x="334" y="1610" width="18" height="14" rx="3"/>
+<text class="l" x="358" y="1622">그대로 씀</text>
+<text class="l" x="435" y="1622">화살표: 부르는 방향 · 채택 · 주입</text>
 </svg>

@@ -1,10 +1,19 @@
 {
-  "title": "Pulse Core v3 다시 짓기 구현 (3단계까지)",
+  "title": "Pulse Core v3 다시 짓기 구현 (4단계까지)",
   "plan": false,
   "layers": [
     {
       "name": "데모 · 스크립트",
-      "boxes": []
+      "boxes": [
+        {
+          "id": "importcheck",
+          "kind": "mod",
+          "name": "check-core-imports.sh",
+          "lines": [
+            "Sources/ 금지 문자열 9개 검사 추가"
+          ]
+        }
+      ]
     },
     {
       "name": "테스트",
@@ -48,6 +57,30 @@
           "lines": [
             "Replay 슬롯 · 부분 겹침 · Replay 100회 해제"
           ]
+        },
+        {
+          "id": "adaptertests",
+          "kind": "add",
+          "name": "PulseTargetAdapterTests.swift",
+          "lines": [
+            "play() 반환 · .hidden 첫 body · required · TargetID 재생"
+          ]
+        },
+        {
+          "id": "targettests",
+          "kind": "mod",
+          "name": "PulseTargetTests · PulseTests · RuntimeContractTests · PublicDSLCompileTests",
+          "lines": [
+            "준비 장벽 · PulsePlayer · 런타임 테스트를 지우고 슬롯 기준으로"
+          ]
+        },
+        {
+          "id": "runtimetests",
+          "kind": "del",
+          "name": "런타임 테스트 10개 파일",
+          "lines": [
+            "- PresentationGateTests 외 9개"
+          ]
         }
       ]
     },
@@ -56,6 +89,51 @@
       "sub": "SwiftUI Adapter",
       "boxes": [
         {
+          "id": "play",
+          "kind": "mod",
+          "name": "Pulse+SwiftUI · Timeline+SwiftUI",
+          "lines": [
+            "play() → @discardableResult PulsePlayback",
+            "- legacy / runtimeV2 분기"
+          ]
+        },
+        {
+          "id": "target",
+          "kind": "mod",
+          "name": "PulseTarget",
+          "lines": [
+            "cancel · isPlaying → 슬롯 소유자",
+            "- waitsForInitialPresentation"
+          ]
+        },
+        {
+          "id": "modifier",
+          "kind": "mod",
+          "name": "PulseTargetModifier",
+          "lines": [
+            "TimelineView(.animation(paused:)) 샘플링",
+            "- 숨김 레이어 · .task 대기"
+          ]
+        },
+        {
+          "id": "registry",
+          "kind": "mod",
+          "name": "SwiftUITargetRegistry",
+          "lines": [
+            "TargetID → 마운트 Store · coordinator",
+            "- PulseTargetBinding 조회"
+          ]
+        },
+        {
+          "id": "store",
+          "kind": "mod",
+          "name": "SwiftUITargetStore",
+          "lines": [
+            "id · isFrameDriving · 마지막 값 · mountCount",
+            "- activeSession · activeLease · mountTokens"
+          ]
+        },
+        {
           "id": "easingui",
           "kind": "mod",
           "name": "Easing+SwiftUI",
@@ -63,13 +141,54 @@
             "제어점 · bounce를 Core에서 읽음",
             "- swiftUIBounce"
           ]
+        },
+        {
+          "id": "legacy",
+          "kind": "del",
+          "name": "PulsePlayer · MotionPlaybackSession",
+          "lines": [
+            "- Legacy 재생 경로"
+          ]
+        },
+        {
+          "id": "barrier",
+          "kind": "del",
+          "name": "PulseInitialPresentationBarrier",
+          "lines": [
+            "- keyWindow · transitionCoordinator"
+          ]
+        },
+        {
+          "id": "gate",
+          "kind": "del",
+          "name": "SwiftUIPresentationGate · FrameBoundaryProvider · TargetMountToken",
+          "lines": [
+            "- CADisplayLink 경계 대기"
+          ]
+        },
+        {
+          "id": "renderer",
+          "kind": "del",
+          "name": "SwiftUIRenderer",
+          "lines": [
+            "- 경계 쓰기 + withAnimation"
+          ]
         }
       ]
     },
     {
       "name": "Pulse",
       "sub": "Runtime",
-      "boxes": []
+      "boxes": [
+        {
+          "id": "runtime",
+          "kind": "del",
+          "name": "Runtime/ 14개 파일 · PlaybackRuntime.swift",
+          "lines": [
+            "- Scheduler · Session · Lease · Selector"
+          ]
+        }
+      ]
     },
     {
       "name": "PulseCore",
@@ -225,6 +344,36 @@
       "from": "coordinator",
       "to": "playback",
       "label": "release"
+    },
+    {
+      "from": "play",
+      "to": "registry",
+      "label": ""
+    },
+    {
+      "from": "registry",
+      "to": "coordinator",
+      "label": "start"
+    },
+    {
+      "from": "modifier",
+      "to": "store",
+      "label": "draw"
+    },
+    {
+      "from": "store",
+      "to": "playback",
+      "label": "values"
+    },
+    {
+      "from": "modifier",
+      "to": "registry",
+      "label": "mount"
+    },
+    {
+      "from": "target",
+      "to": "registry",
+      "label": "cancel"
     }
   ]
 }
