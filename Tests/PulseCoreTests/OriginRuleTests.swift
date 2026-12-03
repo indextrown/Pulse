@@ -4,8 +4,8 @@ import Testing
 
 /// 원점 규칙 B가 스파이크 실측 프레임 시퀀스에서 같은 원점을 고르는지 확인합니다.
 ///
-/// 프레임 시각은 탭 이후 마이크로초 정수로 적습니다. 밀리초 `Double`로 빼면 42.1 − 17.1이
-/// 25를 아주 조금 넘어 25ms 경계 판정이 흔들리기 때문입니다.
+/// 프레임 시각은 탭 이후 마이크로초 정수로 적습니다. Push(42.1 − 17.1)와 조건부 삽입(119.7 − 94.7)은
+/// 간격이 정확히 25ms라, 경계 판정이 부동소수 표현에 기대지 않게 하려는 것입니다.
 @MainActor
 struct OriginRuleTests {
     struct Fixture: Sendable, CustomStringConvertible {
