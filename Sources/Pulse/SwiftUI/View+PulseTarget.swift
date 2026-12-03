@@ -1,90 +1,35 @@
 import SwiftUI
 
 public extension View {
-    /// SwiftUI View를 PulseTarget의 현재 Motion 값과 연결합니다.
+    /// SwiftUI View를 PulseTarget의 Motion 값과 연결합니다.
     ///
-    /// Target은 View를 직접 참조하지 않습니다. 이 modifier가 Target 저장소를 관찰하고
-    /// 값이 바뀔 때 View의 투명도, 배율, 위치를 갱신합니다. `.hidden` Target은
-    /// View가 최초 숨김 상태를 반영한 뒤 대기 중인 재생을 시작합니다.
+    /// Target마다 `TimelineView`를 두고, 재생 중에는 프레임마다 재생 시간표에서 값을 계산해
+    /// 투명도, 배율, 위치에 적용합니다. 재생 중이 아니면 프레임 공급을 멈추고 마지막 값을
+    /// 그립니다. `.hidden` Target은 첫 body부터 투명하게 그립니다.
     @MainActor
     func pulseTarget(_ target: PulseTarget) -> some View {
-        modifier(
-            PulseTargetModifier(
-                storage: target.resolvedStorage,
-                requiresInitialPresentationBarrier:
-                    target.requiresInitialPresentationBarrier
-            )
-        )
+        modifier(PulseTargetModifier(storage: target.resolvedStorage))
     }
 }
 
 @MainActor
 private struct PulseTargetModifier: ViewModifier {
     let storage: SwiftUITargetStore
-    let requiresInitialPresentationBarrier: Bool
-    let usesLegacyInitialPresentationLayer: Bool
-    @State private var isInitialPresentationReady: Bool
-    @State private var mountToken = TargetMountToken()
-
-    init(
-        storage: SwiftUITargetStore,
-        requiresInitialPresentationBarrier: Bool
-    ) {
-        self.storage = storage
-        self.requiresInitialPresentationBarrier =
-            requiresInitialPresentationBarrier
-        usesLegacyInitialPresentationLayer =
-            requiresInitialPresentationBarrier
-            && PlaybackRuntimeSelector.mode == .legacy
-        _isInitialPresentationReady = State(
-            initialValue: !usesLegacyInitialPresentationLayer
-        )
-    }
 
     func body(content: Content) -> some View {
-        targetContent(content)
-            .onAppear {
-                SwiftUIPresentationGate.shared.mount(
-                    store: storage,
-                    token: mountToken,
-                    requiresFrameBoundary: requiresInitialPresentationBarrier
-                )
-            }
-            .onDisappear {
-                SwiftUIPresentationGate.shared.unmount(
-                    store: storage,
-                    token: mountToken
-                )
-            }
-            .task {
-                guard usesLegacyInitialPresentationLayer else {
-                    return
-                }
-
-                await PulseInitialPresentationBarrier.wait()
-
-                guard !Task.isCancelled else {
-                    return
-                }
-
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-
-                withTransaction(transaction) {
-                    isInitialPresentationReady = true
-                }
-
-                storage.markReadyForPlayback()
-            }
+        TimelineView(.animation(paused: !storage.isFrameDriving)) { context in
+            content.motionValues(draw(at: context.date))
+        }
+        .onAppear {
+            SwiftUITargetRegistry.shared.mount(storage)
+        }
+        .onDisappear {
+            SwiftUITargetRegistry.shared.unmount(storage)
+        }
     }
 
-    @ViewBuilder
-    private func targetContent(_ content: Content) -> some View {
-        if usesLegacyInitialPresentationLayer {
-            content.motionValues(storage.values)
-                .opacity(isInitialPresentationReady ? 1 : 0)
-        } else {
-            content.motionValues(storage.values)
-        }
+    private func draw(at date: Date) -> MotionValues {
+        let owner = SwiftUITargetRegistry.shared.coordinator.owner(of: storage.id)
+        return storage.draw(owner: owner, at: date)
     }
 }

@@ -1,195 +1,52 @@
+import Foundation
 import Observation
-import SwiftUI
 
-/// SwiftUI Target이 현재 표시 계층에 연결된 상태입니다.
-enum TargetPresentationState: Equatable {
-    case unmounted
-    case mountedWaitingForFrame
-    case ready
-}
-
-/// SwiftUI View에 적용할 값과 Target의 현재 재생 소유권을 보관합니다.
+/// SwiftUI Target 하나의 식별자와 마지막으로 그린 값을 보관합니다.
 ///
-/// Store는 Player, Session 또는 Scheduler를 강하게 소유하지 않습니다. Legacy Runtime을
-/// 유지하는 동안에만 활성 Legacy Session을 약하게 참조하며, Runtime V2의 소유권은
-/// 값 타입인 `TargetLease`로 표현합니다.
+/// 재생은 들지 않습니다. 프레임마다 `PlaybackCoordinator`에 이 Target 슬롯의 소유 재생을 묻고,
+/// 소유 재생이 없으면 마지막으로 그린 값(restingValues)을 그립니다.
 @MainActor
 @Observable
-final class SwiftUITargetStore: PlaybackTargetStore, PulsePlaybackTarget {
+final class SwiftUITargetStore {
     let id: TargetID
 
-    /// `Pulse`가 이 Store를 다시 찾을 때 쓰는 값 토큰입니다.
+    /// `TimelineView`가 프레임을 받아야 하는지입니다. SwiftUI가 관찰하는 값은 이것 하나입니다.
+    ///
+    /// body 안에서는 바꾸지 않습니다. 재생 시작 · 취소 · 마운트 때와, 상태 변화를 다음
+    /// 런루프로 미룬 뒤에만 바꿉니다.
+    private(set) var isFrameDriving = false
+
+    /// 마지막으로 그린 값입니다. 소유 재생이 없을 때 이 값을 그립니다.
+    ///
+    /// body에서 매 프레임 기록하므로 관찰하지 않습니다.
     @ObservationIgnored
-    let binding = PulseTargetBinding()
     private(set) var values: MotionValues
 
+    /// 이 Store를 그리는 `.pulseTarget` 수입니다.
     @ObservationIgnored
-    let requiresInitialPresentationBarrier: Bool
+    var mountCount = 0
 
-    @ObservationIgnored
-    private(set) var activeLease: TargetLease?
-
-    @ObservationIgnored
-    private weak var activeSession: (any PulsePlaybackSession)?
-
-    @ObservationIgnored
-    private var isReadyForPlayback: Bool
-
-    @ObservationIgnored
-    private var readyForPlaybackAction: (@MainActor () -> Void)?
-
-    @ObservationIgnored
-    private(set) var presentationState = TargetPresentationState.unmounted
-
-    @ObservationIgnored
-    private var mountTokens: Set<TargetMountToken> = []
-
-    init(
-        id: TargetID,
-        values: MotionValues,
-        waitsForInitialPresentation: Bool = false
-    ) {
+    init(id: TargetID, values: MotionValues) {
         self.id = id
         self.values = values
-        self.requiresInitialPresentationBarrier = waitsForInitialPresentation
-        isReadyForPlayback = !waitsForInitialPresentation
-        SwiftUITargetRegistry.shared.register(self)
     }
 
-    func assignLease(_ lease: TargetLease) {
-        precondition(lease.targetID == id, "A TargetLease must match its Store ID.")
-        activeLease = lease
-    }
-
-    @discardableResult
-    func releaseLease(ifMatching lease: TargetLease) -> Bool {
-        guard activeLease == lease else {
-            return false
+    /// 프레임 시각 `date`에 그릴 값을 계산하고 기록합니다. `TimelineView` body에서 부릅니다.
+    func draw(owner: PulsePlayback?, at date: Date) -> MotionValues {
+        guard let owner else {
+            return values
         }
 
-        activeLease = nil
-        return true
+        let timestamp = Duration.seconds(date.timeIntervalSinceReferenceDate)
+        values = owner.values(for: id, frame: timestamp)
+        return values
     }
 
-    func performWhenReadyForPlayback(
-        _ action: @escaping @MainActor () -> Void
-    ) {
-        guard !isReadyForPlayback else {
-            action()
-            return
-        }
-
-        readyForPlaybackAction = action
-    }
-
-    func markReadyForPlayback() {
-        guard !isReadyForPlayback else {
-            return
-        }
-
-        isReadyForPlayback = true
-
-        let action = readyForPlaybackAction
-        readyForPlaybackAction = nil
-        action?()
-    }
-
-    /// Adapter Mount를 기록하고 Frame Boundary가 필요한지 반환합니다.
-    @discardableResult
-    func mount(
-        token: TargetMountToken,
-        requiresFrameBoundary: Bool
-    ) -> Bool {
-        let wasUnmounted = mountTokens.isEmpty
-        mountTokens.insert(token)
-
-        guard requiresFrameBoundary else {
-            presentationState = .ready
-            return false
-        }
-
-        if wasUnmounted {
-            presentationState = .mountedWaitingForFrame
-        }
-
-        return presentationState != .ready
-    }
-
-    /// Adapter Unmount를 기록하고 마지막 연결이 제거됐는지 반환합니다.
-    @discardableResult
-    func unmount(token: TargetMountToken) -> Bool {
-        mountTokens.remove(token)
-
-        guard mountTokens.isEmpty else {
-            return false
-        }
-
-        presentationState = .unmounted
-        return true
-    }
-
-    /// Batch가 Snapshot한 Mount 중 하나가 여전히 유효할 때만 Ready로 전이합니다.
-    @discardableResult
-    func markPresentationReady(
-        ifMountedWithAny tokens: Set<TargetMountToken>
-    ) -> Bool {
-        guard presentationState == .mountedWaitingForFrame,
-            !mountTokens.isDisjoint(with: tokens)
-        else {
-            return false
-        }
-
-        presentationState = .ready
-        return true
-    }
-
-    func reset(using motion: Motion) {
-        applyWithoutAnimation { values in
-            values = MotionValues()
-            values.applyStartValues(of: motion)
-        }
-    }
-
-    func applyStartValues(of motion: Motion) {
-        applyWithoutAnimation { values in
-            values.applyStartValues(of: motion)
-        }
-    }
-
-    func applyEndValues(of motion: Motion) {
-        values.applyEndValues(of: motion)
-    }
-
-    /// Renderer가 한 Motion 경계에서 완성한 값을 한 번에 기록합니다.
-    func setValues(_ values: MotionValues) {
-        self.values = values
-    }
-
-    func activate(_ session: any PulsePlaybackSession) {
-        guard activeSession !== session else {
-            return
-        }
-
-        activeSession?.cancel(target: id)
-        readyForPlaybackAction = nil
-        activeSession = session
-    }
-
-    func cancel() {
-        activeSession?.cancel(target: id)
-        readyForPlaybackAction = nil
-    }
-
-    var isPlaying: Bool {
-        activeSession?.isPlaying(target: id) ?? false
-    }
-
-    private func applyWithoutAnimation(_ update: (inout MotionValues) -> Void) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            update(&values)
+    /// 소유 재생의 상태에 맞춰 프레임 공급 여부를 갱신합니다. body 밖에서만 부릅니다.
+    func refresh(owner: PulsePlayback?) {
+        let isFrameDriving = owner?.isFrameDriving ?? false
+        if self.isFrameDriving != isFrameDriving {
+            self.isFrameDriving = isFrameDriving
         }
     }
 }

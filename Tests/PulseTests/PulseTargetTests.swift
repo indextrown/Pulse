@@ -48,70 +48,7 @@ struct PulseTargetTests {
         #expect(hiddenTarget.values == MotionValues(opacity: 0))
     }
 
-    @Test("숨겨진 PulseTarget은 최초 표시 준비 뒤 재생한다")
-    @MainActor
-    func hiddenTargetWaitsForInitialPresentation() async throws {
-        let target = PulseTarget(.hidden)
-        let pulse = Pulse(target: target) {
-            Motion(
-                properties: [.opacity(from: 0, to: 1)],
-                easing: .bezier(.out),
-                duration: 0.01
-            )
-        }
-
-        pulse.play()
-        try await Task.sleep(for: .milliseconds(20))
-
-        #expect(target.values.opacity == 0)
-        #expect(target.isPlaying)
-
-        target.resolvedStorage.markReadyForPlayback()
-        try await waitUntilPlaybackFinishes(target)
-
-        #expect(target.values.opacity == 1)
-        #expect(!target.isPlaying)
-    }
-
-    @Test("숨겨진 PulseTarget의 대기 중인 재생을 취소한다")
-    @MainActor
-    func hiddenTargetCancelsPendingPlayback() async throws {
-        let target = PulseTarget(.hidden)
-        let pulse = Pulse(target: target) {
-            Motion(
-                properties: [.opacity(from: 0, to: 1)],
-                easing: .bezier(.out),
-                duration: 0.01
-            )
-        }
-
-        pulse.play()
-        target.cancel()
-        target.resolvedStorage.markReadyForPlayback()
-        try await Task.sleep(for: .milliseconds(20))
-
-        #expect(target.values.opacity == 0)
-        #expect(!target.isPlaying)
-    }
-
 #if os(macOS)
-    @Test("View에 연결한 숨겨진 Target은 최초 표시 후 재생한다")
-    @MainActor
-    func attachedHiddenTargetPlaysAfterInitialPresentation() async throws {
-        let recorder = InitialPlaybackRecorder()
-        let host = NSHostingView(
-            rootView: HiddenTargetPlaybackFixture(recorder: recorder)
-        )
-        host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
-        host.layoutSubtreeIfNeeded()
-
-        try await Task.sleep(for: .milliseconds(100))
-        host.layoutSubtreeIfNeeded()
-
-        #expect(recorder.opacities.first == 0)
-        #expect(recorder.opacities.last == 1)
-    }
-
     @Test("두 선언 방식은 View를 다시 그려도 Target 식별자를 유지한다")
     @MainActor
     func targetIdentitySurvivesViewUpdates() async throws {
@@ -167,73 +104,51 @@ struct PulseTargetTests {
         #expect(pulse.motions == [appear, settle])
     }
 
-    @Test("Target과 연결한 Pulse는 별도 Player 없이 재생된다")
+
+    @Test("Target과 연결한 Pulse는 별도 Player 없이 재생을 시작한다")
     @MainActor
-    func boundPulsePlaysWithoutPublicPlayer() async throws {
-        let target = PulseTarget(id: TargetID("hero-card"))
+    func boundPulseStartsPlayback() {
+        let target = PulseTarget()
         let pulse = Pulse(target: target) {
             Motion(
                 properties: [.opacity(from: 0.2, to: 0.8)],
                 easing: .bezier(.ease),
-                duration: 0.01,
-                delay: 0.01
+                duration: 0.01
             )
         }
 
-        pulse.play()
+        let playback = pulse.play()
 
-        #expect(target.values.opacity == 0.2)
+        #expect(playback.state == .armed)
         #expect(target.isPlaying)
-
-        try await waitUntilPlaybackFinishes(target)
-
-        #expect(target.values.opacity == 0.8)
-        #expect(!target.isPlaying)
     }
 
-    @Test("PulseTarget은 연결된 재생을 직접 취소한다")
+    @Test("PulseTarget은 연결된 재생을 직접 취소하고 그린 값을 유지한다")
     @MainActor
-    func targetCancelsBoundPlayback() async throws {
-        let target = PulseTarget(id: TargetID("hero-card"))
-        let pulse = Pulse(target: target) {
+    func targetCancelsBoundPlayback() {
+        let target = PulseTarget(values: MotionValues(scale: 0.8))
+        let playback = Pulse(target: target) {
             Motion(
                 properties: [.scale(from: 0.8, to: 1)],
                 easing: .bezier(.ease),
-                duration: 0.01,
-                delay: 0.1
+                duration: 0.01
             )
         }
+        .play()
 
-        pulse.play()
         target.cancel()
 
-        try await Task.sleep(for: .milliseconds(130))
-
+        #expect(playback.state == .cancelled)
         #expect(target.values.scale == 0.8)
         #expect(!target.isPlaying)
     }
 
-    @Test("생명주기가 끝난 Target에 연결된 Pulse는 재생하지 않는다")
+    @Test("TargetID만 가진 Pulse도 같은 ID의 Target 슬롯을 가져간다")
     @MainActor
-    func pulseIgnoresReleasedTarget() {
-        var target: PulseTarget? = PulseTarget(id: TargetID("hero-card"))
-        let pulse = Pulse(target: target!) {
-            Motion(
-                properties: [.opacity(from: 0, to: 1)],
-                easing: .spring(.quick)
-            )
-        }
-
-        target = nil
-
-        pulse.play()
-    }
-
-    @Test("TargetID만 가진 Pulse에는 직접 재생할 Target이 연결되지 않는다")
-    @MainActor
-    func unboundPulseHasNoPlaybackTarget() {
+    func targetIDPulseTakesSlot() {
+        let target = PulseTarget(id: TargetID(UUID().uuidString))
         let pulse = Pulse(
-            target: TargetID("hero-card"),
+            target: target.id,
             motions: [
                 Motion(
                     properties: [.opacity(from: 0, to: 1)],
@@ -242,18 +157,10 @@ struct PulseTargetTests {
             ]
         )
 
-        #expect(!pulse.hasPlaybackTarget)
-    }
+        let playback = pulse.play()
 
-    @MainActor
-    private func waitUntilPlaybackFinishes(_ target: PulseTarget) async throws {
-        for _ in 0..<20 {
-            guard target.isPlaying else {
-                return
-            }
-
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        #expect(SwiftUITargetRegistry.shared.coordinator.owner(of: target.id) === playback)
+        #expect(target.isPlaying)
     }
 }
 
@@ -311,42 +218,6 @@ private final class TargetIdentityRecorder {
 
     func record(_ id: TargetID) {
         ids.append(id)
-    }
-}
-
-@MainActor
-@Observable
-private final class InitialPlaybackRecorder {
-    @ObservationIgnored
-    private(set) var opacities: [Double] = []
-
-    func record(_ opacity: Double) {
-        opacities.append(opacity)
-    }
-}
-
-@MainActor
-private struct HiddenTargetPlaybackFixture: View {
-    let recorder: InitialPlaybackRecorder
-    @PulseTarget(.hidden) private var target
-
-    var body: some View {
-        Color.clear
-            .pulseTarget(target)
-            .onAppear {
-                recorder.record(target.values.opacity)
-                Pulse(target: target) {
-                    Motion(
-                        properties: [.opacity(from: 0, to: 1)],
-                        easing: .bezier(.out),
-                        duration: 0.01
-                    )
-                }
-                .play()
-            }
-            .onChange(of: target.values.opacity) { _, opacity in
-                recorder.record(opacity)
-            }
     }
 }
 
