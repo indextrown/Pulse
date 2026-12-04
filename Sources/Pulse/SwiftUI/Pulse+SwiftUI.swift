@@ -39,4 +39,17 @@ public extension Pulse {
             caller: "Pulse.play()"
         )
     }
+
+    /// Pulse를 재생하고, 재생이 끝나면(finished 또는 cancelled) `completion`을 부릅니다.
+    ///
+    /// `completion`은 상태가 바뀐 뒤 다음 런루프에서 불러요. 같은 Target에 새 재생이 오면 이 재생은
+    /// `.cancelled`로 끝납니다.
+    ///
+    /// - Parameter completion: 끝난 상태를 받습니다.
+    /// - Returns: pause · resume · seek · cancel과 진행도를 다루는 재생 핸들입니다.
+    @MainActor
+    @discardableResult
+    func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {
+        play().onCompletion(completion)
+    }
 }

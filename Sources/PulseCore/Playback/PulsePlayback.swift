@@ -30,6 +30,53 @@ public final class PulsePlayback {
         didSet {
             if state != oldValue {
                 onStateChange?(state)
+                if isCompleted {
+                    deliverCompletion()
+                }
+            }
+        }
+    }
+
+    /// 재생이 끝났는지입니다. finished와 cancelled에서 참입니다.
+    public var isCompleted: Bool {
+        state == .finished || state == .cancelled
+    }
+
+    /// 재생이 끝나면(finished 또는 cancelled) `handler`를 부릅니다.
+    ///
+    /// 상태가 바뀐 뒤 다음 런루프에서 부르므로, `handler` 안에서 SwiftUI 상태를 바꿔도 됩니다.
+    /// 이미 끝난 재생이면 다음 런루프에서 바로 부릅니다. 여러 번 등록하면 등록한 순서대로 부릅니다.
+    ///
+    /// ```swift
+    /// Pulse(target: cardTarget) { AnimateTransition.slide.reversed }
+    ///     .play()
+    ///     .onCompletion { state in
+    ///         if state == .finished { isCardShown = false }
+    ///     }
+    /// ```
+    ///
+    /// - Parameter handler: 끝난 상태(`.finished` 또는 `.cancelled`)를 받습니다.
+    /// - Returns: 이어서 쓸 수 있도록 이 재생을 돌려줍니다.
+    @discardableResult
+    public func onCompletion(_ handler: @escaping @MainActor (State) -> Void) -> PulsePlayback {
+        completionHandlers.append(handler)
+        if isCompleted {
+            deliverCompletion()
+        }
+        return self
+    }
+
+    /// 재생이 끝날 때까지 기다렸다가 끝난 상태(`.finished` 또는 `.cancelled`)를 돌려줍니다.
+    ///
+    /// ```swift
+    /// let state = await Timeline { ... }.play().completion
+    /// ```
+    public var completion: State {
+        get async {
+            await withCheckedContinuation { continuation in
+                onCompletion { state in
+                    continuation.resume(returning: state)
+                }
             }
         }
     }
@@ -77,6 +124,7 @@ public final class PulsePlayback {
     private var lastFrame: Duration?
     private var stateBeforePause: State = .armed
     private var settledValuesCache: [TargetID: MotionValues] = [:]
+    private var completionHandlers: [@MainActor (State) -> Void] = []
 
     package init(plan: MotionPlan, required: Set<TargetID>, rule: OriginRule = OriginRule()) {
         self.plan = plan
@@ -229,6 +277,21 @@ public final class PulsePlayback {
         state = .running
         finishIfSettled()
         return elapsed
+    }
+
+    /// 등록된 완료 핸들러를 다음 런루프에서 부르고 비웁니다.
+    private func deliverCompletion() {
+        guard !completionHandlers.isEmpty else {
+            return
+        }
+        let handlers = completionHandlers
+        completionHandlers = []
+        let state = state
+        Task { @MainActor in
+            for handler in handlers {
+                handler(state)
+            }
+        }
     }
 
     private func finishIfSettled() {
