@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `feat/core-v3-rebuild` (main `fa95f6e`에서 땀)
-- 상태: 구현 완료 (단계 8/8, `c442b6a`, 2026-12-05)
+- 상태: 구현 완료 (단계 8/8, `7225644`, 2026-12-05)
 - 작성일: 2026-12-03
 - 출처: 사용자 요청(2026-12-03) "이거 구현하다가 말았는데 pr 머지하고 다시 방향성 찾아줄래? 전체로그보면 막 우회하는 코드들도 많고 그런데 다시 다 뜯어고쳐도 괜찮으니 기획을 다시하고 docs 에 기획만들자" · 이전 방향 문서 `docs/core-v3-tech-spec.html`
 - 같은 내용: `tech-spec.html` · https://claude.ai/artifact/AFSzxEsUCeCQfaDxNcFt7H
@@ -114,12 +114,14 @@ Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임�
 
 | 무엇 | 왜 못 했나 | 영향 받는 곳 | 확인할 방법 |
 | --- | --- | --- | --- |
-| `TimelineView` `context.date`가 실제 표시 시각인지 | 문서는 "스케줄의 date"라고만 해요 | R4, R7, D-2 | 8단계 실기기 녹화 |
-| 같은 화면 갱신에서 여러 `TimelineView`가 같은 date를 받는지 | 공식 언급이 없어요 | R4(2ms 묶기) | Fixture와 실기기 녹화(Spike 화면의 노란 계측 문자열) 비교 |
+| `TimelineView` `context.date`가 실제 표시 시각인지 | 문서는 "스케줄의 date"라고만 해요 | R4, R7, D-2 | 8단계 화면 캡처는 45~58fps라 표시 시각을 판단하지 못했어요. Q10 별도 스펙(Instruments) |
+| 같은 화면 갱신에서 여러 `TimelineView`가 같은 date를 받는지 | 공식 언급이 없어요 | R4(2ms 묶기) | 8단계 실기기에서 카드와 액션 상자가 같은 프레임에 나타났지만, date 값 자체는 재지 않았어요. Q10 별도 스펙 |
 | `.animation` 스케줄의 `cadence`와 `minimumInterval: nil`일 때 실제 간격 | 문서에 없어요 | R4, R7 | Q10 별도 스펙(Instruments) |
 | 화면 갱신이 30Hz가 되면 25ms 기준을 못 넘어 매번 250ms 상한으로 시작하는지 | 저전력 모드(사용자가 켰다고 알려 줌)의 iPhone 15 Pro Max에서는 프레임 간격이 16~17ms로 남아 30Hz 상태를 재현하지 못했어요. 열 상태는 확인하지 않았어요 | R4, D-2 | Q10 별도 스펙(30Hz 고정 기기 · 열 상태) |
-| 재생 중(paused가 아닐 때) `TimelineView`가 같은 화면의 다른 애니메이션을 떨리게 하는지 | 실기기 iOS 17 · 18 포럼 보고가 있고 Apple 답이 없어요 | R7, R13 | 8단계 실기기 확인 |
+| 재생 중(paused가 아닐 때) `TimelineView`가 같은 화면의 다른 애니메이션을 떨리게 하는지 | 실기기 iOS 17 · 18 포럼 보고가 있고 Apple 답이 없어요 | R7, R13 | 8단계 녹화에서 시스템 전환이 끊겨 보인 곳은 없었지만, 캡처 프레임률로는 120Hz 떨림을 판단할 수 없어요. Q10 별도 스펙 |
 | 120Hz · 가변 주사율에서 25ms 기준, 250ms 상한 빈도, 50 Target 비용 | 스파이크 2차 결과가 정성 평가뿐이에요 | D-2, R13 | Q10 별도 스펙 |
+| iOS 26.0 · 26.1의 zoom 전환 회귀가 Zoom 시나리오에 주는 영향 | 8단계는 iOS 26.3 한 대에서만 확인했어요(그 기기에서는 정상) | R13 | iOS 26.0 · 26.1 기기에서 Zoom 시나리오 |
+| 데모 앱이 iPhone ProMotion에서 120Hz로 그리는지 | 데모 Info에 `CADisableMinimumFrameDurationOnPhone`이 없어 60Hz로 묶였을 수 있어요(확인 안 한 기억이에요). 화면 캡처도 60fps를 넘지 않아요 | D-2, R13 | Q10 별도 스펙(Instruments) |
 | macOS `TimelineView` 프레임 특성 | 스파이크는 iOS만 확인했어요 | R7 | macOS에서 재생하는 화면을 녹화해 봐요. Spike 화면은 iOS 18 이상이고 원점 로그(`SpikeLog`)는 6단계에서 지웠어요 |
 
 ## 개념 정리
@@ -131,7 +133,7 @@ Pulse 재생 코어를 `sample(plan, t)` 하나로 다시 짓고, 두 런타임�
 | settleDuration | Spring 잔여 진동까지 포함한 끝 시각. `duration` 이상이에요 | finished 판정 기준이에요 | v3 12절, Q2 |
 | 원점 규칙 B | 모든 마운트된 Target이 시작 상태로 그려진 뒤 25ms 이하 프레임 간격이 2번 이어지는 프레임을 t = 0으로 잡아요. 250ms가 지나면 무조건 시작해요 | onAppear나 Task가 아니라 실제로 화면이 움직이기 시작한 시점을 원점으로 삼아요 | v3 07절, 근거 1 |
 | 정착 시간 (`settlingTime`) | 끝값과의 차이가 계속 0.001 아래인 첫 시각. medium 0.484초, large 0.797초, basic 0.735초예요. SwiftUI `settlingDuration`(0.616 · 0.987 · 0.800초)은 이보다 넉넉한 추정값이에요 | `settleDuration`과 finished 판정이 실제로 멈춘 시점에 맞아요 | D-9, 근거 4 |
-| 같은 프레임 묶기 | 직전 프레임과 2ms 이내면 같은 프레임으로 봐요 | Target마다 `TimelineView` date가 수백 µs씩 달라요 | v3 14절, `SpikeEngine.swift:296` |
+| 같은 프레임 묶기 | 직전 프레임과 2ms 이내면 같은 프레임으로 봐요 | 스파이크에서 Target마다 `TimelineView` date가 수백 µs씩 다르게 관찰됐어요(공식 보장은 없어요, 확인 못 한 것 참고) | v3 14절, `fa95f6e`의 `SpikeEngine.swift:296` |
 | 시간 누적 상한 | 원점 뒤 프레임 간격을 33.3ms로 잘라 더해요 | 프레임이 끊겨도 애니메이션을 건너뛰지 않아요 | v3 09절 |
 | 재생 슬롯 | TargetID마다 소유 재생 하나. 최신 요청이 이겨요 | Lease · Generation · Registry를 대체해요 | v3 05 · 15절 |
 | restingValues | 소유자가 없을 때 그리는 값. `.hidden`이면 opacity 0으로 시작해요 | Barrier 숨김 레이어를 대체해요 | v3 16 · 19절 |
@@ -420,8 +422,8 @@ PulseCore Preset       바뀌지 않음
 눈 확인: iPhone 15 Pro Max에서 Release로 Push, Zoom, Sheet, Tab, 조건부 삽입을 확인해요. 완성 상태가 깜빡이지 않고, 시작 상태가 1프레임 이상 보이고, 같은 원점의 Target이 같은 프레임에 출발하고, Replay와 첫 진입의 곡선이 같아야 해요. SpikeTools로 녹화해 첫 표시 프레임을 진행 기록에 남겨요
 
 - [x] 전체 명령을 실행해요 — 확인: `swift build && swift test && sh Scripts/check-core-imports.sh` 종료 코드 0(PulseTests 28개 · PulseCoreTests 65개), 데모 `xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Release -destination 'platform=iOS Simulator,id=<iPhone 16 Pro Max 기기 id>' CODE_SIGNING_ALLOWED=NO build` 종료 코드 0 (`7407b63`, 2026-12-04)
-- [x] 실기기 다섯 시나리오를 눈으로 확인하고 기록해요 — 눈 확인: iPhone 15 Pro Max(iOS 26.3)에 qakit `--build release`로 Release 앱을 설치하고, Mac에서 iPhone 화면 캡처(AVFoundation)로 녹화해 프레임마다 노란 계측 문자열을 읽었어요. 다섯 시나리오 모두 완성 상태가 먼저 보이지 않았고, 카드와 액션 상자가 같은 프레임에 나타났어요. 결과는 구현 기록의 "검증(8단계, 실기기)"에 있어요 (`c442b6a`, 2026-12-05)
-- [x] 저전력 모드에서 한 시나리오를 확인해요(확인 못 한 것의 "저전력 · 열 상태로 30Hz가 되면…" 항목) — 눈 확인: 사용자가 iPhone에서 저전력 모드를 켰다고 알려 준 뒤 Push Replay를 녹화했어요. armed 3프레임 뒤 tap+56에 t=0이고, 프레임 간격은 16~17ms였어요. 캡처의 상태 막대는 9:41 고정 표시라 저전력 표시를 화면으로는 확인하지 못했어요 (`c442b6a`, 2026-12-05)
+- [x] 실기기 다섯 시나리오를 눈으로 확인하고 기록해요 — 눈 확인: iPhone 15 Pro Max(iOS 26.3)에 qakit `--build release`로 Release 앱을 설치하고, Mac에서 iPhone 화면 캡처(AVFoundation)로 녹화해 프레임마다 노란 계측 문자열을 읽었어요. 다섯 시나리오 모두 완성 상태가 먼저 보이지 않았고, 카드와 액션 상자가 같은 프레임에 나타났어요. Replay는 armed 2~3프레임 동안 시작 상태를 그렸어요. Push 첫 진입과 Replay의 같은 t(600~883ms) 프레임에서 첫 Stagger 항목 밝기가 같았어요(0 · 22 · 102 · 131 · 151 · 161 · 164). 화면 캡처가 60fps를 넘지 않아 120Hz의 한 프레임 깜빡임은 이 방법으로 볼 수 없어요(확인 못 한 것). 결과는 구현 기록의 "검증(8단계, 실기기)"에 있어요 (`c442b6a`, 2026-12-05)
+- [x] 저전력 모드에서 한 시나리오를 확인해요(확인 못 한 것의 "화면 갱신이 30Hz가 되면…" 항목) — 눈 확인: 사용자가 iPhone에서 저전력 모드를 켰다고 알려 준 뒤 Push Replay를 녹화했어요. armed 3프레임 뒤 tap+56에 t=0이고, 프레임 간격은 16~17ms였어요. 캡처의 상태 막대는 9:41 고정 표시라 저전력 표시를 화면으로는 확인하지 못했어요 (`c442b6a`, 2026-12-05)
 
 ## 근거 1. 이 저장소 코드 조사 (main fa95f6e, 2026-12-03)
 
@@ -492,11 +494,11 @@ PulseCore Preset       바뀌지 않음
 
 ## 진행과 이력
 
-### 구현 기록 (`6d29e3d`, 2026-12-04)
+### 구현 기록 (`7225644`, 2026-12-05)
 
-기준: main `fa95f6e` → `feat/core-v3-rebuild` `6d29e3d`. 7단계까지예요.
+기준: main `fa95f6e` → `feat/core-v3-rebuild` `7225644`. 8단계까지예요(8단계는 확인만 했고, troubleshooting 문서의 저전력 관찰 한 줄을 고쳤어요).
 
-![Pulse Core v3 다시 짓기 구현 (7단계까지)](images/core-v3-rebuild-arch.svg)
+![Pulse Core v3 다시 짓기 구현 (8단계까지)](images/core-v3-rebuild-arch.svg)
 
 ```text
 범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
@@ -584,7 +586,7 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 - 검증(6단계): `! git grep -q -e PULSE_RUNTIME -e SpikeEngine -- Demo` 종료 코드 0, 데모 `xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Debug -destination 'platform=iOS Simulator,id=<iPhone 16 Pro Max 기기 id>' CODE_SIGNING_ALLOWED=NO build` 종료 코드 0, 같은 명령의 `-configuration Release` 종료 코드 0
 - 검증(7단계): `! git grep -q -e PulseInitialPresentationBarrier -e PlaybackReadinessBarrier -- docs/timeline-initial-playback-troubleshooting.md && git grep -q PulsePlayback -- README.md` 종료 코드 0(`62bbd68`에서는 종료 코드 1), `! git grep -q -e Pulse.Spike -e core-v3-tech-spec -- Demo/PulseDemo/SpikeTools/README.md` 종료 코드 0, README 사용 예를 옮긴 저장소 밖 임시 패키지 `swift build` 종료 코드 0. 7단계는 Sources · Tests · 데모 코드를 고치지 않아 `swift test`와 데모 빌드는 다시 돌리지 않았어요
 - 검증(8단계, Simulator): 실기기 대신 iPhone 16 Pro Max Simulator(iOS 18.3, 60Hz)에 Release 빌드를 설치해 다섯 시나리오를 `simctl io recordVideo`로 녹화하고 프레임마다 노란 계측 문자열(`tap+` · `t`)을 읽었어요(2026-12-05, `e0637d5`). 다섯 시나리오 모두 화면 전환 중 완성 상태가 먼저 보이지 않았고, 카드와 액션 상자는 같은 프레임에 나타났어요(t=200 직후). 원점(t=0)까지 걸린 시간: Push 약 123ms, Zoom 약 125ms, Sheet 약 211ms, Tab 약 79ms, 조건부 삽입 43ms(armed 3프레임). Replay는 Push 49ms · Zoom 44ms · Sheet 46ms이고 셋 다 armed가 3프레임 보였어요. 원점 뒤 `t`는 `tap+`와 같은 간격(16~17ms)으로 늘었고, 둘이 같이 크게 뛴 구간(예: Push Replay `tap+` 232 → 382 → 615)은 녹화가 프레임을 놓친 것이에요(SpikeTools README의 34ms 규칙). 계측 문자열은 Target과 따로 그리는 `TimelineView`라, t=0으로 표시된 프레임에 제목이 이미 조금 보이는 경우가 있었어요(문자열이 Target보다 한 프레임쯤 늦어요). 120Hz · 실제 표시 시각 · 저전력 모드는 Simulator로 확인할 수 없어 실기기 항목으로 남겨요
-- 검증(8단계, 실기기): iPhone 15 Pro Max(iOS 26.3, USB)에 qakit `--build release`로 설치한 Release 앱을 qakit 탭으로 진행하고, Mac에서 iPhone 화면 캡처(AVFoundation `AVCaptureMovieFileOutput`, 약 45~58fps)로 녹화했어요(2026-12-05, `c442b6a`). 원점(t=0)까지 걸린 시간: Zoom 약 90ms, Sheet 약 115~118ms, Tab 약 61ms, 조건부 삽입 65ms(armed 2프레임). Replay는 Push 51ms · Zoom 약 53ms · Sheet 53ms이고 armed가 2~3프레임 보였어요. 원점 뒤 `t`는 `tap+`와 같은 간격으로 늘었어요. Push 첫 진입은 계측 문자열이 전환이 끝날 때까지(약 tap+556) iOS 26 내비게이션 바 아래에 가려 원점 시각을 읽지 못했어요. 같은 프레임들에서 제목은 전환 중 흐린 상태에서 나타났고 카드 · 액션 상자는 숨은 상태로 시작했어요. 저전력 모드(사용자가 켬)에서 Push Replay는 armed 3프레임 뒤 tap+56에 t=0이었어요. 화면 캡처는 60fps를 넘지 않아 120Hz 동작은 이 방법으로 볼 수 없어요. 확인 중 다른 앱 알림 배너가 화면 위쪽을 덮은 동안에는 Replay · Insert 탭이 배너에 막혀, 배너가 사라진 뒤 다시 녹화했어요. 화면 캡처를 시작하면 USB 연결이 바뀌어 qakit 실행기가 한 번 끊기고 다시 붙어요
+- 검증(8단계, 실기기): iPhone 15 Pro Max(iOS 26.3, USB)에 qakit `--build release`로 설치한 Release 앱을 qakit 탭으로 진행하고, Mac에서 iPhone 화면 캡처(AVFoundation `AVCaptureMovieFileOutput`, 약 45~58fps)로 녹화했어요(2026-12-05, `c442b6a`). 원점(t=0)까지 걸린 시간: Zoom 약 90ms, Sheet 약 115~118ms, Tab 약 61ms, 조건부 삽입 65ms(armed 2프레임). Replay는 Push 51ms · Zoom 약 53ms · Sheet 53ms이고 armed가 2~3프레임 보였어요. 원점 뒤 `t`는 `tap+`와 같은 간격으로 늘었어요. Push 첫 진입은 계측 문자열이 전환이 끝날 때까지(약 tap+556) iOS 26 내비게이션 바 아래에 가려 원점 시각을 읽지 못했어요. 같은 프레임들에서 제목은 전환 중 흐린 상태에서 나타났고 카드 · 액션 상자는 숨은 상태로 시작했어요. Push 첫 진입과 Replay의 곡선은 같은 t의 프레임에서 첫 Stagger 항목 아이콘 영역(110 × 110px)의 평균 밝기를 비교해 확인했어요. t = 600 · 700 · 767 · 800 · 833 · 867 · 883ms에서 두 값이 모두 같았어요(0 · 22 · 102 · 131 · 151 · 161 · 164). 4단계에서 남긴 "첫 녹화 프레임 앞에 시작값 프레임이 있었는지"는 Replay에서 답했어요. armed 2~3프레임 동안 Target이 시작 상태(숨김)로 그려진 뒤 t가 0에서 출발했어요. 첫 진입은 전환과 겹쳐 같은 판단을 할 수 없었어요. 저전력 모드(사용자가 켬)에서 Push Replay는 armed 3프레임 뒤 tap+56에 t=0이었어요. 화면 캡처는 60fps를 넘지 않아 120Hz 동작은 이 방법으로 볼 수 없어요. 확인 중 다른 앱 알림 배너가 화면 위쪽을 덮은 동안에는 Replay · Insert 탭이 배너에 막혀, 배너가 사라진 뒤 다시 녹화했어요. 화면 캡처를 시작하면 USB 연결이 바뀌어 qakit 실행기가 한 번 끊기고 다시 붙어요
 - 안과 달라진 점: `MotionValues.value(of:)`를 더했어요(1단계에 package로 더했고, 5단계에서 internal로 바꿨어요. Spring 이어받기용). `SpringContractTests`의 정착 시간 조건은 D-9로 바꿨어요. `PulsePlayback`은 `onStateChange` 콜백으로 상태 변화를 알려요(D-10). `OriginRule`은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요). `PlaybackCoordinator`에 테스트 확인용 `playbackCount`(슬롯을 가진 재생 수, 5단계부터 internal)를 더했고, `start`는 `rule:`을 받아요(기본값 `OriginRule()`). 공용 인스턴스는 `SwiftUITargetRegistry`가 들어요(4단계). 4단계 Adapter의 동작: 컴파일할 수 없는 선언은 `assertionFailure` 뒤 이미 cancelled인 `PulsePlayback`을 돌려줘요. `PulseTarget.values` 비관찰, `cancel()`은 그 Target만, `isPlaying`은 armed · running, 마운트 없는 `play()`는 armed 유지예요(D-11). `PulseTargetTests`는 단계에 적은 준비 장벽 테스트 3개와 :232 말고도, 프레임 없이 시간이 흐르던 런타임에 기대던 재생 테스트 2개를 슬롯 기준으로 고치고 "생명주기가 끝난 Target" 테스트 1개를 지웠어요(새 Adapter는 화면 프레임이 있어야 시간이 흘러요). 그 Target ID로 마운트된 View가 모두 사라지면(`onDisappear`) 슬롯을 비워요. 상태 변화 반영은 `Task { @MainActor in }`로 다음 런루프에 해요. 5단계: `MotionPlan`에 `orderedSegments` · `isOrdered(_:before:)`(internal)를 더해 Compiler 정렬 · `TimelineSchedule` 투영 · 테스트가 같은 순서 규칙을 써요. `MotionPlanTests`의 기존 실행 계획 비교 테스트는 `orderedSegments` 순서 테스트로 바꿨어요(PulseCoreTests 66 → 65개는 binding 테스트 삭제분이에요). `package` 정리는 D-4 항목이라 5단계 `대상:`에 적지 않은 파일의 접근 수준도 바꿨어요(동작 변경 없음): Compiler의 `MotionValidator` · `MotionDurationResolver` · `PlaybackDefinitionSnapshot`, Evaluator · Playback · Description · Preset 파일. 테스트용 SPI는 D-13대로 남겼어요(2026-12-04 사용자 확인). Q12 답에 따라 6단계 전에 `PulseSchedule.swift` · `TimelineSchedule.swift`의 `makeSchedule()`을 public으로 되돌렸어요(`87ea06d`). 6단계: Spike 화면의 노란 계측 문자열(`tap+… t=…`)은 SpikeTools README의 녹화 분석이 읽으므로 남겼어요. t는 공개 API만으로 `progress × makeSchedule().totalDuration`을 계산하고, 문자열을 그리는 `TimelineView(.animation)`은 Spike 화면이 떠 있는 동안 멈추지 않아요(`PulsePlayback`은 관찰할 수 없어요, D-10). 원점 규칙 A/B 선택과 "Push · 현재 런타임" 비교 화면은 런타임이 하나뿐이라 지웠어요. `SpikeLog`를 지워서 SpikeTools README의 "로그" 절(`Pulse.Spike` 로그)은 더 맞지 않아요. SpikeTools README는 Q13 답(D-14)에 따라 7단계에서 고쳤어요. 7단계: README는 TargetID로 만든 Pulse도 같은 ID의 View가 마운트돼 있으면 `play()`로 재생한다고 적었어요(R8). 이전 README의 "TargetID Pulse는 직접 재생할 수 없다" 문장 2곳을 바꿨어요. runtime-v2 문서는 `git mv`로 옮겨 내용은 그대로이고, wbs 05 · 09의 troubleshooting 상대 링크만 새 위치에 맞췄어요. 검증 명령 줄의 `README.md` · baseline 문서 근거 위치를 지금 위치로 고쳤어요. 검토 뒤 README와 troubleshooting에서 아직 확인하지 않은 프레임 동작을 사실처럼 쓴 문장 4곳을 고쳤어요(`6d29e3d`): Target마다 2ms 안쪽의 다른 시각을 받는다는 문장, macOS에서 같게 동작한다는 문장, 진입 애니메이션의 앞부분을 건너뛰지 않는다는 문장, Timeline 직접 재생에 `PulseTarget`만 쓴다는 문장이에요
 
 ### 진행 기록
@@ -607,6 +609,7 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 - 2026-12-04: 사용자가 "네, 1단계부터 구현해줘"라고 다시 요청했어요. 1~7단계는 이미 커밋돼 있어 전체 명령으로 다시 확인하고 8단계 첫 항목을 끝냈어요. 실기기(iPhone 15 Pro Max)는 `xcrun devicectl list devices`에서 unavailable이라 남은 두 항목은 기기 연결 뒤에 해요.
 - 2026-12-05: 사용자가 "시뮬레이터로안되니"라고 물었고, 시뮬레이터로 먼저 확인하고 실기기 항목은 남겨 두기(추천)를 골랐어요. `완료 조건:`과 눈 확인 조건은 바꾸지 않았어요. qa-kit 임시 작업공간(scratchpad)에서 `qakit --build release`로 Release 앱을 띄워 탭했어요.
 - 2026-12-05: 사용자가 iPhone을 연결했고("아이폰연결했어 해봐"), 직접 탭해 달라는 부탁에 "너가해"라고 답해 qakit으로 진행했어요. 저전력 모드는 사용자가 켰어요("켰어, 진행해"). 녹화 파일에는 다른 앱 알림이 찍혀 저장소 밖 scratchpad에만 두고 스펙 · 게시물에 옮기지 않았어요.
+- 2026-12-05: 8단계 뒤 PR 전 gp-review(opus) 검토: 어긋남 3 · 애매 6 · 대조 못 함 5. 어긋남 3건(확인 못 한 것의 8단계 확인 방법 3행, 첫 진입 · Replay 곡선 비교, 구현 기록 제목)과 애매 5건(120Hz 한계 행 추가, iOS 26.0 · 26.1 zoom 행으로 좁혀 되살림, 30Hz 항목 이름, 4단계에서 넘긴 시작값 프레임 질문, 개념 정리의 µs 문장)을 반영했어요. 8단계 첫 항목의 근거 커밋(`7407b63`, 실행할 때의 HEAD)은 그대로 뒀어요. troubleshooting 문서의 저전력 한 줄을 관찰에 맞게 고쳤어요(`7225644`). `OriginRule.swift:22` 주석의 µs 문장은 코드라 이번에 고치지 않았어요.
 
 ### 버전 히스토리
 
@@ -624,3 +627,4 @@ PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 | 2026-12-04 | 7단계 검토 반영(`6d29e3d`). 8단계 전체 명령 항목 완료 |
 | 2026-12-05 | 8단계 Simulator Release 눈 확인 기록. 실기기 · 저전력 항목은 미완료로 둠 |
 | 2026-12-05 | 8단계 실기기 · 저전력 확인 완료(8/8). 확인 못 한 것에서 iOS 26 zoom 행을 지우고 30Hz 행을 재현 못 한 상태로 고침 |
+| 2026-12-05 | PR 전 검토 반영. 확인 못 한 것 정리(120Hz 행 추가, zoom 행을 26.0 · 26.1로 좁힘), 첫 진입 · Replay 곡선 비교 기록 |
