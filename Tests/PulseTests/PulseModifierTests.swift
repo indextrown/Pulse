@@ -101,7 +101,7 @@ struct PulseModifierTests {
         #expect(recorder.values == [false])
 
         Pulse(target: target) { fadeIn }.play()
-        host.settleSwiftUI()
+        host.settleSwiftUI { recorder.values.last == true }
 
         #expect(recorder.values.last == true)
     }
@@ -174,7 +174,9 @@ struct ReduceMotionAdapterTests {
         let host = NSHostingView(rootView: ReduceFixture(recorder: recorder).pulseReduceMotion(.always))
         host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
 
-        host.settleSwiftUI()
+        host.settleSwiftUI {
+            recorder.target?.values == MotionValues(opacity: 0, translateY: 4)
+        }
 
         // 동작 줄이기가 없으면 시작값 8, 줄이면 끝값 4입니다. 재생 전 값(0)과도 다릅니다.
         let target = try #require(recorder.target)
