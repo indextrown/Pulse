@@ -58,6 +58,12 @@ public enum PulseScheduleError: Error, Sendable, Equatable {
 
     /// Property의 시작값과 끝값은 유한한 값이어야 합니다.
     case invalidPropertyValue(motionIndex: Int, property: MotionProperty.Kind)
+
+    /// 재생 횟수는 1 이상이어야 합니다.
+    case invalidPlayCount
+
+    /// 무한 반복(`.infinite`)은 Pulse를 단독으로 재생할 때만 쓸 수 있습니다. Timeline 안에서는 쓸 수 없습니다.
+    case infinitePlayCountInTimeline
 }
 
 public extension Pulse {

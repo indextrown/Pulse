@@ -35,14 +35,14 @@ public extension View {
         _ initialVisibility: PulseTarget.InitialVisibility = .visible,
         trigger: Trigger,
         playsOnAppear: Bool = false,
-        @MotionBuilder motions: () -> [Motion]
+        @MotionBuilder motions: () -> PulseContent
     ) -> some View {
         modifier(
             PulseTriggerModifier(
                 initialVisibility: initialVisibility,
                 trigger: trigger,
                 playsOnAppear: playsOnAppear,
-                motions: motions()
+                content: motions()
             )
         )
     }
@@ -66,14 +66,14 @@ public extension View {
     @MainActor
     func pulseOnAppear(
         _ initialVisibility: PulseTarget.InitialVisibility = .visible,
-        @MotionBuilder motions: () -> [Motion]
+        @MotionBuilder motions: () -> PulseContent
     ) -> some View {
         modifier(
             PulseTriggerModifier(
                 initialVisibility: initialVisibility,
                 trigger: 0,
                 playsOnAppear: true,
-                motions: motions()
+                content: motions()
             )
         )
     }
@@ -84,7 +84,7 @@ public extension View {
 private struct PulseTriggerModifier<Trigger: Equatable>: ViewModifier {
     let trigger: Trigger
     let playsOnAppear: Bool
-    let motions: [Motion]
+    let content: PulseContent
 
     @PulseTarget private var target: PulseTarget
 
@@ -92,11 +92,11 @@ private struct PulseTriggerModifier<Trigger: Equatable>: ViewModifier {
         initialVisibility: PulseTarget.InitialVisibility,
         trigger: Trigger,
         playsOnAppear: Bool,
-        motions: [Motion]
+        content: PulseContent
     ) {
         self.trigger = trigger
         self.playsOnAppear = playsOnAppear
-        self.motions = motions
+        self.content = content
         _target = PulseTarget(initialVisibility)
     }
 
@@ -114,6 +114,6 @@ private struct PulseTriggerModifier<Trigger: Equatable>: ViewModifier {
     }
 
     private func play() {
-        Pulse(target: target, motions: motions).play()
+        Pulse(target: target, motions: content.motions, haptics: content.haptics).play()
     }
 }

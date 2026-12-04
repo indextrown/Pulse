@@ -56,12 +56,25 @@ final class SwiftUITargetRegistry {
             return playback
         }
 
+        // .ignore로 선언한 Pulse의 Target이 재생 중이면 새 재생을 시작하지 않고 지금 재생을 돌려줍니다.
+        for target in definition.ignoringTargets.sorted(by: { $0.rawValue < $1.rawValue }) {
+            if let current = coordinator.owner(of: target), current.isFrameDriving {
+                return current
+            }
+        }
+
         let targetIDs = plan.targetIDs
         let playback = coordinator.start(plan, mounted: mountedTargetIDs)
         playback.onStateChange = { [weak self] _ in
             // body 안의 프레임 처리에서 불릴 수 있으므로 관찰 값 갱신은 다음 런루프로 미룹니다.
             Task { @MainActor in
                 self?.refresh(targetIDs)
+            }
+        }
+        playback.onHaptic = { [weak self] haptic, target in
+            // 프레임 처리 중에 불리므로 다음 런루프에서 그 Target의 View 하나에 요청합니다.
+            Task { @MainActor in
+                self?.stores(for: target).first?.requestHaptic(haptic)
             }
         }
         refresh(targetIDs)

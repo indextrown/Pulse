@@ -26,16 +26,23 @@ package struct MotionPlan: Sendable, Equatable {
     /// Target별 Segment입니다. 시작 시각 오름차순이며 같은 Target의 구간은 겹치지 않습니다.
     let tracks: [TargetID: [Segment]]
 
-    /// 마지막 Segment가 끝나는 시각입니다.
+    /// 마지막 Segment가 끝나는 시각입니다. 무한 반복이면 한 주기의 길이입니다.
     let duration: Duration
+
+    /// 시각 순서로 정렬한 Haptic입니다. 같은 시각이면 선언 순서입니다.
+    var hapticEvents: [HapticEvent] = []
+
+    /// 무한 반복(`PlayCount.infinite`)인지입니다. 참이면 재생은 끝나지 않고 `duration`마다 처음으로 돌아갑니다.
+    let repeatsForever: Bool
 
     package var targetIDs: Set<TargetID> {
         Set(tracks.keys)
     }
 
-    package init(tracks: [TargetID: [Segment]], duration: Duration) {
+    package init(tracks: [TargetID: [Segment]], duration: Duration, repeatsForever: Bool = false) {
         self.tracks = tracks
         self.duration = duration
+        self.repeatsForever = repeatsForever
     }
 
     /// 모든 Target의 Segment를 시작 시각 순서로, 같은 시각이면 선언 순서로 펼칩니다.

@@ -30,19 +30,67 @@ public final class PulsePlayback {
         didSet {
             if state != oldValue {
                 onStateChange?(state)
+                if isCompleted {
+                    deliverCompletion()
+                }
+            }
+        }
+    }
+
+    /// 재생이 끝났는지입니다. finished와 cancelled에서 참입니다.
+    public var isCompleted: Bool {
+        state == .finished || state == .cancelled
+    }
+
+    /// 재생이 끝나면(finished 또는 cancelled) `handler`를 부릅니다.
+    ///
+    /// 상태가 바뀐 뒤 다음 런루프에서 부르므로, `handler` 안에서 SwiftUI 상태를 바꿔도 됩니다.
+    /// 이미 끝난 재생이면 다음 런루프에서 바로 부릅니다. 여러 번 등록하면 등록한 순서대로 부릅니다.
+    ///
+    /// ```swift
+    /// Pulse(target: cardTarget) { AnimateTransition.slide.reversed }
+    ///     .play()
+    ///     .onCompletion { state in
+    ///         if state == .finished { isCardShown = false }
+    ///     }
+    /// ```
+    ///
+    /// - Parameter handler: 끝난 상태(`.finished` 또는 `.cancelled`)를 받습니다.
+    /// - Returns: 이어서 쓸 수 있도록 이 재생을 돌려줍니다.
+    @discardableResult
+    public func onCompletion(_ handler: @escaping @MainActor (State) -> Void) -> PulsePlayback {
+        completionHandlers.append(handler)
+        if isCompleted {
+            deliverCompletion()
+        }
+        return self
+    }
+
+    /// 재생이 끝날 때까지 기다렸다가 끝난 상태(`.finished` 또는 `.cancelled`)를 돌려줍니다.
+    ///
+    /// ```swift
+    /// let state = await Timeline { ... }.play().completion
+    /// ```
+    public var completion: State {
+        get async {
+            await withCheckedContinuation { continuation in
+                onCompletion { state in
+                    continuation.resume(returning: state)
+                }
             }
         }
     }
 
     /// Plan 길이 대비 진행도입니다. 0...1이며 Spring 잔여 진동 구간에서도 1을 넘지 않습니다.
     ///
-    /// 원점 전에 `seek(to:)`를 불렀다면 원점에서 적용할 위치를 돌려줍니다.
+    /// 원점 전에 `seek(to:)`를 불렀다면 원점에서 적용할 위치를 돌려줍니다. 무한 반복이면 지금 주기
+    /// 안의 진행도입니다.
     public var progress: Double {
         let duration = plan.duration
         guard duration > .zero else {
             return state == .finished ? 1 : 0
         }
-        let position = hasOrigin ? elapsed : (pendingSeek ?? .zero)
+        let position = hasOrigin ? looped(elapsed) : (pendingSeek ?? .zero)
         return min(max(position / duration, 0), 1)
     }
 
@@ -69,6 +117,11 @@ public final class PulsePlayback {
     /// 상태가 바뀔 때 부릅니다. SwiftUI Adapter는 body 밖으로 미뤄 관찰 값을 갱신합니다.
     package var onStateChange: ((State) -> Void)?
 
+    /// 재생 시각이 Haptic 자리를 지날 때 부릅니다. 프레임 처리 중에 불리므로 Adapter가 body 밖으로 미룹니다.
+    ///
+    /// 이 재생이 아직 그리는 Target의 Haptic만 부릅니다. `seek(to:)`으로 건너뛴 Haptic은 부르지 않습니다.
+    package var onHaptic: ((Haptic, TargetID) -> Void)?
+
     private var hasOrigin = false
     private var pendingSeek: Duration?
     private var presented: Set<TargetID> = []
@@ -76,6 +129,8 @@ public final class PulsePlayback {
     private var steadyFrames = 0
     private var lastFrame: Duration?
     private var stateBeforePause: State = .armed
+    private var settledValuesCache: [TargetID: MotionValues] = [:]
+    private var completionHandlers: [@MainActor (State) -> Void] = []
 
     package init(plan: MotionPlan, required: Set<TargetID>, rule: OriginRule = OriginRule()) {
         self.plan = plan
@@ -136,9 +191,30 @@ public final class PulsePlayback {
     // MARK: - Adapter SPI
 
     /// Target의 프레임 시각 `timestamp`에서 그릴 값입니다. 프레임을 처리한 뒤 샘플링합니다.
-    package func values(for target: TargetID, frame timestamp: Duration) -> MotionValues {
+    ///
+    /// `reducingMotion`이 참이면 투명도만 시간표대로 바꾸고, 배율 · 위치 같은 움직임은
+    /// 재생이 끝났을 때의 값으로 고정합니다(동작 줄이기).
+    package func values(
+        for target: TargetID,
+        frame timestamp: Duration,
+        reducingMotion: Bool = false
+    ) -> MotionValues {
         let time = frame(target: target, timestamp: timestamp)
-        return plan.sample(target, at: time)
+        let values = plan.sample(target, at: time)
+        guard reducingMotion else {
+            return values
+        }
+        return values.replacingMovement(with: settledValues(for: target))
+    }
+
+    /// Target이 재생을 마쳤을 때의 값입니다. 동작 줄이기에서 움직임 값으로 씁니다.
+    private func settledValues(for target: TargetID) -> MotionValues {
+        if let cached = settledValuesCache[target] {
+            return cached
+        }
+        let values = plan.sample(target, at: plan.settleDuration)
+        settledValuesCache[target] = values
+        return values
     }
 
     /// Target 하나가 그려진 프레임을 처리하고 샘플링할 시각을 돌려줍니다. 원점 전에는 `nil`입니다.
@@ -147,7 +223,7 @@ public final class PulsePlayback {
     /// 한 프레임으로 묶습니다.
     func frame(target: TargetID, timestamp: Duration) -> Duration? {
         guard isFrameDriving, targets.contains(target) else {
-            return hasOrigin ? elapsed : nil
+            return hasOrigin ? looped(elapsed) : nil
         }
 
         let delta = lastFrame.map { timestamp - $0 }
@@ -158,10 +234,14 @@ public final class PulsePlayback {
 
         if state == .running {
             if isNewFrame, let delta {
+                let before = looped(elapsed)
                 elapsed += min(delta, rule.maxStep)
+                finishIfSettled()
+                fireHaptics(after: before, through: looped(elapsed))
+            } else {
+                finishIfSettled()
             }
-            finishIfSettled()
-            return elapsed
+            return looped(elapsed)
         }
 
         presented.insert(target)
@@ -206,10 +286,66 @@ public final class PulsePlayback {
         pendingSeek = nil
         state = .running
         finishIfSettled()
-        return elapsed
+        fireHaptics(from: looped(elapsed), through: looped(elapsed))
+        return looped(elapsed)
+    }
+
+    /// `start` 초과 `end` 이하 시각의 Haptic을 부릅니다. 무한 반복에서 주기를 넘으면 두 구간으로 나눕니다.
+    private func fireHaptics(after start: Duration, through end: Duration) {
+        guard onHaptic != nil, !plan.hapticEvents.isEmpty else {
+            return
+        }
+        if end >= start {
+            fire { $0 > start && $0 <= end }
+        } else {
+            fire { $0 > start && $0 <= plan.duration }
+            fire { $0 >= .zero && $0 <= end }
+        }
+    }
+
+    /// `start` 이상 `end` 이하 시각의 Haptic을 부릅니다. 원점에서 첫 자리의 Haptic을 부를 때 씁니다.
+    private func fireHaptics(from start: Duration, through end: Duration) {
+        guard onHaptic != nil, !plan.hapticEvents.isEmpty else {
+            return
+        }
+        fire { $0 >= start && $0 <= end }
+    }
+
+    private func fire(where isInRange: (Duration) -> Bool) {
+        for event in plan.hapticEvents where isInRange(event.time) && targets.contains(event.target) {
+            onHaptic?(event.haptic, event.target)
+        }
+    }
+
+    /// 무한 반복이면 `time`을 한 주기 안의 시각으로 돌립니다. 아니면 그대로입니다.
+    private func looped(_ time: Duration) -> Duration {
+        let cycle = plan.duration
+        guard plan.repeatsForever, cycle > .zero, time >= cycle else {
+            return time
+        }
+        let completedCycles = Int(time / cycle)
+        return time - cycle * completedCycles
+    }
+
+    /// 등록된 완료 핸들러를 다음 런루프에서 부르고 비웁니다.
+    private func deliverCompletion() {
+        guard !completionHandlers.isEmpty else {
+            return
+        }
+        let handlers = completionHandlers
+        completionHandlers = []
+        let state = state
+        Task { @MainActor in
+            for handler in handlers {
+                handler(state)
+            }
+        }
     }
 
     private func finishIfSettled() {
+        guard !plan.repeatsForever else {
+            return
+        }
         let settle = plan.settleDuration
         guard elapsed >= settle else {
             return

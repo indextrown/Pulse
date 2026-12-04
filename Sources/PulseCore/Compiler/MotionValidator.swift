@@ -54,7 +54,8 @@ private extension MotionProperty {
         case .opacity(let from, let to),
              .scale(let from, let to),
              .translateX(let from, let to),
-             .translateY(let from, let to):
+             .translateY(let from, let to),
+             .rotation(let from, let to):
             from.isFinite && to.isFinite
         }
     }

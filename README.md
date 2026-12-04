@@ -4,7 +4,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직여요. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지해요.
 
-> Pulse는 현재 개발 중이에요. 지금은 이징 토큰, `Motion` 설명 모델, `AnimateTransition` Preset, SwiftUI 순차 재생과 Timeline 재생 API, 재생 핸들 `PulsePlayback`을 제공해요.
+> Pulse는 현재 개발 중이에요. 지금은 이징 토큰, `Motion` 설명 모델, `AnimateTransition` · `AnimateEffect` Preset, SwiftUI 순차 재생과 Timeline 재생 API, 재생 핸들 `PulsePlayback`, 재생 정책, 햅틱, 동작 줄이기 대응을 제공해요.
 
 Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있어요.
 
@@ -147,6 +147,15 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
     isVisible = true
 }
 ```
+
+`MotionProperty`로 바꿀 수 있는 속성은 다섯 가지예요.
+
+| Property | 값 |
+| --- | --- |
+| `.opacity(from:to:)` | 불투명도예요. `0...1`이에요. |
+| `.scale(from:to:)` | 크기 배율이에요. |
+| `.translateX(from:to:)` · `.translateY(from:to:)` | 원래 위치에서 옮긴 거리(pt)예요. |
+| `.rotation(from:to:)` | 회전 각도(도)예요. 양수면 시계 방향으로 돌아요. |
 
 `MotionValues`는 `motionValues(_:)`로 SwiftUI View에 직접 적용할 수 있어요. 이 API는 Renderer를 직접 구성할 때 사용하는 저수준 API예요.
 
@@ -334,6 +343,63 @@ Button("Replay") {
 | 값이 바뀔 때 여러 View를 | `.onChange(of: value) { Timeline { ... }.play() }` |
 | 버튼을 누를 때 | 버튼 action에서 `Pulse(...).play()` 또는 `Timeline { ... }.play()` |
 
+### 재생 횟수와 방향, 겹친 요청 정하기
+
+`Pulse`를 만들 때 `playCount`, `direction`, `interruption`을 넘기면 같은 Motion을 여러 번 재생하거나 거꾸로 재생할 수 있어요.
+
+```swift
+// 커졌다 작아지기를 3번 반복해요.
+Pulse(target: badgeTarget, playCount: 3, direction: .alternate) {
+    Motion(properties: [.scale(from: 1, to: 1.12)], easing: .bezier(.ease), duration: 0.2)
+}
+.play()
+
+// 멈출 때까지 계속 떠다녀요.
+let floating = Pulse(target: iconTarget, playCount: .infinite) {
+    AnimateEffect.float
+}
+.play()
+floating.cancel()
+```
+
+| 매개변수 | 값 | 동작 |
+| --- | --- | --- |
+| `playCount` | `1`(기본값), `3` 같은 정수, `.infinite` | 선언한 Motion 전체를 몇 번 재생할지예요. `.infinite`는 `cancel()`할 때까지 반복하고, Timeline 안의 Pulse에는 쓸 수 없어요. |
+| `direction` | `.normal`(기본값), `.reverse`, `.alternate` | `.reverse`는 마지막 Motion부터 거꾸로, `.alternate`는 정방향과 역방향을 번갈아 재생해요. |
+| `interruption` | `.replace`(기본값), `.ignore` | 같은 Target이 재생 중일 때 새 요청이 오면 `.replace`는 새 재생이 가져가고, `.ignore`는 새 요청을 무시하고 진행 중인 재생을 돌려줘요. |
+
+### 재생하면서 햅틱 울리기
+
+Motion Builder 안에 `Haptic`을 쓰면 그 자리에서 햅틱이 울려요. 앞 Motion이 끝나는 시각이 햅틱 시각이에요. 맨 앞에 쓰면 재생이 시작될 때 울려요.
+
+```swift
+Pulse(target: likeTarget) {
+    Haptic.selection                 // 재생이 시작될 때
+    AnimateEffect.bounce
+    Haptic.impact(.light)            // bounce가 끝날 때
+}
+.play()
+```
+
+| `Haptic` | SwiftUI 피드백 |
+| --- | --- |
+| `.selection` | `.selection` |
+| `.success` · `.warning` · `.error` | 같은 이름의 피드백 |
+| `.impact(.light)` · `.impact(.medium)` · `.impact(.heavy)` | `.impact(weight:)` |
+
+햅틱은 `.pulseTarget(_:)`을 붙인 View의 `sensoryFeedback`으로 울려요. 재생 중인 Target이 화면에 있을 때만 울리고, `seek(to:)`로 건너뛴 구간의 햅틱은 울리지 않아요. 반복 재생하면 반복할 때마다 울려요.
+
+### 동작 줄이기 설정 따르기
+
+기기의 "동작 줄이기"가 켜져 있으면 Pulse는 위치, 크기, 회전 변화를 그리지 않고 끝 상태로 바로 보여 줘요. 불투명도 변화는 그대로 재생하므로 나타나고 사라지는 것은 알 수 있어요. 재생 시간과 완료 시점, 햅틱은 바뀌지 않아요.
+
+설정과 상관없이 정하려면 상위 View에 `pulseReduceMotion(_:)`을 붙이세요.
+
+```swift
+ContentView()
+    .pulseReduceMotion(.never)   // .automatic(기본값) · .always · .never
+```
+
 ## 재생 핸들 `PulsePlayback` 다루기
 
 `Pulse`와 `Timeline`의 `play()`는 재생 핸들 `PulsePlayback`을 돌려줘요. 돌려받은 값을 쓰지 않아도 경고가 나지 않으므로 멈추거나 옮길 필요가 없으면 무시해도 돼요.
@@ -364,6 +430,23 @@ Button("Cancel") { playback?.cancel() }
 | `pause()` · `resume()` | 멈췄다가 멈춘 곳에서 다시 재생해요. 멈춘 동안의 시간은 더하지 않아요. |
 | `seek(to:)` | 진행도 위치(`0...1`)로 옮겨요. 시작 전에 부르면 재생이 시작될 때 그 위치에서 출발해요. |
 | `cancel()` | 재생을 취소해요. 각 Target은 마지막으로 그린 값을 유지해요. |
+| `isCompleted` | `.finished`나 `.cancelled`면 `true`예요. |
+| `onCompletion { state in }` | 재생이 끝나거나 취소되면 다음 런루프에 한 번 불러요. 이미 끝났으면 등록한 다음 런루프에 불러요. |
+| `await completion` | 끝날 때까지 기다렸다가 `.finished`나 `.cancelled`를 돌려줘요. |
+
+재생이 끝난 뒤 할 일은 완료 콜백으로 연결하세요. `play(completion:)`은 `play().onCompletion(_:)`과 같아요.
+
+```swift
+Pulse(target: toastTarget) { AnimateTransition.fade.reversed }
+    .play { state in
+        if state == .finished {
+            isToastShown = false
+        }
+    }
+
+// async 함수 안에서는 기다릴 수도 있어요.
+let state = await Timeline { ... }.play().completion
+```
 
 `play()`를 부른 즉시 시간이 흐르지는 않아요. 재생은 `.armed`로 시작해 각 Target의 시작값을 그리고, 그때 화면에 있는 모든 Target이 시작 상태로 그려진 뒤 화면 갱신이 안정된 프레임에서 `.running`이 돼요. 원점은 실제로 그려진 프레임으로 정하므로 화면 진입 중에도 애니메이션은 처음부터 재생돼요. 자세한 규칙은 [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md)를 참고하세요.
 
@@ -398,7 +481,45 @@ struct PresetExample: View {
 | `AnimateTransition.scale` | 작은 크기에서 원래 크기로 커지며 나타나요. |
 | `AnimateTransition.slide` | 아래쪽에서 원래 위치로 이동하며 나타나요. |
 
-현재 Transition Preset은 등장 동작만 제공해요. 재생이 끝나면 Target은 표시된 최종 상태를 유지해요.
+재생이 끝나면 Target은 표시된 최종 상태를 유지해요. Target 하나에 재생할 때는 `play(on:)`으로 줄여 쓸 수 있어요.
+
+```swift
+AnimateTransition.slide.play(on: cardTarget)
+```
+
+### 퇴장 Motion 만들기
+
+`reversed`는 Motion 순서와 각 Property의 시작값 · 끝값을 뒤집어요. 등장 Preset을 뒤집으면 같은 경로로 사라지는 퇴장 Motion이 돼요. View를 실제로 지우는 것은 완료 콜백에서 해요.
+
+```swift
+AnimateTransition.slide.reversed.play(on: cardTarget).onCompletion { state in
+    if state == .finished {
+        isCardShown = false
+    }
+}
+```
+
+`Motion`과 `MotionProperty`에도 `reversed`가 있어요.
+
+## Effect Preset으로 주의 끌기
+
+`AnimateEffect`는 제자리에서 움직였다가 원래 상태로 돌아오는 Motion을 이름으로 제공해요. 버튼을 눌렀을 때나 입력이 틀렸을 때처럼 상태는 그대로 두고 눈길만 끌 때 써요.
+
+```swift
+Button("Like") {
+    AnimateEffect.bounce.play(on: likeTarget)
+}
+```
+
+| Preset | 동작 |
+| --- | --- |
+| `AnimateEffect.pulse` | 살짝 커졌다가 원래 크기로 돌아와요. |
+| `AnimateEffect.bounce` | 위로 튀었다가 Spring으로 내려와요. |
+| `AnimateEffect.wiggle` | 좌우로 몇 번 기울었다가 바로 서요. |
+| `AnimateEffect.shiver` | 좌우로 짧게 떨려요. 입력 오류를 알릴 때 써요. |
+| `AnimateEffect.float` | 위로 떴다가 내려와요. `playCount: .infinite`와 함께 쓰면 계속 떠다녀요. |
+
+`AnimateEffect`도 `AnimateTransition`처럼 Motion Builder 안에 쓸 수 있어요.
 
 ## `Pulse`의 재생 시간 해석하기
 
@@ -485,6 +606,7 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결
 - 직접 작성한 Motion과 `AnimateTransition` Preset을 비교하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
 - 완료 화면의 요소를 단계적으로 보여주는 실전 Timeline 예제
+- `AnimateEffect`와 햅틱, 퇴장 Transition과 완료 콜백, 반복 · 왕복 · 무시 재생 정책, 동작 줄이기를 확인하는 Motion Features 화면
 - Push, Zoom 전환, Sheet, Tab 전환, 조건부 삽입에서 같은 Timeline의 첫 진입을 확인하는 Core v3 Spike 화면
 
 ## 현재 구현 범위
@@ -505,7 +627,14 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
 | Timeline SwiftUI 재생과 Target별 취소 | 지원 |
 | 재생 핸들 `PulsePlayback`(pause, resume, seek, progress, cancel) | 지원 |
-| `AnimateEffect`, 햅틱 | 예정 |
+| 완료 콜백(`onCompletion`, `await completion`, `play(completion:)`) | 지원 |
+| 회전 Property `.rotation(from:to:)` | 지원 |
+| 퇴장 Motion(`reversed`)과 `play(on:)` | 지원 |
+| `AnimateEffect.pulse`, `.bounce`, `.wiggle`, `.shiver`, `.float` | 지원 |
+| 재생 정책(`playCount`, `direction`, `interruption`) | 지원 |
+| 햅틱(`Haptic`) | 지원 |
+| 동작 줄이기(`pulseReduceMotion`) | 지원 |
+| 값을 이름으로 바꿔 쓰는 Variable, 직렬화할 수 있는 Pulse Spec | 예정 |
 
 ## 테스트 실행하기
 
@@ -520,6 +649,8 @@ swift test
 ```bash
 sh Scripts/check-core-imports.sh
 ```
+
+PR과 `main` push에서는 GitHub Actions(`.github/workflows/ci.yml`)가 macOS에서 `swift build`, `swift test`, 위 스크립트, 데모 앱 Release 빌드를 돌려요.
 
 ## 관련 문서
 

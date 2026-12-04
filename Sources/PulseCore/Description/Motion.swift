@@ -39,6 +39,22 @@ public struct Motion: Sendable, Hashable {
         self.duration = duration
         self.delay = delay
     }
+
+    /// 모든 Property의 시작값과 끝값을 바꾼 Motion입니다. Easing · Duration · Delay는 그대로입니다.
+    ///
+    /// 등장 Motion을 퇴장 Motion으로 바꿀 때 씁니다.
+    ///
+    /// ```swift
+    /// entrance.reversed  // opacity 0 → 1이 1 → 0으로
+    /// ```
+    public var reversed: Motion {
+        Motion(
+            properties: properties.map(\.reversed),
+            easing: easing,
+            duration: duration,
+            delay: delay
+        )
+    }
 }
 
 /// Motion이 바꾸는 UI 값의 시작점과 끝점입니다.
@@ -56,6 +72,9 @@ public enum MotionProperty: Sendable, Hashable {
 
         /// 세로 위치 이동값입니다.
         case translateY
+
+        /// 회전 각도(도)입니다.
+        case rotation
     }
 
     /// 투명도를 `from`에서 `to`로 바꿉니다.
@@ -70,6 +89,25 @@ public enum MotionProperty: Sendable, Hashable {
     /// 세로 위치를 `from`에서 `to`로 이동합니다.
     case translateY(from: Double, to: Double)
 
+    /// 회전 각도를 `from`도에서 `to`도로 바꿉니다. 양수는 시계 방향입니다.
+    case rotation(from: Double, to: Double)
+
+    /// 시작값과 끝값을 바꾼 Property입니다.
+    public var reversed: MotionProperty {
+        switch self {
+        case .opacity(let from, let to):
+            .opacity(from: to, to: from)
+        case .scale(let from, let to):
+            .scale(from: to, to: from)
+        case .translateX(let from, let to):
+            .translateX(from: to, to: from)
+        case .translateY(let from, let to):
+            .translateY(from: to, to: from)
+        case .rotation(let from, let to):
+            .rotation(from: to, to: from)
+        }
+    }
+
     /// MotionProperty가 변경하는 값의 종류입니다.
     public var kind: Kind {
         switch self {
@@ -81,6 +119,8 @@ public enum MotionProperty: Sendable, Hashable {
             .translateX
         case .translateY:
             .translateY
+        case .rotation:
+            .rotation
         }
     }
 }
@@ -102,17 +142,22 @@ public struct MotionValues: Sendable, Hashable {
     /// Target의 세로 이동값입니다. 기본값은 `0`입니다.
     public private(set) var translateY: Double
 
+    /// Target의 회전 각도(도)입니다. 기본값은 `0`입니다.
+    public private(set) var rotation: Double
+
     /// Identity 상태의 MotionValues를 만듭니다.
     public init(
         opacity: Double = 1,
         scale: Double = 1,
         translateX: Double = 0,
-        translateY: Double = 0
+        translateY: Double = 0,
+        rotation: Double = 0
     ) {
         self.opacity = opacity
         self.scale = scale
         self.translateX = translateX
         self.translateY = translateY
+        self.rotation = rotation
     }
 
     /// Motion에 선언한 각 Property의 시작값을 적용합니다.
@@ -145,6 +190,8 @@ public struct MotionValues: Sendable, Hashable {
                 values.translateX = Self.lerp(from, to, progress)
             case .translateY(let from, let to):
                 values.translateY = Self.lerp(from, to, progress)
+            case .rotation(let from, let to):
+                values.rotation = Self.lerp(from, to, progress)
             }
         }
         return values
@@ -161,7 +208,18 @@ public struct MotionValues: Sendable, Hashable {
             translateX
         case .translateY:
             translateY
+        case .rotation:
+            rotation
         }
+    }
+
+    /// 투명도는 그대로 두고, 배율 · 위치 같은 움직임 값만 `other`의 값으로 바꾼 결과입니다.
+    ///
+    /// 동작 줄이기(Reduce Motion)에서 움직임을 끝값으로 고정할 때 씁니다.
+    package func replacingMovement(with other: MotionValues) -> MotionValues {
+        var values = other
+        values.opacity = opacity
+        return values
     }
 
     private static func lerp(_ from: Double, _ to: Double, _ progress: Double) -> Double {
@@ -179,6 +237,8 @@ public struct MotionValues: Sendable, Hashable {
             translateX = from
         case .translateY(let from, _):
             translateY = from
+        case .rotation(let from, _):
+            rotation = from
         }
     }
 
@@ -192,6 +252,8 @@ public struct MotionValues: Sendable, Hashable {
             translateX = to
         case .translateY(_, let to):
             translateY = to
+        case .rotation(_, let to):
+            rotation = to
         }
     }
 }
