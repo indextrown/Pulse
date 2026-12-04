@@ -161,14 +161,14 @@ public struct MotionValues: Sendable, Hashable {
     }
 
     /// Motion에 선언한 각 Property의 시작값을 적용합니다.
-    public mutating func applyStartValues(of motion: Motion) {
+    mutating func applyStartValues(of motion: Motion) {
         for property in motion.properties {
             applyStartValue(of: property)
         }
     }
 
     /// Motion에 선언한 각 Property의 끝값을 적용합니다.
-    public mutating func applyEndValues(of motion: Motion) {
+    mutating func applyEndValues(of motion: Motion) {
         for property in motion.properties {
             applyEndValue(of: property)
         }

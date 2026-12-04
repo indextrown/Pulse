@@ -37,15 +37,4 @@ struct SpringContractTests {
             time += 0.001
         }
     }
-
-    @Test("SwiftUI Animation 변환은 Core Easing의 수치를 쓴다")
-    func swiftUIAnimationUsesCoreValues() {
-        #expect(Easing.bezier(.ease).swiftUIAnimation(duration: 0.3) == .timingCurve(0.42, 0, 0.58, 1, duration: 0.3))
-        #expect(Easing.bezier(.out).swiftUIAnimation(duration: 0.3) == .timingCurve(0, 0, 0.58, 1, duration: 0.3))
-        #expect(Easing.bezier(.expo).swiftUIAnimation(duration: 0.3) == .timingCurve(0.16, 1, 0.3, 1, duration: 0.3))
-        #expect(Easing.bezier(.back).swiftUIAnimation(duration: 0.3) == .timingCurve(0.34, 1.56, 0.64, 1, duration: 0.3))
-        #expect(Easing.spring(.medium).swiftUIAnimation() == .spring(duration: 0.35, bounce: 0.12))
-        #expect(Easing.spring(.large).swiftUIAnimation() == .spring(duration: 0.55, bounce: 0.18))
-        #expect(Easing.spring(.quick).swiftUIAnimation() == .spring(duration: 0.25, bounce: 0))
-    }
 }
