@@ -16,31 +16,80 @@ public struct TargetID: Sendable, Hashable {
     }
 }
 
-/// Pulse에 포함할 Motion과 Preset을 선언한 순서대로 모읍니다.
+/// Motion Builder에 선언한 요소 하나입니다. Motion 또는 Haptic입니다.
+public struct PulseStep: Sendable, Hashable {
+    enum Kind: Sendable, Hashable {
+        case motion(Motion)
+        case haptic(Haptic)
+    }
+
+    let kind: Kind
+}
+
+/// Motion Builder가 모은 Motion과 Haptic의 자리입니다.
+public struct PulseContent: Sendable, Hashable {
+    /// 선언한 순서대로 재생할 Motion 목록입니다.
+    public let motions: [Motion]
+
+    /// 선언한 자리에서 울릴 Haptic 목록입니다.
+    public let haptics: [PulseHaptic]
+
+    init(steps: [PulseStep]) {
+        var motions: [Motion] = []
+        var haptics: [PulseHaptic] = []
+        for step in steps {
+            switch step.kind {
+            case .motion(let motion):
+                motions.append(motion)
+            case .haptic(let haptic):
+                haptics.append(PulseHaptic(haptic, afterMotionCount: motions.count))
+            }
+        }
+        self.motions = motions
+        self.haptics = haptics
+    }
+}
+
+/// Pulse에 포함할 Motion · Preset · Haptic을 선언한 순서대로 모읍니다.
 @resultBuilder
 public enum MotionBuilder {
     /// 하나의 Motion을 Builder 구성 요소로 변환합니다.
-    public static func buildExpression(_ expression: Motion) -> [Motion] {
-        [expression]
+    public static func buildExpression(_ expression: Motion) -> [PulseStep] {
+        [PulseStep(kind: .motion(expression))]
     }
 
     /// AnimateTransition을 선언된 Motion 목록으로 변환합니다.
     public static func buildExpression(
         _ expression: AnimateTransition
-    ) -> [Motion] {
-        expression.motions
+    ) -> [PulseStep] {
+        expression.motions.map { PulseStep(kind: .motion($0)) }
     }
 
     /// AnimateEffect를 선언된 Motion 목록으로 변환합니다.
     public static func buildExpression(
         _ expression: AnimateEffect
-    ) -> [Motion] {
-        expression.motions
+    ) -> [PulseStep] {
+        expression.motions.map { PulseStep(kind: .motion($0)) }
     }
 
-    /// Builder에 선언한 Motion과 Preset을 하나의 Motion 배열로 합칩니다.
-    public static func buildBlock(_ components: [Motion]...) -> [Motion] {
+    /// Haptic을 선언한 자리에 둡니다.
+    public static func buildExpression(_ expression: Haptic) -> [PulseStep] {
+        [PulseStep(kind: .haptic(expression))]
+    }
+
+    /// Builder에 선언한 요소를 선언 순서대로 합칩니다.
+    public static func buildBlock(_ components: [PulseStep]...) -> [PulseStep] {
         components.flatMap { $0 }
+    }
+
+    /// Motion과 Haptic의 자리를 함께 돌려줍니다.
+    public static func buildFinalResult(_ component: [PulseStep]) -> PulseContent {
+        PulseContent(steps: component)
+    }
+
+    /// Motion만 돌려줍니다. Haptic은 빠집니다.
+    public static func buildFinalResult(_ component: [PulseStep]) -> [Motion] {
+        PulseContent(steps: component).motions
     }
 }
 
@@ -104,6 +153,9 @@ public struct Pulse: Sendable, Hashable {
     /// Target이 재생 중일 때 이 Pulse의 재생 요청을 다루는 방식입니다. 기본값은 `.replace`입니다.
     public let interruption: InterruptionPolicy
 
+    /// Motion 사이에서 울릴 Haptic입니다. Motion Builder에 선언한 `Haptic`이 여기에 들어갑니다.
+    public let haptics: [PulseHaptic]
+
     /// 새로운 Pulse를 만듭니다.
     ///
     /// - Parameters:
@@ -112,18 +164,21 @@ public struct Pulse: Sendable, Hashable {
     ///   - direction: 재생 방향입니다. 기본값은 `.normal`입니다.
     ///   - interruption: Target이 재생 중일 때 새 요청을 다루는 방식입니다. 기본값은 `.replace`입니다.
     ///   - motions: 선언 순서대로 재생할 Motion 목록입니다.
+    ///   - haptics: Motion 사이에서 울릴 Haptic입니다. 기본값은 없음입니다.
     public init(
         target: TargetID,
         playCount: PlayCount = 1,
         direction: PlayDirection = .normal,
         interruption: InterruptionPolicy = .replace,
-        motions: [Motion]
+        motions: [Motion],
+        haptics: [PulseHaptic] = []
     ) {
         self.target = target
         self.motions = motions
         self.playCount = playCount
         self.direction = direction
         self.interruption = interruption
+        self.haptics = haptics
     }
 
     /// Motion을 선언한 순서대로 모아 새로운 Pulse를 만듭니다.
@@ -133,20 +188,22 @@ public struct Pulse: Sendable, Hashable {
     ///   - playCount: 재생 횟수입니다. 기본값은 `1`입니다.
     ///   - direction: 재생 방향입니다. 기본값은 `.normal`입니다.
     ///   - interruption: Target이 재생 중일 때 새 요청을 다루는 방식입니다. 기본값은 `.replace`입니다.
-    ///   - motions: 선언 순서를 보존하는 Motion Builder입니다.
+    ///   - motions: 선언 순서를 보존하는 Motion Builder입니다. `Haptic`도 함께 선언합니다.
     public init(
         target: TargetID,
         playCount: PlayCount = 1,
         direction: PlayDirection = .normal,
         interruption: InterruptionPolicy = .replace,
-        @MotionBuilder motions: () -> [Motion]
+        @MotionBuilder motions: () -> PulseContent
     ) {
+        let content = motions()
         self.init(
             target: target,
             playCount: playCount,
             direction: direction,
             interruption: interruption,
-            motions: motions()
+            motions: content.motions,
+            haptics: content.haptics
         )
     }
 }

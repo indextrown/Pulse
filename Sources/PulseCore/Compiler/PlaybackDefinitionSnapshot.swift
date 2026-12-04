@@ -4,6 +4,7 @@ import Foundation
 package struct PulseDefinitionSnapshot: Equatable {
     let targetID: TargetID
     let motions: [Motion]
+    let haptics: [PulseHaptic]
     let playCount: PlayCount
     let direction: PlayDirection
     package let interruption: InterruptionPolicy
@@ -11,6 +12,7 @@ package struct PulseDefinitionSnapshot: Equatable {
     init(_ pulse: Pulse) {
         self.targetID = pulse.target
         self.motions = pulse.motions
+        self.haptics = pulse.haptics
         self.playCount = pulse.playCount
         self.direction = pulse.direction
         self.interruption = pulse.interruption

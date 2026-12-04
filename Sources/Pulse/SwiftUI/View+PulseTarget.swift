@@ -26,6 +26,9 @@ private struct PulseTargetModifier: ViewModifier {
         TimelineView(.animation(paused: !storage.isFrameDriving)) { context in
             content.motionValues(draw(at: context.date))
         }
+        .sensoryFeedback(trigger: storage.hapticRequest) { _, request in
+            request.haptic?.sensoryFeedback
+        }
         .onAppear {
             SwiftUITargetRegistry.shared.mount(storage)
         }

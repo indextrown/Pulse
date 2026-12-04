@@ -117,6 +117,11 @@ public final class PulsePlayback {
     /// 상태가 바뀔 때 부릅니다. SwiftUI Adapter는 body 밖으로 미뤄 관찰 값을 갱신합니다.
     package var onStateChange: ((State) -> Void)?
 
+    /// 재생 시각이 Haptic 자리를 지날 때 부릅니다. 프레임 처리 중에 불리므로 Adapter가 body 밖으로 미룹니다.
+    ///
+    /// 이 재생이 아직 그리는 Target의 Haptic만 부릅니다. `seek(to:)`으로 건너뛴 Haptic은 부르지 않습니다.
+    package var onHaptic: ((Haptic, TargetID) -> Void)?
+
     private var hasOrigin = false
     private var pendingSeek: Duration?
     private var presented: Set<TargetID> = []
@@ -229,9 +234,13 @@ public final class PulsePlayback {
 
         if state == .running {
             if isNewFrame, let delta {
+                let before = looped(elapsed)
                 elapsed += min(delta, rule.maxStep)
+                finishIfSettled()
+                fireHaptics(after: before, through: looped(elapsed))
+            } else {
+                finishIfSettled()
             }
-            finishIfSettled()
             return looped(elapsed)
         }
 
@@ -277,7 +286,35 @@ public final class PulsePlayback {
         pendingSeek = nil
         state = .running
         finishIfSettled()
+        fireHaptics(from: looped(elapsed), through: looped(elapsed))
         return looped(elapsed)
+    }
+
+    /// `start` 초과 `end` 이하 시각의 Haptic을 부릅니다. 무한 반복에서 주기를 넘으면 두 구간으로 나눕니다.
+    private func fireHaptics(after start: Duration, through end: Duration) {
+        guard onHaptic != nil, !plan.hapticEvents.isEmpty else {
+            return
+        }
+        if end >= start {
+            fire { $0 > start && $0 <= end }
+        } else {
+            fire { $0 > start && $0 <= plan.duration }
+            fire { $0 >= .zero && $0 <= end }
+        }
+    }
+
+    /// `start` 이상 `end` 이하 시각의 Haptic을 부릅니다. 원점에서 첫 자리의 Haptic을 부를 때 씁니다.
+    private func fireHaptics(from start: Duration, through end: Duration) {
+        guard onHaptic != nil, !plan.hapticEvents.isEmpty else {
+            return
+        }
+        fire { $0 >= start && $0 <= end }
+    }
+
+    private func fire(where isInRange: (Duration) -> Bool) {
+        for event in plan.hapticEvents where isInRange(event.time) && targets.contains(event.target) {
+            onHaptic?(event.haptic, event.target)
+        }
     }
 
     /// 무한 반복이면 `time`을 한 주기 안의 시각으로 돌립니다. 아니면 그대로입니다.

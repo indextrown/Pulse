@@ -22,6 +22,13 @@ private struct PlacedSegment {
 private struct NodeCompilationResult {
     let segments: [PlacedSegment]
     let duration: Duration
+    var haptics: [HapticEvent] = []
+}
+
+/// 재생 횟수와 방향대로 펼친 Pulse 요소입니다.
+private enum ExpandedStep {
+    case motion(index: Int, Motion)
+    case haptic(Haptic)
 }
 
 /// Pulse와 Timeline 선언을 결정론적인 `MotionPlan`으로 변환합니다.
@@ -56,7 +63,12 @@ struct PlaybackPlanCompiler {
             .sorted { MotionPlan.isOrdered($0.segment, before: $1.segment) }
 
         try TimelineConflictValidator.validate(sorted)
-        return makePlan(from: sorted, repeatsForever: repeatsForever)
+        var plan = makePlan(from: sorted, repeatsForever: repeatsForever)
+        // 같은 시각이면 선언 순서를 지키도록 안정 정렬합니다.
+        plan.hapticEvents = result.haptics.enumerated()
+            .sorted { $0.element.time == $1.element.time ? $0.offset < $1.offset : $0.element.time < $1.element.time }
+            .map(\.element)
+        return plan
     }
 
     private mutating func compile(
@@ -104,23 +116,43 @@ struct PlaybackPlanCompiler {
             cycles = pulse.direction == .alternate ? 2 : 1
         }
 
-        var expanded: [(index: Int, motion: Motion)] = []
-        expanded.reserveCapacity(pulse.motions.count * cycles)
+        // 한 회의 요소: Haptic은 앞 Motion 수(afterMotionCount) 자리에 끼웁니다.
+        var forward: [ExpandedStep] = []
+        for (index, motion) in pulse.motions.enumerated() {
+            forward += pulse.haptics.filter { $0.afterMotionCount == index }.map { .haptic($0.haptic) }
+            forward.append(.motion(index: index, motion))
+        }
+        forward += pulse.haptics.filter { $0.afterMotionCount >= pulse.motions.count }.map { .haptic($0.haptic) }
+        let backward: [ExpandedStep] = forward.reversed().map { step in
+            if case .motion(let index, let motion) = step {
+                return .motion(index: index, motion.reversed)
+            }
+            return step
+        }
+
+        var expanded: [ExpandedStep] = []
+        expanded.reserveCapacity(forward.count * cycles)
         for cycle in 0..<cycles {
-            let backward = switch pulse.direction {
+            let isBackward = switch pulse.direction {
             case .normal: false
             case .reverse: true
             case .alternate: cycle % 2 == 1
             }
-            let forward = pulse.motions.enumerated().map { (index: $0.offset, motion: $0.element) }
-            expanded += backward ? forward.reversed().map { (index: $0.index, motion: $0.motion.reversed) } : forward
+            expanded += isBackward ? backward : forward
         }
 
         var cursor = startOffset
         var segments: [PlacedSegment] = []
+        var haptics: [HapticEvent] = []
         segments.reserveCapacity(expanded.count)
 
-        for (motionIndex, motion) in expanded {
+        for step in expanded {
+            guard case .motion(let motionIndex, let motion) = step else {
+                if case .haptic(let haptic) = step {
+                    haptics.append(HapticEvent(time: cursor, target: pulse.targetID, haptic: haptic))
+                }
+                continue
+            }
             let validated: ValidatedMotion
 
             do {
@@ -148,7 +180,8 @@ struct PlaybackPlanCompiler {
 
         return NodeCompilationResult(
             segments: segments,
-            duration: cursor - startOffset
+            duration: cursor - startOffset,
+            haptics: haptics
         )
     }
 
@@ -162,16 +195,19 @@ struct PlaybackPlanCompiler {
 
         var cursor = startOffset
         var segments: [PlacedSegment] = []
+        var haptics: [HapticEvent] = []
 
         for node in nodes {
             let result = try compile(node, startOffset: cursor)
             segments.append(contentsOf: result.segments)
+            haptics.append(contentsOf: result.haptics)
             cursor += result.duration
         }
 
         return NodeCompilationResult(
             segments: segments,
-            duration: cursor - startOffset
+            duration: cursor - startOffset,
+            haptics: haptics
         )
     }
 
@@ -184,15 +220,17 @@ struct PlaybackPlanCompiler {
         }
 
         var segments: [PlacedSegment] = []
+        var haptics: [HapticEvent] = []
         var duration = Duration.zero
 
         for node in nodes {
             let result = try compile(node, startOffset: startOffset)
             segments.append(contentsOf: result.segments)
+            haptics.append(contentsOf: result.haptics)
             duration = max(duration, result.duration)
         }
 
-        return NodeCompilationResult(segments: segments, duration: duration)
+        return NodeCompilationResult(segments: segments, duration: duration, haptics: haptics)
     }
 
     private mutating func compileStagger(
@@ -210,6 +248,7 @@ struct PlaybackPlanCompiler {
 
         let intervalDuration = Duration(validatedTimeInterval: interval)
         var segments: [PlacedSegment] = []
+        var haptics: [HapticEvent] = []
         var duration = Duration.zero
 
         for (index, node) in nodes.enumerated() {
@@ -219,10 +258,11 @@ struct PlaybackPlanCompiler {
                 startOffset: startOffset + offset
             )
             segments.append(contentsOf: result.segments)
+            haptics.append(contentsOf: result.haptics)
             duration = max(duration, offset + result.duration)
         }
 
-        return NodeCompilationResult(segments: segments, duration: duration)
+        return NodeCompilationResult(segments: segments, duration: duration, haptics: haptics)
     }
 
     private func makePlan(

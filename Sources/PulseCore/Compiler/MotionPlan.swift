@@ -29,6 +29,9 @@ package struct MotionPlan: Sendable, Equatable {
     /// 마지막 Segment가 끝나는 시각입니다. 무한 반복이면 한 주기의 길이입니다.
     let duration: Duration
 
+    /// 시각 순서로 정렬한 Haptic입니다. 같은 시각이면 선언 순서입니다.
+    var hapticEvents: [HapticEvent] = []
+
     /// 무한 반복(`PlayCount.infinite`)인지입니다. 참이면 재생은 끝나지 않고 `duration`마다 처음으로 돌아갑니다.
     let repeatsForever: Bool
 

@@ -106,6 +106,23 @@ struct PulseModifierTests {
         #expect(recorder.values.last == true)
     }
 
+    @Test("재생이 Haptic을 부르면 그 Target의 View에 Haptic 요청이 간다")
+    func hapticReachesMountedStore() async throws {
+        let recorder = PlayingRecorder()
+        let host = host(PlayingFixture(recorder: recorder))
+        host.settleSwiftUI()
+        let target = try #require(recorder.target)
+        let playback = Pulse(target: target) { Haptic.success; fadeIn }.play()
+
+        playback.onHaptic?(.success, target.id)
+        // 요청은 다음 런루프의 메인 액터 Task로 갑니다. 중첩 런루프에서는 돌지 않아 yield로 차례를 넘깁니다.
+        for _ in 0..<100 where target.resolvedStorage.hapticRequest.count == 0 {
+            await Task.yield()
+        }
+
+        #expect(target.resolvedStorage.hapticRequest == HapticRequest(count: 1, haptic: .success))
+    }
+
     private func host(_ view: some View) -> NSHostingView<AnyView> {
         let host = NSHostingView(rootView: AnyView(view))
         host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)

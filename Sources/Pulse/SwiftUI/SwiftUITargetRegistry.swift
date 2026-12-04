@@ -71,6 +71,12 @@ final class SwiftUITargetRegistry {
                 self?.refresh(targetIDs)
             }
         }
+        playback.onHaptic = { [weak self] haptic, target in
+            // 프레임 처리 중에 불리므로 다음 런루프에서 그 Target의 View 하나에 요청합니다.
+            Task { @MainActor in
+                self?.stores(for: target).first?.requestHaptic(haptic)
+            }
+        }
         refresh(targetIDs)
         return playback
     }

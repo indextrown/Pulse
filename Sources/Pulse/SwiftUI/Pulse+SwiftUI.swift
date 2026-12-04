@@ -15,14 +15,16 @@ public extension Pulse {
         playCount: PlayCount = 1,
         direction: PlayDirection = .normal,
         interruption: InterruptionPolicy = .replace,
-        motions: [Motion]
+        motions: [Motion],
+        haptics: [PulseHaptic] = []
     ) {
         self.init(
             target: target.id,
             playCount: playCount,
             direction: direction,
             interruption: interruption,
-            motions: motions
+            motions: motions,
+            haptics: haptics
         )
     }
 
@@ -33,21 +35,23 @@ public extension Pulse {
     ///   - playCount: 재생 횟수입니다. 기본값은 `1`입니다.
     ///   - direction: 재생 방향입니다. 기본값은 `.normal`입니다.
     ///   - interruption: Target이 재생 중일 때 새 요청을 다루는 방식입니다. 기본값은 `.replace`입니다.
-    ///   - motions: 선언 순서를 보존하는 Motion Builder입니다.
+    ///   - motions: 선언 순서를 보존하는 Motion Builder입니다. `Haptic`도 함께 선언합니다.
     @MainActor
     init(
         target: PulseTarget,
         playCount: PlayCount = 1,
         direction: PlayDirection = .normal,
         interruption: InterruptionPolicy = .replace,
-        @MotionBuilder motions: () -> [Motion]
+        @MotionBuilder motions: () -> PulseContent
     ) {
+        let content = motions()
         self.init(
             target: target,
             playCount: playCount,
             direction: direction,
             interruption: interruption,
-            motions: motions()
+            motions: content.motions,
+            haptics: content.haptics
         )
     }
 
