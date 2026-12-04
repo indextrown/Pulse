@@ -32,13 +32,13 @@ final class SwiftUITargetStore {
     }
 
     /// 프레임 시각 `date`에 그릴 값을 계산하고 기록합니다. `TimelineView` body에서 부릅니다.
-    func draw(owner: PulsePlayback?, at date: Date) -> MotionValues {
+    func draw(owner: PulsePlayback?, at date: Date, reducingMotion: Bool = false) -> MotionValues {
         guard let owner else {
             return values
         }
 
         let timestamp = Duration.seconds(date.timeIntervalSinceReferenceDate)
-        values = owner.values(for: id, frame: timestamp)
+        values = owner.values(for: id, frame: timestamp, reducingMotion: reducingMotion)
         return values
     }
 

@@ -164,6 +164,15 @@ public struct MotionValues: Sendable, Hashable {
         }
     }
 
+    /// 투명도는 그대로 두고, 배율 · 위치 같은 움직임 값만 `other`의 값으로 바꾼 결과입니다.
+    ///
+    /// 동작 줄이기(Reduce Motion)에서 움직임을 끝값으로 고정할 때 씁니다.
+    package func replacingMovement(with other: MotionValues) -> MotionValues {
+        var values = other
+        values.opacity = opacity
+        return values
+    }
+
     private static func lerp(_ from: Double, _ to: Double, _ progress: Double) -> Double {
         // progress가 정확히 1이면 끝값을 그대로 돌려줘 부동소수 오차가 끝 상태에 남지 않게 합니다.
         progress == 1 ? to : from + (to - from) * progress

@@ -76,6 +76,7 @@ public final class PulsePlayback {
     private var steadyFrames = 0
     private var lastFrame: Duration?
     private var stateBeforePause: State = .armed
+    private var settledValuesCache: [TargetID: MotionValues] = [:]
 
     package init(plan: MotionPlan, required: Set<TargetID>, rule: OriginRule = OriginRule()) {
         self.plan = plan
@@ -136,9 +137,30 @@ public final class PulsePlayback {
     // MARK: - Adapter SPI
 
     /// Target의 프레임 시각 `timestamp`에서 그릴 값입니다. 프레임을 처리한 뒤 샘플링합니다.
-    package func values(for target: TargetID, frame timestamp: Duration) -> MotionValues {
+    ///
+    /// `reducingMotion`이 참이면 투명도만 시간표대로 바꾸고, 배율 · 위치 같은 움직임은
+    /// 재생이 끝났을 때의 값으로 고정합니다(동작 줄이기).
+    package func values(
+        for target: TargetID,
+        frame timestamp: Duration,
+        reducingMotion: Bool = false
+    ) -> MotionValues {
         let time = frame(target: target, timestamp: timestamp)
-        return plan.sample(target, at: time)
+        let values = plan.sample(target, at: time)
+        guard reducingMotion else {
+            return values
+        }
+        return values.replacingMovement(with: settledValues(for: target))
+    }
+
+    /// Target이 재생을 마쳤을 때의 값입니다. 동작 줄이기에서 움직임 값으로 씁니다.
+    private func settledValues(for target: TargetID) -> MotionValues {
+        if let cached = settledValuesCache[target] {
+            return cached
+        }
+        let values = plan.sample(target, at: plan.settleDuration)
+        settledValuesCache[target] = values
+        return values
     }
 
     /// Target 하나가 그려진 프레임을 처리하고 샘플링할 시각을 돌려줍니다. 원점 전에는 `nil`입니다.
