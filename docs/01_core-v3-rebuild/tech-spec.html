@@ -458,7 +458,7 @@ PulseCore Preset       바뀌지 않음
 <ul class="tasks"><li class="task done"><input type="checkbox" disabled checked> 전체 명령을 실행해요 — 확인: <code>swift build &amp;&amp; swift test &amp;&amp; sh Scripts/check-core-imports.sh</code> 종료 코드 0(PulseTests 28개 · PulseCoreTests 65개), 데모 <code>xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Release -destination 'platform=iOS Simulator,id=&lt;iPhone 16 Pro Max 기기 id&gt;' CODE_SIGNING_ALLOWED=NO build</code> 종료 코드 0 (<code>7407b63</code>, 2026-12-04)</li><li class="task done"><input type="checkbox" disabled checked> 실기기 다섯 시나리오를 눈으로 확인하고 기록해요 — 눈 확인: iPhone 15 Pro Max(iOS 26.3)에 qakit <code>--build release</code>로 Release 앱을 설치하고, Mac에서 iPhone 화면 캡처(AVFoundation)로 녹화해 프레임마다 노란 계측 문자열을 읽었어요. 다섯 시나리오 모두 완성 상태가 먼저 보이지 않았고, 카드와 액션 상자가 같은 프레임에 나타났어요. Replay는 armed 2~3프레임 동안 시작 상태를 그렸어요. Push 첫 진입과 Replay의 같은 t(600~883ms) 프레임에서 첫 Stagger 항목 밝기가 같았어요(0 · 22 · 102 · 131 · 151 · 161 · 164). 화면 캡처가 60fps를 넘지 않아 120Hz의 한 프레임 깜빡임은 이 방법으로 볼 수 없어요(확인 못 한 것). 결과는 구현 기록의 "검증(8단계, 실기기)"에 있어요 (<code>c442b6a</code>, 2026-12-05)</li><li class="task done"><input type="checkbox" disabled checked> 저전력 모드에서 한 시나리오를 확인해요(확인 못 한 것의 "화면 갱신이 30Hz가 되면…" 항목) — 눈 확인: 사용자가 iPhone에서 저전력 모드를 켰다고 알려 준 뒤 Push Replay를 녹화했어요. armed 3프레임 뒤 tap+56에 t=0이고, 프레임 간격은 16~17ms였어요. 캡처의 상태 막대는 9:41 고정 표시라 저전력 표시를 화면으로는 확인하지 못했어요 (<code>c442b6a</code>, 2026-12-05)</li></ul>
 </section>
 <section id="s8"><h2>근거 1. 이 저장소 코드 조사 (main fa95f6e, 2026-12-03)</h2>
-<div class="table-wrap"><table><thead><tr><th>항목</th><th>내용</th><th>근거</th></tr></thead><tbody><tr><td>기본 런타임</td><td>인자 <code>-PulseRuntimeV2</code>나 <code>PULSE_RUNTIME=v2</code>가 없으면 <code>.legacy</code></td><td><code>Sources/Pulse/Runtime/PlaybackRuntimeMode.swift:53-58</code></td></tr><tr><td>데모 런타임</td><td>scheme LaunchAction에 <code>PULSE_RUNTIME=v2</code></td><td><code>PulseDemo.xcscheme:55</code></td></tr><tr><td>최초 진입 우회</td><td>Barrier가 keyWindow에서 ViewController 트리를 훑어 <code>transitionCoordinator</code>를 기다려요. DisplayLink 대기는 <code>refreshCount: 0</code>이라 실제로 돌지 않아요</td><td><code>PulseInitialPresentationBarrier.swift:14-31</code>, <code>:19</code>, <code>:92</code></td></tr><tr><td>V2 Gate</td><td>같은 표시 주기에 마운트된 Target을 공유 FrameBoundary 뒤에 Ready로 만들어요</td><td><code>SwiftUIPresentationGate.swift:13-16</code>, <code>:48-79</code></td></tr><tr><td>두 런타임 분기</td><td><code>play()</code>가 selector로 <code>PulsePlayer</code>와 <code>PlaybackRuntime.shared.play</code>로 갈려요</td><td><code>Pulse+SwiftUI.swift:50-64</code>, <code>Timeline+SwiftUI.swift:55-62</code></td></tr><tr><td>Store 이중 필드</td><td><code>activeSession</code>(Legacy)과 <code>activeLease</code>(V2), <code>presentationState</code>, <code>mountTokens</code>를 한 객체에 들어요</td><td><code>SwiftUITargetStore.swift:23-45</code></td></tr><tr><td>P1 연결 코드</td><td><code>package struct PulseTargetBinding</code>(UUID), <code>Pulse.binding</code>, ==와 hash에서 제외</td><td><code>Pulse.swift:44-62</code>, <code>:85-108</code></td></tr><tr><td>이중 표현</td><td>"기존 Runtime이 사라지는 P5까지 두 표현을 함께 만듭니다", <code>MotionPlan.init(_ compiledPlan:)</code></td><td><code>MotionPlan.swift:5-7</code>, <code>:43-55</code></td></tr><tr><td>줄 수</td><td>Sources 4,437줄. Pulse/Runtime 1,281, Pulse/SwiftUI 1,831, PulseCore/Compiler 805, Description 436</td><td><code>wc -l</code></td></tr><tr><td>공개 API</td><td><code>play()</code>는 Void. <code>PulsePlayer</code>, <code>PulseSchedule</code>, <code>TimelineSchedule</code>이 공개예요</td><td><code>Pulse+SwiftUI.swift:43</code>, <code>Timeline+SwiftUI.swift:53</code>, <code>PulsePlayer.swift:11</code></td></tr><tr><td>Easing 수치</td><td>Bezier ease(0.42,0,0.58,1) · out(0,0,0.58,1) · expo(0.16,1,0.3,1) · back(0.34,1.56,0.64,1). Spring quick 0.25/0, basic 0.50/0, small 0.38/0, medium 0.35/0.12, large 0.55/0.18, slow 1.10/0</td><td><code>Easing+SwiftUI.swift:28-63</code>, <code>Easing.swift:60-70</code></td></tr><tr><td>스파이크 상수</td><td>25ms <code>:235-236</code>, 2회 <code>:331-333</code>, 250ms <code>:232-233</code>, 33.3ms <code>:238-239</code>, 2ms <code>:296</code> · <code>:359</code></td><td><code>Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift</code></td></tr><tr><td>철학 문서 약속</td><td><code>timeline.play()</code>가 Handle을 돌려주고 pause · resume · cancel · seek를 약속해요. 지금 코드에는 없어요</td><td><code>docs/pulse-motion-system-core-philosophy.md:521-545</code></td></tr><tr><td>테스트</td><td>PulseCoreTests 33개는 모두 순수 DSL · Compiler. PulseTests 중 10개 파일이 Legacy · V2 런타임 계약</td><td>각 테스트 파일 <code>@Test</code></td></tr><tr><td>검증 명령</td><td><code>swift test</code>, <code>sh Scripts/check-core-imports.sh</code>, 데모 <code>xcodebuild</code>. <code>.github/</code>가 없어 CI는 없어요</td><td>README.md:387, <code>Scripts/check-core-imports.sh</code>, <code>docs/core-runtime-baseline.md:109-117</code>(모두 <code>fa95f6e</code> 기준. 지금은 README.md:424, <code>docs/archive/runtime-v2/core-runtime-baseline.md:109-117</code>)</td></tr><tr><td>미병합 우회</td><td><code>codex/feat/#15</code>에만 <code>SwiftUIContainerTransitionProvider</code>(45d61fe), Liquid Glass 진단 데모(2e1d21d)가 있어요</td><td><code>git diff --name-status main...origin/codex/feat/#15</code></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>항목</th><th>내용</th><th>근거</th></tr></thead><tbody><tr><td>기본 런타임</td><td>인자 <code>-PulseRuntimeV2</code>나 <code>PULSE_RUNTIME=v2</code>가 없으면 <code>.legacy</code></td><td><code>Sources/Pulse/Runtime/PlaybackRuntimeMode.swift:53-58</code></td></tr><tr><td>데모 런타임</td><td>scheme LaunchAction에 <code>PULSE_RUNTIME=v2</code></td><td><code>PulseDemo.xcscheme:55</code></td></tr><tr><td>최초 진입 우회</td><td>Barrier가 keyWindow에서 ViewController 트리를 훑어 <code>transitionCoordinator</code>를 기다려요. DisplayLink 대기는 <code>refreshCount: 0</code>이라 실제로 돌지 않아요</td><td><code>PulseInitialPresentationBarrier.swift:14-31</code>, <code>:19</code>, <code>:92</code></td></tr><tr><td>V2 Gate</td><td>같은 표시 주기에 마운트된 Target을 공유 FrameBoundary 뒤에 Ready로 만들어요</td><td><code>SwiftUIPresentationGate.swift:13-16</code>, <code>:48-79</code></td></tr><tr><td>두 런타임 분기</td><td><code>play()</code>가 selector로 <code>PulsePlayer</code>와 <code>PlaybackRuntime.shared.play</code>로 갈려요</td><td><code>Pulse+SwiftUI.swift:50-64</code>, <code>Timeline+SwiftUI.swift:55-62</code></td></tr><tr><td>Store 이중 필드</td><td><code>activeSession</code>(Legacy)과 <code>activeLease</code>(V2), <code>presentationState</code>, <code>mountTokens</code>를 한 객체에 들어요</td><td><code>SwiftUITargetStore.swift:23-45</code></td></tr><tr><td>P1 연결 코드</td><td><code>package struct PulseTargetBinding</code>(UUID), <code>Pulse.binding</code>, ==와 hash에서 제외</td><td><code>Pulse.swift:44-62</code>, <code>:85-108</code></td></tr><tr><td>이중 표현</td><td>"기존 Runtime이 사라지는 P5까지 두 표현을 함께 만듭니다", <code>MotionPlan.init(_ compiledPlan:)</code></td><td><code>MotionPlan.swift:5-7</code>, <code>:43-55</code></td></tr><tr><td>줄 수</td><td>Sources 4,437줄. Pulse/Runtime 1,281, Pulse/SwiftUI 1,831, PulseCore/Compiler 805, Description 436</td><td><code>wc -l</code></td></tr><tr><td>공개 API</td><td><code>play()</code>는 Void. <code>PulsePlayer</code>, <code>PulseSchedule</code>, <code>TimelineSchedule</code>이 공개예요</td><td><code>Pulse+SwiftUI.swift:43</code>, <code>Timeline+SwiftUI.swift:53</code>, <code>PulsePlayer.swift:11</code></td></tr><tr><td>Easing 수치</td><td>Bezier ease(0.42,0,0.58,1) · out(0,0,0.58,1) · expo(0.16,1,0.3,1) · back(0.34,1.56,0.64,1). Spring quick 0.25/0, basic 0.50/0, small 0.38/0, medium 0.35/0.12, large 0.55/0.18, slow 1.10/0</td><td><code>Easing+SwiftUI.swift:28-63</code>, <code>Easing.swift:60-70</code></td></tr><tr><td>스파이크 상수</td><td>25ms <code>:235-236</code>, 2회 <code>:331-333</code>, 250ms <code>:232-233</code>, 33.3ms <code>:238-239</code>, 2ms <code>:296</code> · <code>:359</code></td><td><code>Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift</code></td></tr><tr><td>철학 문서 약속</td><td><code>timeline.play()</code>가 Handle을 돌려주고 pause · resume · cancel · seek를 약속해요. 지금 코드에는 없어요</td><td><code>docs/pulse-motion-system-core-philosophy.md:521-545</code></td></tr><tr><td>테스트</td><td>PulseCoreTests 33개는 모두 순수 DSL · Compiler. PulseTests 중 10개 파일이 Legacy · V2 런타임 계약</td><td>각 테스트 파일 <code>@Test</code></td></tr><tr><td>검증 명령</td><td><code>swift test</code>, <code>sh Scripts/check-core-imports.sh</code>, 데모 <code>xcodebuild</code>. <code>.github/</code>가 없어 CI는 없어요</td><td>README.md:387, <code>Scripts/check-core-imports.sh</code>, <code>docs/core-runtime-baseline.md:109-117</code>(모두 <code>fa95f6e</code> 기준. 지금은 README.md:424. baseline 문서는 <code>docs/archive/runtime-v2/</code>로 옮긴 뒤 머지 후 지웠고 <code>d9afa61</code>에 남아 있어요)</td></tr><tr><td>미병합 우회</td><td><code>codex/feat/#15</code>에만 <code>SwiftUIContainerTransitionProvider</code>(45d61fe), Liquid Glass 진단 데모(2e1d21d)가 있어요</td><td><code>git diff --name-status main...origin/codex/feat/#15</code></td></tr></tbody></table></div>
 </section>
 <section id="s9"><h2>근거 2. 웹 조사 (Apple 공식 문서 · WWDC23 · 포럼, 2026-12-03)</h2>
 <div class="table-wrap"><table><thead><tr><th>항목</th><th>내용</th><th>근거</th></tr></thead><tbody><tr><td><code>TimelineView</code> date</td><td>"스케줄에서 이번 갱신을 일으킨 date"예요. 렌더 · 표시 시각이라는 문구는 없어요</td><td>developer.apple.com/documentation/swiftui/timelineview/context/date</td></tr><tr><td><code>.animation(paused:)</code></td><td>iOS 15+. <code>paused</code>는 "If the schedule should stop generating updates"</td><td>developer.apple.com/documentation/swiftui/timelineschedule/animation(minimuminterval:paused:)</td></tr><tr><td><code>TimelineView</code> 알려진 문제</td><td>배경 <code>TimelineView(.animation)</code>이 같은 화면의 다른 애니메이션을 떨리게 해요. 실기기 iOS 17 · 18, paused면 사라져요. Apple 답 없음</td><td>developer.apple.com/forums/thread/766948 (2024-10)</td></tr><tr><td>CustomAnimation</td><td>iOS 17+. <code>animate(value:time:context:)</code>로 자체 곡선을 그려요. 밖에서 progress를 조회하거나 seek하는 API는 없어요</td><td>developer.apple.com/documentation/swiftui/customanimation</td></tr><tr><td>KeyframeTimeline</td><td>iOS 17+. <code>value(time:)</code>로 임의 시각 샘플링이 돼요. 도중에 keyframe을 바꾸면 부드럽게 이어지지 않아요</td><td>developer.apple.com/documentation/swiftui/keyframetimeline, WWDC23 10157</td></tr><tr><td>Spring</td><td><code>init(duration:bounce:)</code> 예시 (0.5, 0.3) = mass 1, stiffness 157.9, damping 17.6. ω₀ = 2π/duration, ζ = 1 − bounce로 검산하면 맞아요. 수식 원문은 문서에 없어요</td><td>developer.apple.com/documentation/swiftui/spring</td></tr><tr><td><code>settlingDuration</code></td><td>target 1.0, initialVelocity 0, epsilon 0.001로 계산해요. iOS 17 · macOS 14</td><td>developer.apple.com/documentation/swiftui/spring/settlingduration</td></tr><tr><td>CADisplayLink</td><td><code>targetTimestamp</code>는 다음 프레임 표시 시각이에요. 실제 프레임레이트는 저전력 · 열 상태에 따라 떨어질 수 있어요(iOS 15+)</td><td>developer.apple.com/documentation/quartzcore/cadisplaylink/targettimestamp</td></tr><tr><td>macOS</td><td><code>NSView.displayLink(target:selector:)</code>는 macOS 14+</td><td>developer.apple.com/documentation/appkit/nsview/displaylink(target:selector:)</td></tr><tr><td>iOS 26 전환</td><td><code>navigationTransition(.zoom)</code>에서 원본 뷰 사라짐 · 깜빡임 보고(iOS 26.0 · 26.1). onAppear 시점 어긋남을 직접 다룬 공식 언급은 없어요</td><td>developer.apple.com/forums/thread/807208</td></tr></tbody></table></div>
@@ -475,7 +475,7 @@ PulseCore Preset       바뀌지 않음
 <section id="s13"><h2>진행과 이력</h2>
 <h3>구현 기록 (<code>7225644</code>, 2026-12-05)</h3>
 <p>기준: main <code>fa95f6e</code> → <code>feat/core-v3-rebuild</code> <code>7225644</code>. 8단계까지예요(8단계는 확인만 했고, troubleshooting 문서의 저전력 관찰 한 줄을 고쳤어요).</p>
-<figure><div class="fig"><svg xmlns="http://www.w3.org/2000/svg" class="arch-svg" viewBox="0 0 980 2632" role="img" aria-label="Pulse Core v3 다시 짓기 구현 (8단계까지)" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
+<figure><div class="fig"><svg xmlns="http://www.w3.org/2000/svg" class="arch-svg" viewBox="0 0 980 2713" role="img" aria-label="Pulse Core v3 다시 짓기 구현 (8단계까지)" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
 <style>
 svg.arch-svg{--a-bg:#ffffff;--a-band:#f1f4f7;--a-fg:#1b2430;--a-muted:#5d6b78;--a-add:#1f9d55;--a-add-bg:#e8f6ee;--a-mod:#d9730d;--a-mod-bg:#fdf0e3;--a-del:#d93636;--a-del-bg:#fdecec;--a-same:#8a96a3;--a-box:#ffffff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) svg.arch-svg,svg.arch-svg:root{--a-bg:#12171d;--a-band:#1b232c;--a-fg:#e4e9ee;--a-muted:#98a6b3;--a-add:#4cc38a;--a-add-bg:#15302a;--a-mod:#f0a050;--a-mod-bg:#33261a;--a-del:#f07070;--a-del-bg:#3a1d1f;--a-same:#7d8995;--a-box:#151c23}}
@@ -487,53 +487,53 @@ svg.arch-svg .del{fill:var(--a-del-bg);stroke:var(--a-del);stroke-width:1.8;stro
 svg.arch-svg .s-add{fill:var(--a-add)}svg.arch-svg .s-mod{fill:var(--a-mod)}svg.arch-svg .s-del{fill:var(--a-del)}svg.arch-svg .ar{fill:none;stroke:var(--a-muted);stroke-width:1.4}svg.arch-svg .ah{fill:var(--a-muted)}svg.arch-svg .al{font-size:10.5px;fill:var(--a-muted)}svg.arch-svg .alb{fill:var(--a-band);opacity:.92}
 </style>
 <defs><marker id="g6-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
-<rect class="bg" x="0" y="0" width="980" height="2632"/>
+<rect class="bg" x="0" y="0" width="980" height="2713"/>
 <rect class="band" x="6" y="10" width="968" height="277" rx="8"/>
 <text class="lay" x="18" y="34">문서</text>
-<rect class="band" x="6" y="295" width="968" height="294" rx="8"/>
+<rect class="band" x="6" y="295" width="968" height="375" rx="8"/>
 <text class="lay" x="18" y="319">데모 · 스크립트</text>
-<rect class="band" x="6" y="597" width="968" height="503" rx="8"/>
-<text class="lay" x="18" y="621">테스트</text>
-<rect class="band" x="6" y="1108" width="968" height="456" rx="8"/>
-<text class="lay" x="18" y="1132">Pulse</text>
-<text class="sub" x="18" y="1148">SwiftUI Adapter</text>
-<rect class="band" x="6" y="1572" width="968" height="81" rx="8"/>
-<text class="lay" x="18" y="1596">Pulse</text>
-<text class="sub" x="18" y="1612">Runtime</text>
-<rect class="band" x="6" y="1661" width="968" height="179" rx="8"/>
-<text class="lay" x="18" y="1685">PulseCore</text>
-<text class="sub" x="18" y="1701">Playback</text>
-<rect class="band" x="6" y="1848" width="968" height="98" rx="8"/>
-<text class="lay" x="18" y="1872">PulseCore</text>
-<text class="sub" x="18" y="1888">Evaluator</text>
-<rect class="band" x="6" y="1954" width="968" height="358" rx="8"/>
-<text class="lay" x="18" y="1978">PulseCore</text>
-<text class="sub" x="18" y="1994">Compiler</text>
-<rect class="band" x="6" y="2320" width="968" height="179" rx="8"/>
-<text class="lay" x="18" y="2344">PulseCore</text>
-<text class="sub" x="18" y="2360">Description</text>
-<rect class="band" x="6" y="2507" width="968" height="81" rx="8"/>
-<text class="lay" x="18" y="2531">PulseCore</text>
-<text class="sub" x="18" y="2547">Preset</text>
-<path class="ar" d="M307,1932 L590.5,1968" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M473,1897 L501,1888.5" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M473,1897 L713,1897" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M141,1897 H131 V2458.5 H141" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M510,1388 V1399 H119 V2360.5 H508" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M317.5,1745 L260.5,1773" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M141,1710 H107 V1897 H141" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M522,1710 L494,1710" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M296.5,1192 L605.5,1220" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M483,1290 V1305 H95 V1710 H522" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M290,1290 L303.5,1318" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M141,1353 H83 V1710 H141" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M439,1255 L467,1255" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M599,1192 L605.5,1220" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M456,1994.5 L484,2003" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M298.5,2021 L297,2066" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M621.52,2066 L298.5,2021" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M427,379 V398 H71 V1157 H141" marker-end="url(#g6-ah)"/>
-<path class="ar" d="M427,379 V400 H59 V2101 H481" marker-end="url(#g6-ah)"/>
+<rect class="band" x="6" y="678" width="968" height="503" rx="8"/>
+<text class="lay" x="18" y="702">테스트</text>
+<rect class="band" x="6" y="1189" width="968" height="456" rx="8"/>
+<text class="lay" x="18" y="1213">Pulse</text>
+<text class="sub" x="18" y="1229">SwiftUI Adapter</text>
+<rect class="band" x="6" y="1653" width="968" height="81" rx="8"/>
+<text class="lay" x="18" y="1677">Pulse</text>
+<text class="sub" x="18" y="1693">Runtime</text>
+<rect class="band" x="6" y="1742" width="968" height="179" rx="8"/>
+<text class="lay" x="18" y="1766">PulseCore</text>
+<text class="sub" x="18" y="1782">Playback</text>
+<rect class="band" x="6" y="1929" width="968" height="98" rx="8"/>
+<text class="lay" x="18" y="1953">PulseCore</text>
+<text class="sub" x="18" y="1969">Evaluator</text>
+<rect class="band" x="6" y="2035" width="968" height="358" rx="8"/>
+<text class="lay" x="18" y="2059">PulseCore</text>
+<text class="sub" x="18" y="2075">Compiler</text>
+<rect class="band" x="6" y="2401" width="968" height="179" rx="8"/>
+<text class="lay" x="18" y="2425">PulseCore</text>
+<text class="sub" x="18" y="2441">Description</text>
+<rect class="band" x="6" y="2588" width="968" height="81" rx="8"/>
+<text class="lay" x="18" y="2612">PulseCore</text>
+<text class="sub" x="18" y="2628">Preset</text>
+<path class="ar" d="M307,2013 L590.5,2049" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M473,1978 L501,1969.5" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M473,1978 L713,1978" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M141,1978 H131 V2539.5 H141" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M510,1469 V1480 H119 V2441.5 H508" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M317.5,1826 L260.5,1854" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M141,1791 H107 V1978 H141" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M522,1791 L494,1791" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M296.5,1273 L605.5,1301" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M483,1371 V1386 H95 V1791 H522" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M290,1371 L303.5,1399" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M141,1434 H83 V1791 H141" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M439,1336 L467,1336" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M599,1273 L605.5,1301" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M456,2075.5 L484,2084" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M298.5,2102 L297,2147" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M621.52,2147 L298.5,2102" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M427,379 V398 H71 V1238 H141" marker-end="url(#g6-ah)"/>
+<path class="ar" d="M427,379 V400 H59 V2182 H481" marker-end="url(#g6-ah)"/>
 <rect class="mod" x="141" y="24" width="484" height="70" rx="6"/>
 <text class="t" x="153" y="44"><tspan class="s-mod">~ </tspan>README.md</text>
 <text class="l" x="153" y="62">재생 핸들 PulsePlayback 절 · 사용 예 · 범위 표 · PulsePlayer 없음 안내</text>
@@ -545,9 +545,9 @@ svg.arch-svg .s-add{fill:var(--a-add)}svg.arch-svg .s-mod{fill:var(--a-mod)}svg.
 <rect class="mod" x="613" y="122" width="226" height="53" rx="6"/>
 <text class="t" x="625" y="142"><tspan class="s-mod">~ </tspan>core-v3-tech-spec.html</text>
 <text class="l" x="625" y="160">대체됨 주석 · 머리 안내 문단(Q9)</text>
-<rect class="mod" x="141" y="220" width="423" height="53" rx="6"/>
-<text class="t" x="153" y="240"><tspan class="s-mod">~ </tspan>runtime-v2 문서 11개</text>
-<text class="l" x="153" y="258">docs/archive/runtime-v2/로 이동(Q9) · wbs 05 · 09 링크 경로</text>
+<rect class="del" x="141" y="220" width="377" height="53" rx="6"/>
+<text class="t" x="153" y="240" text-decoration="line-through"><tspan class="s-del">- </tspan>runtime-v2 문서 11개</text>
+<text class="ld" x="153" y="258">docs/archive/runtime-v2/로 옮긴 뒤(Q9) 머지 후 삭제</text>
 <rect class="mod" x="141" y="309" width="242" height="53" rx="6"/>
 <text class="t" x="153" y="329"><tspan class="s-mod">~ </tspan>check-core-imports.sh</text>
 <text class="l" x="153" y="347">Sources/ 금지 문자열 9개 검사 추가</text>
@@ -572,169 +572,171 @@ svg.arch-svg .s-add{fill:var(--a-add)}svg.arch-svg .s-mod{fill:var(--a-mod)}svg.
 <text class="t" x="356.20000000000005" y="525" text-decoration="line-through"><tspan class="s-del">- </tspan>SpikeEngine · SpikeLog</text>
 <text class="ld" x="356.20000000000005" y="543">SpikePlan · SpikeSegment · SpikePlayback · SpikeOriginRule</text>
 <text class="ld" x="356.20000000000005" y="560">SpikeEasing · CubicBezier 복제 · SpikeTargetModifier · os 로그</text>
-<rect class="add" x="141" y="611" width="327" height="53" rx="6"/>
-<text class="t" x="153" y="631"><tspan class="s-add">+ </tspan>EvaluatorTests.swift</text>
-<text class="l" x="153" y="649">Bezier 4토큰 × 101점, Spring 정착, sample 7개</text>
-<rect class="add" x="496" y="611" width="303" height="53" rx="6"/>
-<text class="t" x="508" y="631"><tspan class="s-add">+ </tspan>SpringContractTests.swift</text>
-<text class="l" x="508" y="649">SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)</text>
-<rect class="add" x="141" y="692" width="280" height="53" rx="6"/>
-<text class="t" x="153" y="712"><tspan class="s-add">+ </tspan>OriginRuleTests.swift</text>
-<text class="l" x="153" y="730">Fixture 6개 원점 · required · 2ms 묶기</text>
-<rect class="add" x="449" y="692" width="340" height="53" rx="6"/>
-<text class="t" x="461" y="712"><tspan class="s-add">+ </tspan>PulsePlaybackTests.swift</text>
-<text class="l" x="461" y="730">pause · seek · 1/30초 상한 · finished · cancel</text>
-<rect class="add" x="141" y="773" width="307" height="53" rx="6"/>
-<text class="t" x="153" y="793"><tspan class="s-add">+ </tspan>PlaybackCoordinatorTests.swift</text>
-<text class="l" x="153" y="811">Replay 슬롯 · 부분 겹침 · Replay 100회 해제</text>
-<rect class="add" x="476" y="773" width="406" height="53" rx="6"/>
-<text class="t" x="488" y="793"><tspan class="s-add">+ </tspan>PulseTargetAdapterTests.swift</text>
-<text class="l" x="488" y="811">play() 반환 · .hidden 첫 body · required · TargetID 재생</text>
-<rect class="mod" x="141" y="854" width="613.6800000000001" height="53" rx="6"/>
-<text class="t" x="153" y="874"><tspan class="s-mod">~ </tspan>PulseTargetTests · PulseTests · RuntimeContractTests · PublicDSLCompileTests</text>
-<text class="l" x="153" y="892">준비 장벽 · PulsePlayer · 런타임 테스트를 지우고 슬롯 기준으로</text>
-<rect class="mod" x="141" y="935" width="613.6800000000001" height="70" rx="6"/>
-<text class="t" x="153" y="955"><tspan class="s-mod">~ </tspan>MotionPlanTests · PlaybackPlanCompilerTests · TimelineConflictValidatorTests</text>
-<text class="l" x="153" y="973">Segment · orderedSegments 기준으로</text>
-<text class="ld" x="153" y="990">binding 테스트 · startBatches · motionIndex</text>
-<rect class="del" x="141" y="1033" width="230" height="53" rx="6"/>
-<text class="t" x="153" y="1053" text-decoration="line-through"><tspan class="s-del">- </tspan>런타임 테스트 10개 파일</text>
-<text class="ld" x="153" y="1071">PresentationGateTests 외 9개</text>
-<rect class="mod" x="141" y="1122" width="311" height="70" rx="6"/>
-<text class="t" x="153" y="1142"><tspan class="s-mod">~ </tspan>Pulse+SwiftUI · Timeline+SwiftUI</text>
-<text class="l" x="153" y="1160">play() → @discardableResult PulsePlayback</text>
-<text class="ld" x="153" y="1177">legacy / runtimeV2 분기</text>
-<rect class="mod" x="480" y="1122" width="238" height="70" rx="6"/>
-<text class="t" x="492" y="1142"><tspan class="s-mod">~ </tspan>PulseTarget</text>
-<text class="l" x="492" y="1160">cancel · isPlaying → 슬롯 소유자</text>
-<text class="ld" x="492" y="1177">waitsForInitialPresentation</text>
-<rect class="mod" x="141" y="1220" width="298" height="70" rx="6"/>
-<text class="t" x="153" y="1240"><tspan class="s-mod">~ </tspan>PulseTargetModifier</text>
-<text class="l" x="153" y="1258">TimelineView(.animation(paused:)) 샘플링</text>
-<text class="ld" x="153" y="1275">숨김 레이어 · .task 대기</text>
-<rect class="mod" x="467" y="1220" width="277" height="70" rx="6"/>
-<text class="t" x="479" y="1240"><tspan class="s-mod">~ </tspan>SwiftUITargetRegistry</text>
-<text class="l" x="479" y="1258">TargetID → 마운트 Store · coordinator</text>
-<text class="ld" x="479" y="1275">PulseTargetBinding 조회</text>
-<rect class="mod" x="141" y="1318" width="325" height="70" rx="6"/>
-<text class="t" x="153" y="1338"><tspan class="s-mod">~ </tspan>SwiftUITargetStore</text>
-<text class="l" x="153" y="1356">id · isFrameDriving · 마지막 값 · mountCount</text>
-<text class="ld" x="153" y="1373">activeSession · activeLease · mountTokens</text>
-<rect class="mod" x="494" y="1318" width="225" height="70" rx="6"/>
-<text class="t" x="506" y="1338"><tspan class="s-mod">~ </tspan>Easing+SwiftUI</text>
-<text class="l" x="506" y="1356">제어점 · bounce를 Core에서 읽음</text>
-<text class="ld" x="506" y="1373">swiftUIBounce</text>
-<rect class="del" x="141" y="1416" width="303.72" height="53" rx="6"/>
-<text class="t" x="153" y="1436" text-decoration="line-through"><tspan class="s-del">- </tspan>PulsePlayer · MotionPlaybackSession</text>
-<text class="ld" x="153" y="1454">Legacy 재생 경로</text>
-<rect class="del" x="472.72" y="1416" width="273.48" height="53" rx="6"/>
-<text class="t" x="484.72" y="1436" text-decoration="line-through"><tspan class="s-del">- </tspan>PulseInitialPresentationBarrier</text>
-<text class="ld" x="484.72" y="1454">keyWindow · transitionCoordinator</text>
-<rect class="del" x="141" y="1497" width="538.08" height="53" rx="6"/>
-<text class="t" x="153" y="1517" text-decoration="line-through"><tspan class="s-del">- </tspan>SwiftUIPresentationGate · FrameBoundaryProvider · TargetMountToken</text>
-<text class="ld" x="153" y="1535">CADisplayLink 경계 대기</text>
-<rect class="del" x="707.08" y="1497" width="205" height="53" rx="6"/>
-<text class="t" x="719.08" y="1517" text-decoration="line-through"><tspan class="s-del">- </tspan>SwiftUIRenderer</text>
-<text class="ld" x="719.08" y="1535">경계 쓰기 + withAnimation</text>
-<rect class="del" x="141" y="1586" width="350.16" height="53" rx="6"/>
-<text class="t" x="153" y="1606" text-decoration="line-through"><tspan class="s-del">- </tspan>Runtime/ 14개 파일 · PlaybackRuntime.swift</text>
-<text class="ld" x="153" y="1624">Scheduler · Session · Lease · Selector</text>
-<rect class="add" x="141" y="1675" width="353" height="70" rx="6"/>
-<text class="t" x="153" y="1695"><tspan class="s-add">+ </tspan>PulsePlayback</text>
-<text class="l" x="153" y="1713">armed · running · paused · finished · cancelled</text>
-<text class="l" x="153" y="1730">frame · values · release · onStateChange</text>
-<rect class="add" x="522" y="1675" width="273" height="70" rx="6"/>
-<text class="t" x="534" y="1695"><tspan class="s-add">+ </tspan>PlaybackCoordinator</text>
-<text class="l" x="534" y="1713">TargetID별 슬롯 하나 · 최신 요청이 이김</text>
-<text class="l" x="534" y="1730">start · owner · release</text>
-<rect class="add" x="141" y="1773" width="239" height="53" rx="6"/>
-<text class="t" x="153" y="1793"><tspan class="s-add">+ </tspan>OriginRule</text>
-<text class="l" x="153" y="1811">25ms × 2 · 250ms · 1/30초 · 2ms</text>
-<rect class="del" x="408" y="1773" width="167.64000000000001" height="53" rx="6"/>
-<text class="t" x="420" y="1793" text-decoration="line-through"><tspan class="s-del">- </tspan>Playback/.gitkeep</text>
-<text class="ld" x="420" y="1811">빈 폴더 표시</text>
-<rect class="add" x="141" y="1862" width="332" height="70" rx="6"/>
-<text class="t" x="153" y="1882"><tspan class="s-add">+ </tspan>MotionPlan+Sample</text>
-<text class="l" x="153" y="1900">sample(_:at:) · sample(at:) · settleDuration</text>
-<text class="l" x="153" y="1917">Spring 잔여 진동 이어받기(Q2)</text>
-<rect class="add" x="501" y="1862" width="184" height="53" rx="6"/>
-<text class="t" x="513" y="1882"><tspan class="s-add">+ </tspan>CubicBezier</text>
-<text class="l" x="513" y="1900">Newton 8회 + 이분법 1e-6</text>
-<rect class="add" x="713" y="1862" width="248" height="70" rx="6"/>
-<text class="t" x="725" y="1882"><tspan class="s-add">+ </tspan>SpringCurve</text>
-<text class="l" x="725" y="1900">ω₀ = 2π/duration, ζ = 1 − bounce</text>
-<text class="l" x="725" y="1917">settlingTime(ε 0.001)</text>
-<rect class="mod" x="141" y="1968" width="315" height="53" rx="6"/>
-<text class="t" x="153" y="1988"><tspan class="s-mod">~ </tspan>PlaybackPlanCompiler</text>
-<text class="l" x="153" y="2006">MotionPlan 직접 출력 · (시작, 선언 순서) 정렬</text>
-<rect class="mod" x="484" y="1968" width="213" height="70" rx="6"/>
-<text class="t" x="496" y="1988"><tspan class="s-mod">~ </tspan>MotionPlan</text>
-<text class="l" x="496" y="2006">orderedSegments · isOrdered</text>
-<text class="ld" x="496" y="2023">init(_ compiledPlan:)</text>
-<rect class="mod" x="141" y="2066" width="312" height="53" rx="6"/>
-<text class="t" x="153" y="2086"><tspan class="s-mod">~ </tspan>TimelineConflictValidator</text>
-<text class="l" x="153" y="2104">(Target, Segment) 입력 · 비교 횟수 지표 유지</text>
-<rect class="mod" x="481" y="2066" width="281.04" height="70" rx="6"/>
-<text class="t" x="493" y="2086"><tspan class="s-mod">~ </tspan>PulseSchedule · TimelineSchedule</text>
-<text class="l" x="493" y="2104">MotionPlan에서 만듦 · 오류 변환 그대로</text>
-<text class="l" x="493" y="2121">makeSchedule() public으로 되돌림(Q12)</text>
-<rect class="add" x="141" y="2164" width="325" height="53" rx="6"/>
-<text class="t" x="153" y="2184"><tspan class="s-add">+ </tspan>Duration+TimeInterval</text>
-<text class="l" x="153" y="2202">init(validatedTimeInterval:) · timeInterval</text>
-<rect class="mod" x="494" y="2164" width="341.52000000000004" height="53" rx="6"/>
-<text class="t" x="506" y="2184"><tspan class="s-mod">~ </tspan>MotionValidator · MotionDurationResolver</text>
-<text class="l" x="506" y="2202">package → internal (D-4)</text>
-<rect class="mod" x="141" y="2245" width="358" height="53" rx="6"/>
-<text class="t" x="153" y="2265"><tspan class="s-mod">~ </tspan>PlaybackDefinitionSnapshot</text>
-<text class="l" x="153" y="2283">case 값 타입은 package · 그 멤버는 internal (D-13)</text>
-<rect class="del" x="527" y="2245" width="437" height="53" rx="6"/>
-<text class="t" x="539" y="2265" text-decoration="line-through"><tspan class="s-del">- </tspan>CompiledPlaybackPlan</text>
-<text class="ld" x="539" y="2283">CompiledMotion · CompiledTargetTrack · PlaybackStartBatch</text>
-<rect class="mod" x="141" y="2334" width="339" height="70" rx="6"/>
-<text class="t" x="153" y="2354"><tspan class="s-mod">~ </tspan>Pulse</text>
-<text class="l" x="153" y="2372">target · motions만 가진 값</text>
-<text class="ld" x="153" y="2389">PulseTargetBinding · binding · package init</text>
-<rect class="mod" x="508" y="2334" width="346" height="53" rx="6"/>
-<text class="t" x="520" y="2354"><tspan class="s-mod">~ </tspan>Easing</text>
-<text class="l" x="520" y="2372">Bezier.controlPoints · Spring.bounce (package)</text>
-<rect class="mod" x="141" y="2432" width="297" height="53" rx="6"/>
-<text class="t" x="153" y="2452"><tspan class="s-mod">~ </tspan>MotionValues</text>
-<text class="l" x="153" y="2470">interpolating(_:progress:) · value(of:)</text>
-<rect class="mod" x="141" y="2521" width="248" height="53" rx="6"/>
-<text class="t" x="153" y="2541"><tspan class="s-mod">~ </tspan>AnimateTransition</text>
-<text class="l" x="153" y="2559">motions package → internal (D-4)</text>
-<rect class="alb" x="450.75" y="1943" width="45.800000000000004" height="15" rx="3"/><text class="al" x="454.75" y="1954">tracks</text>
-<rect class="alb" x="470.4" y="1849" width="33.2" height="13" rx="3"/><text class="al" x="474.4" y="1860">y(x)</text>
-<rect class="alb" x="576.4" y="1849" width="33.2" height="13" rx="3"/><text class="al" x="580.4" y="1860">x(t)</text>
-<rect class="alb" x="95.4" y="2170.75" width="29.6" height="15" rx="3"/><text class="al" x="99.4" y="2181.75">보간</text>
-<rect class="alb" x="291" y="1752" width="57.5" height="15" rx="3"/><text class="al" x="295" y="1763">원점 판정</text>
-<rect class="alb" x="55.199999999999996" y="1796.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="59.199999999999996" y="1807.5">sample</text>
-<rect class="alb" x="481.95" y="1662" width="52.1" height="13" rx="3"/><text class="al" x="485.95" y="1673">release</text>
-<rect class="alb" x="49.5" y="1475.5" width="39.5" height="15" rx="3"/><text class="al" x="53.5" y="1486.5">start</text>
-<rect class="alb" x="298.75" y="1297" width="33.2" height="15" rx="3"/><text class="al" x="302.75" y="1308">draw</text>
-<rect class="alb" x="31.199999999999996" y="1524.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="35.199999999999996" y="1535.5">values</text>
-<rect class="alb" x="433.25" y="1207" width="39.5" height="13" rx="3"/><text class="al" x="437.25" y="1218">mount</text>
-<rect class="alb" x="604.25" y="1199" width="45.800000000000004" height="15" rx="3"/><text class="al" x="608.25" y="1210">cancel</text>
-<rect class="alb" x="299.75" y="2036.5" width="57.5" height="15" rx="3"/><text class="al" x="303.75" y="2047.5">충돌 검사</text>
-<rect class="alb" x="462.01" y="2036.5" width="52.1" height="15" rx="3"/><text class="al" x="466.01" y="2047.5">compile</text>
-<rect class="alb" x="19.199999999999996" y="743.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="23.199999999999996" y="754.5">play()</text>
-<rect class="alb" x="-43.2" y="1215.5" width="96.2" height="15" rx="3"/><text class="al" x="-39.2" y="1226.5">makeSchedule()</text>
-<text class="lay" x="18" y="2618">범례</text>
-<rect class="add" x="82" y="2606" width="18" height="14" rx="3"/>
-<text class="l" x="106" y="2618">+ 추가</text>
-<rect class="mod" x="166" y="2606" width="18" height="14" rx="3"/>
-<text class="l" x="190" y="2618">~ 변경</text>
-<rect class="del" x="250" y="2606" width="18" height="14" rx="3"/>
-<text class="l" x="274" y="2618">- 삭제</text>
-<rect class="same" x="334" y="2606" width="18" height="14" rx="3"/>
-<text class="l" x="358" y="2618">그대로 씀</text>
-<text class="l" x="435" y="2618">화살표: 부르는 방향 · 채택 · 주입</text>
-</svg></div><details class="text-fig"><summary>텍스트로 보기</summary><pre><code>범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
-
+<rect class="del" x="141" y="603" width="358" height="53" rx="6"/>
+<text class="t" x="153" y="623" text-decoration="line-through"><tspan class="s-del">- </tspan>PulseRuntimeBaseline</text>
+<text class="ld" x="153" y="641">Benchmarks/ 실행 타깃 · makeSchedule() 시간 측정</text>
+<rect class="add" x="141" y="692" width="327" height="53" rx="6"/>
+<text class="t" x="153" y="712"><tspan class="s-add">+ </tspan>EvaluatorTests.swift</text>
+<text class="l" x="153" y="730">Bezier 4토큰 × 101점, Spring 정착, sample 7개</text>
+<rect class="add" x="496" y="692" width="303" height="53" rx="6"/>
+<text class="t" x="508" y="712"><tspan class="s-add">+ </tspan>SpringContractTests.swift</text>
+<text class="l" x="508" y="730">SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)</text>
+<rect class="add" x="141" y="773" width="280" height="53" rx="6"/>
+<text class="t" x="153" y="793"><tspan class="s-add">+ </tspan>OriginRuleTests.swift</text>
+<text class="l" x="153" y="811">Fixture 6개 원점 · required · 2ms 묶기</text>
+<rect class="add" x="449" y="773" width="340" height="53" rx="6"/>
+<text class="t" x="461" y="793"><tspan class="s-add">+ </tspan>PulsePlaybackTests.swift</text>
+<text class="l" x="461" y="811">pause · seek · 1/30초 상한 · finished · cancel</text>
+<rect class="add" x="141" y="854" width="307" height="53" rx="6"/>
+<text class="t" x="153" y="874"><tspan class="s-add">+ </tspan>PlaybackCoordinatorTests.swift</text>
+<text class="l" x="153" y="892">Replay 슬롯 · 부분 겹침 · Replay 100회 해제</text>
+<rect class="add" x="476" y="854" width="406" height="53" rx="6"/>
+<text class="t" x="488" y="874"><tspan class="s-add">+ </tspan>PulseTargetAdapterTests.swift</text>
+<text class="l" x="488" y="892">play() 반환 · .hidden 첫 body · required · TargetID 재생</text>
+<rect class="mod" x="141" y="935" width="613.6800000000001" height="53" rx="6"/>
+<text class="t" x="153" y="955"><tspan class="s-mod">~ </tspan>PulseTargetTests · PulseTests · RuntimeContractTests · PublicDSLCompileTests</text>
+<text class="l" x="153" y="973">준비 장벽 · PulsePlayer · 런타임 테스트를 지우고 슬롯 기준으로</text>
+<rect class="mod" x="141" y="1016" width="613.6800000000001" height="70" rx="6"/>
+<text class="t" x="153" y="1036"><tspan class="s-mod">~ </tspan>MotionPlanTests · PlaybackPlanCompilerTests · TimelineConflictValidatorTests</text>
+<text class="l" x="153" y="1054">Segment · orderedSegments 기준으로</text>
+<text class="ld" x="153" y="1071">binding 테스트 · startBatches · motionIndex</text>
+<rect class="del" x="141" y="1114" width="230" height="53" rx="6"/>
+<text class="t" x="153" y="1134" text-decoration="line-through"><tspan class="s-del">- </tspan>런타임 테스트 10개 파일</text>
+<text class="ld" x="153" y="1152">PresentationGateTests 외 9개</text>
+<rect class="mod" x="141" y="1203" width="311" height="70" rx="6"/>
+<text class="t" x="153" y="1223"><tspan class="s-mod">~ </tspan>Pulse+SwiftUI · Timeline+SwiftUI</text>
+<text class="l" x="153" y="1241">play() → @discardableResult PulsePlayback</text>
+<text class="ld" x="153" y="1258">legacy / runtimeV2 분기</text>
+<rect class="mod" x="480" y="1203" width="238" height="70" rx="6"/>
+<text class="t" x="492" y="1223"><tspan class="s-mod">~ </tspan>PulseTarget</text>
+<text class="l" x="492" y="1241">cancel · isPlaying → 슬롯 소유자</text>
+<text class="ld" x="492" y="1258">waitsForInitialPresentation</text>
+<rect class="mod" x="141" y="1301" width="298" height="70" rx="6"/>
+<text class="t" x="153" y="1321"><tspan class="s-mod">~ </tspan>PulseTargetModifier</text>
+<text class="l" x="153" y="1339">TimelineView(.animation(paused:)) 샘플링</text>
+<text class="ld" x="153" y="1356">숨김 레이어 · .task 대기</text>
+<rect class="mod" x="467" y="1301" width="277" height="70" rx="6"/>
+<text class="t" x="479" y="1321"><tspan class="s-mod">~ </tspan>SwiftUITargetRegistry</text>
+<text class="l" x="479" y="1339">TargetID → 마운트 Store · coordinator</text>
+<text class="ld" x="479" y="1356">PulseTargetBinding 조회</text>
+<rect class="mod" x="141" y="1399" width="325" height="70" rx="6"/>
+<text class="t" x="153" y="1419"><tspan class="s-mod">~ </tspan>SwiftUITargetStore</text>
+<text class="l" x="153" y="1437">id · isFrameDriving · 마지막 값 · mountCount</text>
+<text class="ld" x="153" y="1454">activeSession · activeLease · mountTokens</text>
+<rect class="mod" x="494" y="1399" width="225" height="70" rx="6"/>
+<text class="t" x="506" y="1419"><tspan class="s-mod">~ </tspan>Easing+SwiftUI</text>
+<text class="l" x="506" y="1437">제어점 · bounce를 Core에서 읽음</text>
+<text class="ld" x="506" y="1454">swiftUIBounce</text>
+<rect class="del" x="141" y="1497" width="303.72" height="53" rx="6"/>
+<text class="t" x="153" y="1517" text-decoration="line-through"><tspan class="s-del">- </tspan>PulsePlayer · MotionPlaybackSession</text>
+<text class="ld" x="153" y="1535">Legacy 재생 경로</text>
+<rect class="del" x="472.72" y="1497" width="273.48" height="53" rx="6"/>
+<text class="t" x="484.72" y="1517" text-decoration="line-through"><tspan class="s-del">- </tspan>PulseInitialPresentationBarrier</text>
+<text class="ld" x="484.72" y="1535">keyWindow · transitionCoordinator</text>
+<rect class="del" x="141" y="1578" width="538.08" height="53" rx="6"/>
+<text class="t" x="153" y="1598" text-decoration="line-through"><tspan class="s-del">- </tspan>SwiftUIPresentationGate · FrameBoundaryProvider · TargetMountToken</text>
+<text class="ld" x="153" y="1616">CADisplayLink 경계 대기</text>
+<rect class="del" x="707.08" y="1578" width="205" height="53" rx="6"/>
+<text class="t" x="719.08" y="1598" text-decoration="line-through"><tspan class="s-del">- </tspan>SwiftUIRenderer</text>
+<text class="ld" x="719.08" y="1616">경계 쓰기 + withAnimation</text>
+<rect class="del" x="141" y="1667" width="350.16" height="53" rx="6"/>
+<text class="t" x="153" y="1687" text-decoration="line-through"><tspan class="s-del">- </tspan>Runtime/ 14개 파일 · PlaybackRuntime.swift</text>
+<text class="ld" x="153" y="1705">Scheduler · Session · Lease · Selector</text>
+<rect class="add" x="141" y="1756" width="353" height="70" rx="6"/>
+<text class="t" x="153" y="1776"><tspan class="s-add">+ </tspan>PulsePlayback</text>
+<text class="l" x="153" y="1794">armed · running · paused · finished · cancelled</text>
+<text class="l" x="153" y="1811">frame · values · release · onStateChange</text>
+<rect class="add" x="522" y="1756" width="273" height="70" rx="6"/>
+<text class="t" x="534" y="1776"><tspan class="s-add">+ </tspan>PlaybackCoordinator</text>
+<text class="l" x="534" y="1794">TargetID별 슬롯 하나 · 최신 요청이 이김</text>
+<text class="l" x="534" y="1811">start · owner · release</text>
+<rect class="add" x="141" y="1854" width="239" height="53" rx="6"/>
+<text class="t" x="153" y="1874"><tspan class="s-add">+ </tspan>OriginRule</text>
+<text class="l" x="153" y="1892">25ms × 2 · 250ms · 1/30초 · 2ms</text>
+<rect class="del" x="408" y="1854" width="167.64000000000001" height="53" rx="6"/>
+<text class="t" x="420" y="1874" text-decoration="line-through"><tspan class="s-del">- </tspan>Playback/.gitkeep</text>
+<text class="ld" x="420" y="1892">빈 폴더 표시</text>
+<rect class="add" x="141" y="1943" width="332" height="70" rx="6"/>
+<text class="t" x="153" y="1963"><tspan class="s-add">+ </tspan>MotionPlan+Sample</text>
+<text class="l" x="153" y="1981">sample(_:at:) · sample(at:) · settleDuration</text>
+<text class="l" x="153" y="1998">Spring 잔여 진동 이어받기(Q2)</text>
+<rect class="add" x="501" y="1943" width="184" height="53" rx="6"/>
+<text class="t" x="513" y="1963"><tspan class="s-add">+ </tspan>CubicBezier</text>
+<text class="l" x="513" y="1981">Newton 8회 + 이분법 1e-6</text>
+<rect class="add" x="713" y="1943" width="248" height="70" rx="6"/>
+<text class="t" x="725" y="1963"><tspan class="s-add">+ </tspan>SpringCurve</text>
+<text class="l" x="725" y="1981">ω₀ = 2π/duration, ζ = 1 − bounce</text>
+<text class="l" x="725" y="1998">settlingTime(ε 0.001)</text>
+<rect class="mod" x="141" y="2049" width="315" height="53" rx="6"/>
+<text class="t" x="153" y="2069"><tspan class="s-mod">~ </tspan>PlaybackPlanCompiler</text>
+<text class="l" x="153" y="2087">MotionPlan 직접 출력 · (시작, 선언 순서) 정렬</text>
+<rect class="mod" x="484" y="2049" width="213" height="70" rx="6"/>
+<text class="t" x="496" y="2069"><tspan class="s-mod">~ </tspan>MotionPlan</text>
+<text class="l" x="496" y="2087">orderedSegments · isOrdered</text>
+<text class="ld" x="496" y="2104">init(_ compiledPlan:)</text>
+<rect class="mod" x="141" y="2147" width="312" height="53" rx="6"/>
+<text class="t" x="153" y="2167"><tspan class="s-mod">~ </tspan>TimelineConflictValidator</text>
+<text class="l" x="153" y="2185">(Target, Segment) 입력 · 비교 횟수 지표 유지</text>
+<rect class="mod" x="481" y="2147" width="281.04" height="70" rx="6"/>
+<text class="t" x="493" y="2167"><tspan class="s-mod">~ </tspan>PulseSchedule · TimelineSchedule</text>
+<text class="l" x="493" y="2185">MotionPlan에서 만듦 · 오류 변환 그대로</text>
+<text class="l" x="493" y="2202">makeSchedule() public으로 되돌림(Q12)</text>
+<rect class="add" x="141" y="2245" width="325" height="53" rx="6"/>
+<text class="t" x="153" y="2265"><tspan class="s-add">+ </tspan>Duration+TimeInterval</text>
+<text class="l" x="153" y="2283">init(validatedTimeInterval:) · timeInterval</text>
+<rect class="mod" x="494" y="2245" width="341.52000000000004" height="53" rx="6"/>
+<text class="t" x="506" y="2265"><tspan class="s-mod">~ </tspan>MotionValidator · MotionDurationResolver</text>
+<text class="l" x="506" y="2283">package → internal (D-4)</text>
+<rect class="mod" x="141" y="2326" width="358" height="53" rx="6"/>
+<text class="t" x="153" y="2346"><tspan class="s-mod">~ </tspan>PlaybackDefinitionSnapshot</text>
+<text class="l" x="153" y="2364">case 값 타입은 package · 그 멤버는 internal (D-13)</text>
+<rect class="del" x="527" y="2326" width="437" height="53" rx="6"/>
+<text class="t" x="539" y="2346" text-decoration="line-through"><tspan class="s-del">- </tspan>CompiledPlaybackPlan</text>
+<text class="ld" x="539" y="2364">CompiledMotion · CompiledTargetTrack · PlaybackStartBatch</text>
+<rect class="mod" x="141" y="2415" width="339" height="70" rx="6"/>
+<text class="t" x="153" y="2435"><tspan class="s-mod">~ </tspan>Pulse</text>
+<text class="l" x="153" y="2453">target · motions만 가진 값</text>
+<text class="ld" x="153" y="2470">PulseTargetBinding · binding · package init</text>
+<rect class="mod" x="508" y="2415" width="346" height="53" rx="6"/>
+<text class="t" x="520" y="2435"><tspan class="s-mod">~ </tspan>Easing</text>
+<text class="l" x="520" y="2453">Bezier.controlPoints · Spring.bounce (package)</text>
+<rect class="mod" x="141" y="2513" width="297" height="53" rx="6"/>
+<text class="t" x="153" y="2533"><tspan class="s-mod">~ </tspan>MotionValues</text>
+<text class="l" x="153" y="2551">interpolating(_:progress:) · value(of:)</text>
+<rect class="mod" x="141" y="2602" width="248" height="53" rx="6"/>
+<text class="t" x="153" y="2622"><tspan class="s-mod">~ </tspan>AnimateTransition</text>
+<text class="l" x="153" y="2640">motions package → internal (D-4)</text>
+<rect class="alb" x="450.75" y="2024" width="45.800000000000004" height="15" rx="3"/><text class="al" x="454.75" y="2035">tracks</text>
+<rect class="alb" x="470.4" y="1930" width="33.2" height="13" rx="3"/><text class="al" x="474.4" y="1941">y(x)</text>
+<rect class="alb" x="576.4" y="1930" width="33.2" height="13" rx="3"/><text class="al" x="580.4" y="1941">x(t)</text>
+<rect class="alb" x="95.4" y="2251.75" width="29.6" height="15" rx="3"/><text class="al" x="99.4" y="2262.75">보간</text>
+<rect class="alb" x="291" y="1833" width="57.5" height="15" rx="3"/><text class="al" x="295" y="1844">원점 판정</text>
+<rect class="alb" x="55.199999999999996" y="1877.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="59.199999999999996" y="1888.5">sample</text>
+<rect class="alb" x="481.95" y="1743" width="52.1" height="13" rx="3"/><text class="al" x="485.95" y="1754">release</text>
+<rect class="alb" x="49.5" y="1556.5" width="39.5" height="15" rx="3"/><text class="al" x="53.5" y="1567.5">start</text>
+<rect class="alb" x="298.75" y="1378" width="33.2" height="15" rx="3"/><text class="al" x="302.75" y="1389">draw</text>
+<rect class="alb" x="31.199999999999996" y="1605.5" width="45.800000000000004" height="15" rx="3"/><text class="al" x="35.199999999999996" y="1616.5">values</text>
+<rect class="alb" x="433.25" y="1288" width="39.5" height="13" rx="3"/><text class="al" x="437.25" y="1299">mount</text>
+<rect class="alb" x="604.25" y="1280" width="45.800000000000004" height="15" rx="3"/><text class="al" x="608.25" y="1291">cancel</text>
+<rect class="alb" x="299.75" y="2117.5" width="57.5" height="15" rx="3"/><text class="al" x="303.75" y="2128.5">충돌 검사</text>
+<rect class="alb" x="462.01" y="2117.5" width="52.1" height="15" rx="3"/><text class="al" x="466.01" y="2128.5">compile</text>
+<rect class="alb" x="19.199999999999996" y="784" width="45.800000000000004" height="15" rx="3"/><text class="al" x="23.199999999999996" y="795">play()</text>
+<rect class="alb" x="-43.2" y="1256" width="96.2" height="15" rx="3"/><text class="al" x="-39.2" y="1267">makeSchedule()</text>
+<text class="lay" x="18" y="2699">범례</text>
+<rect class="add" x="82" y="2687" width="18" height="14" rx="3"/>
+<text class="l" x="106" y="2699">+ 추가</text>
+<rect class="mod" x="166" y="2687" width="18" height="14" rx="3"/>
+<text class="l" x="190" y="2699">~ 변경</text>
+<rect class="del" x="250" y="2687" width="18" height="14" rx="3"/>
+<text class="l" x="274" y="2699">- 삭제</text>
+<rect class="same" x="334" y="2687" width="18" height="14" rx="3"/>
+<text class="l" x="358" y="2699">그대로 씀</text>
+<text class="l" x="435" y="2699">화살표: 부르는 방향 · 채택 · 주입</text>
+</svg></div><details class="text-fig"><summary>텍스트로 보기</summary><pre><code>
 문서                   ~ README.md  재생 핸들 PulsePlayback 절 · 사용 예 · 범위 표 · PulsePlayer 없음 안내 · [-TargetID Pulse는 play() 불가 · 값 관찰 설명-]
                        ~ timeline-initial-playback-troubleshooting.md  원점 규칙 B · 구현 위치 · 알려진 한계 · [-PulseInitialPresentationBarrier · PlaybackReadinessBarrier-]
                        ~ core-v3-tech-spec.html  대체됨 주석 · 머리 안내 문단(Q9)
-                       ~ runtime-v2 문서 11개  docs/archive/runtime-v2/로 이동(Q9) · wbs 05 · 09 링크 경로
+                       - runtime-v2 문서 11개  [-docs/archive/runtime-v2/로 옮긴 뒤(Q9) 머지 후 삭제-]
 데모 · 스크립트        ~ check-core-imports.sh  Sources/ 금지 문자열 9개 검사 추가
                        ~ SpikeScenarioViews  다섯 시나리오를 Timeline.play()로 · tap+ / t 계측 문자열 · [-Push · 현재 런타임 비교 · 원점 규칙 A/B 선택-]
                        + SpikeTapClock  탭 시각 · tap+ 기준점 (기존 파일 안)
@@ -742,6 +744,7 @@ svg.arch-svg .s-add{fill:var(--a-add)}svg.arch-svg .s-mod{fill:var(--a-mod)}svg.
                        ~ TimelinePreviewView  제목 translateY 8 → 16
                        ~ PulseDemo.xcscheme  [-PULSE_RUNTIME=v2-]
                        - SpikeEngine · SpikeLog  [-SpikePlan · SpikeSegment · SpikePlayback · SpikeOriginRule-] · [-SpikeEasing · CubicBezier 복제 · SpikeTargetModifier · os 로그-]
+                       - PulseRuntimeBaseline  [-Benchmarks/ 실행 타깃 · makeSchedule() 시간 측정-]
 테스트                 + EvaluatorTests.swift  Bezier 4토큰 × 101점, Spring 정착, sample 7개
                        + SpringContractTests.swift  SwiftUI Spring 곡선 1ms · 1e-3, 정착(D-9)
                        + OriginRuleTests.swift  Fixture 6개 원점 · required · 2ms 묶기
@@ -783,14 +786,14 @@ PulseCore Description  ~ Pulse  target · motions만 가진 값 · [-PulseTarget
 PulseCore Preset       ~ AnimateTransition  motions package → internal (D-4)
 
 흐름: MotionPlan+Sample → MotionPlan(tracks), MotionPlan+Sample → CubicBezier(y(x)), MotionPlan+Sample → SpringCurve(x(t)), MotionPlan+Sample → MotionValues(보간), Easing+SwiftUI → Easing, PulsePlayback → OriginRule(원점 판정), PulsePlayback → MotionPlan+Sample(sample), PlaybackCoordinator → PulsePlayback(release), Pulse+SwiftUI · Timeline+SwiftUI → SwiftUITargetRegistry, SwiftUITargetRegistry → PlaybackCoordinator(start), PulseTargetModifier → SwiftUITargetStore(draw), SwiftUITargetStore → PulsePlayback(values), PulseTargetModifier → SwiftUITargetRegistry(mount), PulseTarget → SwiftUITargetRegistry(cancel), PlaybackPlanCompiler → MotionPlan, PlaybackPlanCompiler → TimelineConflictValidator(충돌 검사), PulseSchedule · TimelineSchedule → PlaybackPlanCompiler(compile), SpikeScenarioViews → Pulse+SwiftUI · Timeline+SwiftUI(play()), SpikeScenarioViews → PulseSchedule · TimelineSchedule(makeSchedule())</code></pre></details></figure>
-<div class="table-wrap"><table><thead><tr><th>레이어</th><th>추가</th><th>변경</th><th>삭제</th></tr></thead><tbody><tr><td>문서</td><td>—</td><td><code>README.md</code>, <code>docs/timeline-initial-playback-troubleshooting.md</code>, <code>docs/core-v3-tech-spec.html</code>, 이동: <code>docs/core-runtime-baseline.md</code> → <code>docs/archive/runtime-v2/core-runtime-baseline.md</code>, <code>docs/core-runtime-redesign-plan.md</code> → <code>docs/archive/runtime-v2/core-runtime-redesign-plan.md</code>, <code>docs/core-runtime-wbs/01-contract-and-baseline.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/01-contract-and-baseline.md</code>, <code>docs/core-runtime-wbs/02-playback-plan-compiler.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/02-playback-plan-compiler.md</code>, <code>docs/core-runtime-wbs/03-clock-and-scheduler.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/03-clock-and-scheduler.md</code>, <code>docs/core-runtime-wbs/04-target-binding-and-lease.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/04-target-binding-and-lease.md</code>, <code>docs/core-runtime-wbs/05-presentation-gate.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/05-presentation-gate.md</code>, <code>docs/core-runtime-wbs/06-swiftui-runtime-integration.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/06-swiftui-runtime-integration.md</code>, <code>docs/core-runtime-wbs/07-performance-and-regression.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/07-performance-and-regression.md</code>, <code>docs/core-runtime-wbs/08-legacy-runtime-removal.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/08-legacy-runtime-removal.md</code>, <code>docs/core-runtime-wbs/09-documentation-and-release.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/09-documentation-and-release.md</code></td><td>—</td></tr><tr><td>PulseCore: Playback</td><td><code>Sources/PulseCore/Playback/OriginRule.swift</code>, <code>Sources/PulseCore/Playback/PlaybackCoordinator.swift</code>, <code>Sources/PulseCore/Playback/PulsePlayback.swift</code></td><td>—</td><td><code>Sources/PulseCore/Playback/.gitkeep</code></td></tr><tr><td>PulseCore: Evaluator</td><td><code>Sources/PulseCore/Evaluator/CubicBezier.swift</code>, <code>Sources/PulseCore/Evaluator/SpringCurve.swift</code>, <code>Sources/PulseCore/Evaluator/MotionPlan+Sample.swift</code></td><td>—</td><td>—</td></tr><tr><td>PulseCore: Compiler</td><td><code>Sources/PulseCore/Compiler/Duration+TimeInterval.swift</code></td><td><code>Sources/PulseCore/Compiler/PlaybackPlanCompiler.swift</code>, <code>Sources/PulseCore/Compiler/MotionPlan.swift</code>, <code>Sources/PulseCore/Compiler/TimelineConflictValidator.swift</code>, <code>Sources/PulseCore/Compiler/PulseSchedule.swift</code>, <code>Sources/PulseCore/Compiler/TimelineSchedule.swift</code>, <code>Sources/PulseCore/Compiler/MotionValidator.swift</code>, <code>Sources/PulseCore/Compiler/MotionDurationResolver.swift</code>, <code>Sources/PulseCore/Compiler/PlaybackDefinitionSnapshot.swift</code></td><td><code>Sources/PulseCore/Compiler/CompiledPlaybackPlan.swift</code></td></tr><tr><td>PulseCore: Description</td><td>—</td><td><code>Sources/PulseCore/Description/Pulse.swift</code>, <code>Sources/PulseCore/Description/Easing.swift</code>, <code>Sources/PulseCore/Description/Motion.swift</code></td><td>—</td></tr><tr><td>PulseCore: Preset</td><td>—</td><td><code>Sources/PulseCore/Preset/AnimateTransition.swift</code></td><td>—</td></tr><tr><td>Pulse: SwiftUI Adapter</td><td>—</td><td><code>Sources/Pulse/SwiftUI/Easing+SwiftUI.swift</code>, <code>Sources/Pulse/SwiftUI/Pulse+SwiftUI.swift</code>, <code>Sources/Pulse/SwiftUI/Timeline+SwiftUI.swift</code>, <code>Sources/Pulse/SwiftUI/PulseTarget.swift</code>, <code>Sources/Pulse/SwiftUI/View+PulseTarget.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUITargetRegistry.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUITargetStore.swift</code></td><td><code>Sources/Pulse/SwiftUI/MotionPlaybackSession.swift</code>, <code>Sources/Pulse/SwiftUI/PulsePlayer.swift</code>, <code>Sources/Pulse/SwiftUI/PulseInitialPresentationBarrier.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUIPresentationGate.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUIFrameBoundaryProvider.swift</code>, <code>Sources/Pulse/SwiftUI/TargetMountToken.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUIRenderer.swift</code></td></tr><tr><td>Pulse: Runtime</td><td>—</td><td>—</td><td><code>Sources/Pulse/Runtime/PlaybackClock.swift</code>, <code>Sources/Pulse/Runtime/PlaybackReadiness.swift</code>, <code>Sources/Pulse/Runtime/PlaybackRuntimeMode.swift</code>, <code>Sources/Pulse/Runtime/PlaybackRuntimeV2.swift</code>, <code>Sources/Pulse/Runtime/PlaybackScheduler.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSchedulerHandle.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSession.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSessionID.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSessionRegistry.swift</code>, <code>Sources/Pulse/Runtime/ResolvedBindings.swift</code>, <code>Sources/Pulse/Runtime/SystemPlaybackClock.swift</code>, <code>Sources/Pulse/Runtime/TargetBindingResolver.swift</code>, <code>Sources/Pulse/Runtime/TargetBindingSnapshot.swift</code>, <code>Sources/Pulse/Runtime/TargetLease.swift</code>, <code>Sources/Pulse/PlaybackRuntime.swift</code></td></tr><tr><td>데모 · 스크립트</td><td>—</td><td><code>Scripts/check-core-imports.sh</code>, <code>Demo/PulseDemo/PulseDemo.xcodeproj/xcshareddata/xcschemes/PulseDemo.xcscheme</code>, <code>Demo/PulseDemo/PulseDemo/Spike/SpikeScenarioViews.swift</code>, <code>Demo/PulseDemo/PulseDemo/View/TimelinePreviewView.swift</code>, <code>Demo/PulseDemo/SpikeTools/README.md</code></td><td><code>Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift</code>, <code>Demo/PulseDemo/PulseDemo/Spike/SpikeLog.swift</code></td></tr><tr><td>테스트</td><td><code>Tests/PulseCoreTests/EvaluatorTests.swift</code>, <code>Tests/PulseCoreTests/OriginRuleTests.swift</code>, <code>Tests/PulseCoreTests/PlaybackCoordinatorTests.swift</code>, <code>Tests/PulseCoreTests/PulsePlaybackTests.swift</code>, <code>Tests/PulseTests/SpringContractTests.swift</code>, <code>Tests/PulseTests/PulseTargetAdapterTests.swift</code></td><td><code>Tests/PulseCoreTests/MotionPlanTests.swift</code>, <code>Tests/PulseCoreTests/PlaybackPlanCompilerTests.swift</code>, <code>Tests/PulseCoreTests/TimelineConflictValidatorTests.swift</code>, <code>Tests/PulseTests/PulseTargetTests.swift</code>, <code>Tests/PulseTests/PulseTests.swift</code>, <code>Tests/PulseTests/RuntimeContractTests.swift</code>, <code>Tests/PulseTests/PublicDSLCompileTests.swift</code></td><td><code>Tests/PulseTests/PresentationGateTests.swift</code>, <code>Tests/PulseTests/TestFrameBoundaryProvider.swift</code>, <code>Tests/PulseTests/RuntimeBaselineTests.swift</code>, <code>Tests/PulseTests/RuntimeV2IntegrationTests.swift</code>, <code>Tests/PulseTests/PlaybackSessionRegistryTests.swift</code>, <code>Tests/PulseTests/PlaybackSchedulerTests.swift</code>, <code>Tests/PulseTests/TestPlaybackClock.swift</code>, <code>Tests/PulseTests/TargetBindingResolverTests.swift</code>, <code>Tests/PulseTests/SwiftUIRendererTests.swift</code>, <code>Tests/PulseTests/TimelinePlaybackTests.swift</code></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>레이어</th><th>추가</th><th>변경</th><th>삭제</th></tr></thead><tbody><tr><td>문서</td><td>—</td><td><code>README.md</code>, <code>docs/timeline-initial-playback-troubleshooting.md</code>, <code>docs/core-v3-tech-spec.html</code>, 이동: <code>docs/core-runtime-baseline.md</code> → <code>docs/archive/runtime-v2/core-runtime-baseline.md</code>, <code>docs/core-runtime-redesign-plan.md</code> → <code>docs/archive/runtime-v2/core-runtime-redesign-plan.md</code>, <code>docs/core-runtime-wbs/01-contract-and-baseline.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/01-contract-and-baseline.md</code>, <code>docs/core-runtime-wbs/02-playback-plan-compiler.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/02-playback-plan-compiler.md</code>, <code>docs/core-runtime-wbs/03-clock-and-scheduler.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/03-clock-and-scheduler.md</code>, <code>docs/core-runtime-wbs/04-target-binding-and-lease.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/04-target-binding-and-lease.md</code>, <code>docs/core-runtime-wbs/05-presentation-gate.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/05-presentation-gate.md</code>, <code>docs/core-runtime-wbs/06-swiftui-runtime-integration.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/06-swiftui-runtime-integration.md</code>, <code>docs/core-runtime-wbs/07-performance-and-regression.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/07-performance-and-regression.md</code>, <code>docs/core-runtime-wbs/08-legacy-runtime-removal.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/08-legacy-runtime-removal.md</code>, <code>docs/core-runtime-wbs/09-documentation-and-release.md</code> → <code>docs/archive/runtime-v2/core-runtime-wbs/09-documentation-and-release.md</code></td><td><code>docs/archive/runtime-v2/core-runtime-baseline.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-redesign-plan.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/01-contract-and-baseline.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/02-playback-plan-compiler.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/03-clock-and-scheduler.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/04-target-binding-and-lease.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/05-presentation-gate.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/06-swiftui-runtime-integration.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/07-performance-and-regression.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/08-legacy-runtime-removal.md</code>(머지 후 삭제), <code>docs/archive/runtime-v2/core-runtime-wbs/09-documentation-and-release.md</code>(머지 후 삭제)</td></tr><tr><td>PulseCore: Playback</td><td><code>Sources/PulseCore/Playback/OriginRule.swift</code>, <code>Sources/PulseCore/Playback/PlaybackCoordinator.swift</code>, <code>Sources/PulseCore/Playback/PulsePlayback.swift</code></td><td>—</td><td><code>Sources/PulseCore/Playback/.gitkeep</code></td></tr><tr><td>PulseCore: Evaluator</td><td><code>Sources/PulseCore/Evaluator/CubicBezier.swift</code>, <code>Sources/PulseCore/Evaluator/SpringCurve.swift</code>, <code>Sources/PulseCore/Evaluator/MotionPlan+Sample.swift</code></td><td>—</td><td>—</td></tr><tr><td>PulseCore: Compiler</td><td><code>Sources/PulseCore/Compiler/Duration+TimeInterval.swift</code></td><td><code>Sources/PulseCore/Compiler/PlaybackPlanCompiler.swift</code>, <code>Sources/PulseCore/Compiler/MotionPlan.swift</code>, <code>Sources/PulseCore/Compiler/TimelineConflictValidator.swift</code>, <code>Sources/PulseCore/Compiler/PulseSchedule.swift</code>, <code>Sources/PulseCore/Compiler/TimelineSchedule.swift</code>, <code>Sources/PulseCore/Compiler/MotionValidator.swift</code>, <code>Sources/PulseCore/Compiler/MotionDurationResolver.swift</code>, <code>Sources/PulseCore/Compiler/PlaybackDefinitionSnapshot.swift</code></td><td><code>Sources/PulseCore/Compiler/CompiledPlaybackPlan.swift</code></td></tr><tr><td>PulseCore: Description</td><td>—</td><td><code>Sources/PulseCore/Description/Pulse.swift</code>, <code>Sources/PulseCore/Description/Easing.swift</code>, <code>Sources/PulseCore/Description/Motion.swift</code></td><td>—</td></tr><tr><td>PulseCore: Preset</td><td>—</td><td><code>Sources/PulseCore/Preset/AnimateTransition.swift</code></td><td>—</td></tr><tr><td>Pulse: SwiftUI Adapter</td><td>—</td><td><code>Sources/Pulse/SwiftUI/Easing+SwiftUI.swift</code>, <code>Sources/Pulse/SwiftUI/Pulse+SwiftUI.swift</code>, <code>Sources/Pulse/SwiftUI/Timeline+SwiftUI.swift</code>, <code>Sources/Pulse/SwiftUI/PulseTarget.swift</code>, <code>Sources/Pulse/SwiftUI/View+PulseTarget.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUITargetRegistry.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUITargetStore.swift</code></td><td><code>Sources/Pulse/SwiftUI/MotionPlaybackSession.swift</code>, <code>Sources/Pulse/SwiftUI/PulsePlayer.swift</code>, <code>Sources/Pulse/SwiftUI/PulseInitialPresentationBarrier.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUIPresentationGate.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUIFrameBoundaryProvider.swift</code>, <code>Sources/Pulse/SwiftUI/TargetMountToken.swift</code>, <code>Sources/Pulse/SwiftUI/SwiftUIRenderer.swift</code></td></tr><tr><td>Pulse: Runtime</td><td>—</td><td>—</td><td><code>Sources/Pulse/Runtime/PlaybackClock.swift</code>, <code>Sources/Pulse/Runtime/PlaybackReadiness.swift</code>, <code>Sources/Pulse/Runtime/PlaybackRuntimeMode.swift</code>, <code>Sources/Pulse/Runtime/PlaybackRuntimeV2.swift</code>, <code>Sources/Pulse/Runtime/PlaybackScheduler.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSchedulerHandle.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSession.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSessionID.swift</code>, <code>Sources/Pulse/Runtime/PlaybackSessionRegistry.swift</code>, <code>Sources/Pulse/Runtime/ResolvedBindings.swift</code>, <code>Sources/Pulse/Runtime/SystemPlaybackClock.swift</code>, <code>Sources/Pulse/Runtime/TargetBindingResolver.swift</code>, <code>Sources/Pulse/Runtime/TargetBindingSnapshot.swift</code>, <code>Sources/Pulse/Runtime/TargetLease.swift</code>, <code>Sources/Pulse/PlaybackRuntime.swift</code></td></tr><tr><td>데모 · 스크립트</td><td>—</td><td><code>Scripts/check-core-imports.sh</code>, <code>Demo/PulseDemo/PulseDemo.xcodeproj/xcshareddata/xcschemes/PulseDemo.xcscheme</code>, <code>Demo/PulseDemo/PulseDemo/Spike/SpikeScenarioViews.swift</code>, <code>Demo/PulseDemo/PulseDemo/View/TimelinePreviewView.swift</code>, <code>Demo/PulseDemo/SpikeTools/README.md</code>, <code>Package.swift</code></td><td><code>Demo/PulseDemo/PulseDemo/Spike/SpikeEngine.swift</code>, <code>Demo/PulseDemo/PulseDemo/Spike/SpikeLog.swift</code>, <code>Benchmarks/PulseRuntimeBaseline/main.swift</code></td></tr><tr><td>테스트</td><td><code>Tests/PulseCoreTests/EvaluatorTests.swift</code>, <code>Tests/PulseCoreTests/OriginRuleTests.swift</code>, <code>Tests/PulseCoreTests/PlaybackCoordinatorTests.swift</code>, <code>Tests/PulseCoreTests/PulsePlaybackTests.swift</code>, <code>Tests/PulseTests/SpringContractTests.swift</code>, <code>Tests/PulseTests/PulseTargetAdapterTests.swift</code></td><td><code>Tests/PulseCoreTests/MotionPlanTests.swift</code>, <code>Tests/PulseCoreTests/PlaybackPlanCompilerTests.swift</code>, <code>Tests/PulseCoreTests/TimelineConflictValidatorTests.swift</code>, <code>Tests/PulseTests/PulseTargetTests.swift</code>, <code>Tests/PulseTests/PulseTests.swift</code>, <code>Tests/PulseTests/RuntimeContractTests.swift</code>, <code>Tests/PulseTests/PublicDSLCompileTests.swift</code></td><td><code>Tests/PulseTests/PresentationGateTests.swift</code>, <code>Tests/PulseTests/TestFrameBoundaryProvider.swift</code>, <code>Tests/PulseTests/RuntimeBaselineTests.swift</code>, <code>Tests/PulseTests/RuntimeV2IntegrationTests.swift</code>, <code>Tests/PulseTests/PlaybackSessionRegistryTests.swift</code>, <code>Tests/PulseTests/PlaybackSchedulerTests.swift</code>, <code>Tests/PulseTests/TestPlaybackClock.swift</code>, <code>Tests/PulseTests/TargetBindingResolverTests.swift</code>, <code>Tests/PulseTests/SwiftUIRendererTests.swift</code>, <code>Tests/PulseTests/TimelinePlaybackTests.swift</code></td></tr></tbody></table></div>
 <p>계획 밖 변경:</p>
-<div class="table-wrap"><table><thead><tr><th>파일</th><th>이유</th><th>결정 번호</th></tr></thead><tbody><tr><td><code>Sources/PulseCore/Playback/.gitkeep</code></td><td>빈 폴더를 git에 남기던 파일이에요. 2단계에서 폴더에 소스가 생겨 지웠어요</td><td>—</td></tr><tr><td><code>Sources/PulseCore/Compiler/Duration+TimeInterval.swift</code></td><td>지운 <code>CompiledPlaybackPlan.swift</code>에 있던 <code>Duration</code> 변환을 옮겼어요(5단계)</td><td>D-7</td></tr><tr><td><code>Sources/PulseCore/Compiler/MotionValidator.swift</code>, <code>Sources/PulseCore/Compiler/MotionDurationResolver.swift</code>, <code>Sources/PulseCore/Compiler/PlaybackDefinitionSnapshot.swift</code>, <code>Sources/PulseCore/Preset/AnimateTransition.swift</code></td><td>구현 설계 표에 "그대로 씀"이거나 없던 파일이에요. 접근 수준만 바꿨어요(5단계 <code>package</code> 정리)</td><td>D-4, D-13</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>파일</th><th>이유</th><th>결정 번호</th></tr></thead><tbody><tr><td><code>Sources/PulseCore/Playback/.gitkeep</code></td><td>빈 폴더를 git에 남기던 파일이에요. 2단계에서 폴더에 소스가 생겨 지웠어요</td><td>—</td></tr><tr><td><code>Sources/PulseCore/Compiler/Duration+TimeInterval.swift</code></td><td>지운 <code>CompiledPlaybackPlan.swift</code>에 있던 <code>Duration</code> 변환을 옮겼어요(5단계)</td><td>D-7</td></tr><tr><td><code>Sources/PulseCore/Compiler/MotionValidator.swift</code>, <code>Sources/PulseCore/Compiler/MotionDurationResolver.swift</code>, <code>Sources/PulseCore/Compiler/PlaybackDefinitionSnapshot.swift</code>, <code>Sources/PulseCore/Preset/AnimateTransition.swift</code></td><td>구현 설계 표에 "그대로 씀"이거나 없던 파일이에요. 접근 수준만 바꿨어요(5단계 <code>package</code> 정리)</td><td>D-4, D-13</td></tr><tr><td><code>Benchmarks/PulseRuntimeBaseline/main.swift</code>, <code>Package.swift</code>, <code>docs/archive/runtime-v2/</code> 11개</td><td>머지 뒤 사용자 요청으로 Legacy Runtime Baseline 벤치마크 · 실행 타깃 <code>PulseRuntimeBaseline</code>과 runtime-v2 아카이브 문서를 지웠어요. 벤치마크는 구현 설계 표에서 "그대로 씀"이었어요</td><td>—</td></tr></tbody></table></div>
 <ul><li>바꾸지 않고 쓴 타입: <code>MotionPlan.Segment</code>(start · length · motion · declarationIndex), <code>MotionValidator</code> · <code>MotionDurationResolver</code>의 검증 · 길이 계산(접근 수준만 바꿨어요)</li><li>연동한 것: SwiftUI <code>TimelineView(.animation(paused:))</code>(Target마다 하나, <code>SwiftUITargetStore.isFrameDriving</code>이 paused를 정해요), SwiftUI <code>Spring(duration:bounce:)</code>(테스트에서만 대조). PulseCore는 SwiftUI · Observation을 import하지 않아요. <code>PlaybackCoordinator</code> 공용 인스턴스는 <code>SwiftUITargetRegistry.shared.coordinator</code>예요</li><li>검증(4단계): <code>sh Scripts/check-core-imports.sh &amp;&amp; swift build &amp;&amp; swift test</code> 종료 코드 0(PulseTests 28개 · PulseCoreTests 66개). 데모 <code>xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Debug -destination 'platform=iOS Simulator,id=&lt;iPhone 16 Pro Max 기기 id&gt;' CODE_SIGNING_ALLOWED=NO build</code> 종료 코드 0, 같은 명령의 <code>-configuration Release</code> 종료 코드 0. 이 기기의 iPhone 16 Pro Max Simulator는 iOS 18.3뿐이라 <code>OS=26.0</code> 대신 기기 id로 지정했어요</li><li>검증(5단계): <code>! git grep -q -e CompiledPlaybackPlan -e PulseTargetBinding -- Sources Tests &amp;&amp; swift test</code> 종료 코드 0(PulseTests 28개 · PulseCoreTests 65개), <code>sh Scripts/check-core-imports.sh</code> 종료 코드 0, <code>swift build</code>(Benchmarks 포함) 종료 코드 0. 5단계는 Pulse 모듈과 데모를 고치지 않아 데모 빌드는 다시 돌리지 않았어요</li><li>검증(Q12): 저장소 밖 임시 패키지(scratchpad, <code>.package(path:)</code>로 Pulse를 의존)에서 <code>pulse.makeSchedule()</code> · <code>timeline.makeSchedule()</code>을 부르면 <code>87ea06d</code> 전에는 <code>swift build</code> 종료 코드 1("'makeSchedule' is inaccessible due to 'package' protection level"), 뒤에는 종료 코드 0이고 실행 결과 <code>0.2 0.5</code>예요. 같은 패키지 안의 테스트는 <code>package</code>도 볼 수 있어 PublicDSLCompileTests로는 확인할 수 없었어요. <code>sh Scripts/check-core-imports.sh &amp;&amp; swift test</code> 종료 코드 0(PulseTests 28개 · PulseCoreTests 65개)</li><li>검증(6단계): <code>! git grep -q -e PULSE_RUNTIME -e SpikeEngine -- Demo</code> 종료 코드 0, 데모 <code>xcodebuild -project Demo/PulseDemo/PulseDemo.xcodeproj -scheme PulseDemo -configuration Debug -destination 'platform=iOS Simulator,id=&lt;iPhone 16 Pro Max 기기 id&gt;' CODE_SIGNING_ALLOWED=NO build</code> 종료 코드 0, 같은 명령의 <code>-configuration Release</code> 종료 코드 0</li><li>검증(7단계): <code>! git grep -q -e PulseInitialPresentationBarrier -e PlaybackReadinessBarrier -- docs/timeline-initial-playback-troubleshooting.md &amp;&amp; git grep -q PulsePlayback -- README.md</code> 종료 코드 0(<code>62bbd68</code>에서는 종료 코드 1), <code>! git grep -q -e Pulse.Spike -e core-v3-tech-spec -- Demo/PulseDemo/SpikeTools/README.md</code> 종료 코드 0, README 사용 예를 옮긴 저장소 밖 임시 패키지 <code>swift build</code> 종료 코드 0. 7단계는 Sources · Tests · 데모 코드를 고치지 않아 <code>swift test</code>와 데모 빌드는 다시 돌리지 않았어요</li><li>검증(8단계, Simulator): 실기기 대신 iPhone 16 Pro Max Simulator(iOS 18.3, 60Hz)에 Release 빌드를 설치해 다섯 시나리오를 <code>simctl io recordVideo</code>로 녹화하고 프레임마다 노란 계측 문자열(<code>tap+</code> · <code>t</code>)을 읽었어요(2026-12-05, <code>e0637d5</code>). 다섯 시나리오 모두 화면 전환 중 완성 상태가 먼저 보이지 않았고, 카드와 액션 상자는 같은 프레임에 나타났어요(t=200 직후). 원점(t=0)까지 걸린 시간: Push 약 123ms, Zoom 약 125ms, Sheet 약 211ms, Tab 약 79ms, 조건부 삽입 43ms(armed 3프레임). Replay는 Push 49ms · Zoom 44ms · Sheet 46ms이고 셋 다 armed가 3프레임 보였어요. 원점 뒤 <code>t</code>는 <code>tap+</code>와 같은 간격(16~17ms)으로 늘었고, 둘이 같이 크게 뛴 구간(예: Push Replay <code>tap+</code> 232 → 382 → 615)은 녹화가 프레임을 놓친 것이에요(SpikeTools README의 34ms 규칙). 계측 문자열은 Target과 따로 그리는 <code>TimelineView</code>라, t=0으로 표시된 프레임에 제목이 이미 조금 보이는 경우가 있었어요(문자열이 Target보다 한 프레임쯤 늦어요). 120Hz · 실제 표시 시각 · 저전력 모드는 Simulator로 확인할 수 없어 실기기 항목으로 남겨요</li><li>검증(8단계, 실기기): iPhone 15 Pro Max(iOS 26.3, USB)에 qakit <code>--build release</code>로 설치한 Release 앱을 qakit 탭으로 진행하고, Mac에서 iPhone 화면 캡처(AVFoundation <code>AVCaptureMovieFileOutput</code>, 약 45~58fps)로 녹화했어요(2026-12-05, <code>c442b6a</code>). 원점(t=0)까지 걸린 시간: Zoom 약 90ms, Sheet 약 115~118ms, Tab 약 61ms, 조건부 삽입 65ms(armed 2프레임). Replay는 Push 51ms · Zoom 약 53ms · Sheet 53ms이고 armed가 2~3프레임 보였어요. 원점 뒤 <code>t</code>는 <code>tap+</code>와 같은 간격으로 늘었어요. Push 첫 진입은 계측 문자열이 전환이 끝날 때까지(약 tap+556) iOS 26 내비게이션 바 아래에 가려 원점 시각을 읽지 못했어요. 같은 프레임들에서 제목은 전환 중 흐린 상태에서 나타났고 카드 · 액션 상자는 숨은 상태로 시작했어요. Push 첫 진입과 Replay의 곡선은 같은 t의 프레임에서 첫 Stagger 항목 아이콘 영역(110 × 110px)의 평균 밝기를 비교해 확인했어요. t = 600 · 700 · 767 · 800 · 833 · 867 · 883ms에서 두 값이 모두 같았어요(0 · 22 · 102 · 131 · 151 · 161 · 164). 4단계에서 남긴 "첫 녹화 프레임 앞에 시작값 프레임이 있었는지"는 Replay에서 답했어요. armed 2~3프레임 동안 Target이 시작 상태(숨김)로 그려진 뒤 t가 0에서 출발했어요. 첫 진입은 전환과 겹쳐 같은 판단을 할 수 없었어요. 저전력 모드(사용자가 켬)에서 Push Replay는 armed 3프레임 뒤 tap+56에 t=0이었어요. 화면 캡처는 60fps를 넘지 않아 120Hz 동작은 이 방법으로 볼 수 없어요. 확인 중 다른 앱 알림 배너가 화면 위쪽을 덮은 동안에는 Replay · Insert 탭이 배너에 막혀, 배너가 사라진 뒤 다시 녹화했어요. 화면 캡처를 시작하면 USB 연결이 바뀌어 qakit 실행기가 한 번 끊기고 다시 붙어요</li><li>안과 달라진 점: <code>MotionValues.value(of:)</code>를 더했어요(1단계에 package로 더했고, 5단계에서 internal로 바꿨어요. Spring 이어받기용). <code>SpringContractTests</code>의 정착 시간 조건은 D-9로 바꿨어요. <code>PulsePlayback</code>은 <code>onStateChange</code> 콜백으로 상태 변화를 알려요(D-10). <code>OriginRule</code>은 package예요(공개 조정 손잡이는 Q10 별도 스펙에서 정해요). <code>PlaybackCoordinator</code>에 테스트 확인용 <code>playbackCount</code>(슬롯을 가진 재생 수, 5단계부터 internal)를 더했고, <code>start</code>는 <code>rule:</code>을 받아요(기본값 <code>OriginRule()</code>). 공용 인스턴스는 <code>SwiftUITargetRegistry</code>가 들어요(4단계). 4단계 Adapter의 동작: 컴파일할 수 없는 선언은 <code>assertionFailure</code> 뒤 이미 cancelled인 <code>PulsePlayback</code>을 돌려줘요. <code>PulseTarget.values</code> 비관찰, <code>cancel()</code>은 그 Target만, <code>isPlaying</code>은 armed · running, 마운트 없는 <code>play()</code>는 armed 유지예요(D-11). <code>PulseTargetTests</code>는 단계에 적은 준비 장벽 테스트 3개와 :232 말고도, 프레임 없이 시간이 흐르던 런타임에 기대던 재생 테스트 2개를 슬롯 기준으로 고치고 "생명주기가 끝난 Target" 테스트 1개를 지웠어요(새 Adapter는 화면 프레임이 있어야 시간이 흘러요). 그 Target ID로 마운트된 View가 모두 사라지면(<code>onDisappear</code>) 슬롯을 비워요. 상태 변화 반영은 <code>Task { @MainActor in }</code>로 다음 런루프에 해요. 5단계: <code>MotionPlan</code>에 <code>orderedSegments</code> · <code>isOrdered(_:before:)</code>(internal)를 더해 Compiler 정렬 · <code>TimelineSchedule</code> 투영 · 테스트가 같은 순서 규칙을 써요. <code>MotionPlanTests</code>의 기존 실행 계획 비교 테스트는 <code>orderedSegments</code> 순서 테스트로 바꿨어요(PulseCoreTests 66 → 65개는 binding 테스트 삭제분이에요). <code>package</code> 정리는 D-4 항목이라 5단계 <code>대상:</code>에 적지 않은 파일의 접근 수준도 바꿨어요(동작 변경 없음): Compiler의 <code>MotionValidator</code> · <code>MotionDurationResolver</code> · <code>PlaybackDefinitionSnapshot</code>, Evaluator · Playback · Description · Preset 파일. 테스트용 SPI는 D-13대로 남겼어요(2026-12-04 사용자 확인). Q12 답에 따라 6단계 전에 <code>PulseSchedule.swift</code> · <code>TimelineSchedule.swift</code>의 <code>makeSchedule()</code>을 public으로 되돌렸어요(<code>87ea06d</code>). 6단계: Spike 화면의 노란 계측 문자열(<code>tap+… t=…</code>)은 SpikeTools README의 녹화 분석이 읽으므로 남겼어요. t는 공개 API만으로 <code>progress × makeSchedule().totalDuration</code>을 계산하고, 문자열을 그리는 <code>TimelineView(.animation)</code>은 Spike 화면이 떠 있는 동안 멈추지 않아요(<code>PulsePlayback</code>은 관찰할 수 없어요, D-10). 원점 규칙 A/B 선택과 "Push · 현재 런타임" 비교 화면은 런타임이 하나뿐이라 지웠어요. <code>SpikeLog</code>를 지워서 SpikeTools README의 "로그" 절(<code>Pulse.Spike</code> 로그)은 더 맞지 않아요. SpikeTools README는 Q13 답(D-14)에 따라 7단계에서 고쳤어요. 7단계: README는 TargetID로 만든 Pulse도 같은 ID의 View가 마운트돼 있으면 <code>play()</code>로 재생한다고 적었어요(R8). 이전 README의 "TargetID Pulse는 직접 재생할 수 없다" 문장 2곳을 바꿨어요. runtime-v2 문서는 <code>git mv</code>로 옮겨 내용은 그대로이고, wbs 05 · 09의 troubleshooting 상대 링크만 새 위치에 맞췄어요. 검증 명령 줄의 <code>README.md</code> · baseline 문서 근거 위치를 지금 위치로 고쳤어요. 검토 뒤 README와 troubleshooting에서 아직 확인하지 않은 프레임 동작을 사실처럼 쓴 문장 4곳을 고쳤어요(<code>6d29e3d</code>): Target마다 2ms 안쪽의 다른 시각을 받는다는 문장, macOS에서 같게 동작한다는 문장, 진입 애니메이션의 앞부분을 건너뛰지 않는다는 문장, Timeline 직접 재생에 <code>PulseTarget</code>만 쓴다는 문장이에요</li></ul>
 <h3>진행 기록</h3>
-<ul><li>2026-12-03: PR #24(Core v3 P1)를 머지 전 검증했어요(<code>swift build</code> 성공, <code>swift test</code> 119개 통과, <code>check-core-imports.sh</code> 종료 코드 0). squash 머지로 main <code>fa95f6e</code>가 됐고 이슈 #18이 닫혔어요.</li><li>2026-12-03: 조사는 이 저장소(gp-research-code · sonnet)와 웹(gp-research-web · sonnet)으로 했어요. 다른 앱 조사는 띄우지 않았어요(다른 앱 기준 없음, 찾아본 말: 다른 플랫폼 저장소, "~처럼"). 계획은 gp-plan(opus)이 통합했어요.</li><li>2026-12-03: 검토: 어긋남 13건 중 13건 반영(판정: 어긋남 13 · 애매 10 · 대조 못 함 2). 애매 10건 중 7건 반영(4단계 대상에서 <code>Easing+SwiftUI</code> 제외, 단일 프레임 공급원 실험과 전환 뒤 옵션을 "정하지 않은 것"으로, cadence 항목 추가, R7에 관찰 값 미루기 추가, 삭제 줄 수를 2,311줄로, ProfileAction 행 삭제, slug 확정). 순차 단계 의존과 WAAPI 항목, 지시문 항목은 그대로 뒀어요.</li><li>2026-12-03: 사용자 답 Q1 · Q4 · Q6을 추천대로 받아 D-3 · D-5 · D-7로 정했어요.</li><li>2026-12-03: 사용자가 "네, 1단계부터 구현해줘"로 승인했어요. 남은 질문 8개는 추천을 채택했어요.</li><li>2026-12-04: 로컬 브랜치 <code>feat/core-v3-rebuild</code>를 만들고 기획 스펙(<code>6ef26df</code>)과 1단계 구현(<code>7cd53e8</code>)을 커밋했어요(사용자 선택: 브랜치만 만들고 커밋, push · 이슈 없음).</li><li>2026-12-04: 1단계 완료. SwiftUI <code>settlingDuration</code> ±10% 조건이 medium · large에서 실패해 사용자에게 묻고 D-9(실제 곡선 기준)로 바꿨어요.</li><li>2026-12-04: 2단계 완료(<code>2e9c5bb</code>). Fixture 시각은 µs 정수로 적었어요. Push(42.1 − 17.1)와 조건부 삽입(119.7 − 94.7)의 간격이 정확히 25ms라 경계 판정이 부동소수 표현에 기대지 않게 하려는 거예요(<code>python3</code>로 ms · 초 Double 뺄셈도 25ms 이하로 나오는 것을 확인했어요).</li><li>2026-12-04: 3단계 완료(<code>c6dfdb4</code>). 새 재생이 슬롯을 가져가면 이전 재생의 <code>release(_:)</code>를 불러 그 Target만 놓게 했어요. <code>PulsePlayback.swift</code>는 고치지 않았어요. 구현 그림은 왼쪽 화살표 라벨이 겹쳐서 테스트 → 코드 화살표 3개와 <code>Easing+SwiftUI → Easing</code> 라벨을 뺐어요.</li><li>2026-12-04: 4단계 완료(<code>3720d9b</code>). Sources 22개 파일(2,311줄)과 런타임 테스트 10개 파일을 지웠어요. <code>PulseTargetTests</code> 13개 중 준비 장벽 테스트는 3개였어요. <code>@Test</code> 수와 <code>swift test</code> 실행 수가 94개로 같아져서 "<code>@Test</code> 127개와 실행 결과 119개의 차이" 행을 지웠어요. gp-review(opus) 검토: 어긋남 4 · 애매 9 · 대조 못 함 6. 어긋남 4건(테스트 수 9 → 8, 금지 문자열 20줄 · 8개 파일, Store의 <code>mountCount</code>, 검증 명령 destination)과 애매 7건(D-11 · D-12 추가, 그림 화살표 2개, 계획 밖 표 행을 안과 달라진 점으로, 낡은 확인 못 한 것 행, 눈 확인 한계, Fixture 주석 <code>3552019</code>)을 반영했어요. 완료 조건의 데모 빌드 근거가 검증 줄에만 있는 점과 <code>hiddenTargetDrawsTransparentFirstBody</code>가 Store 값으로 간접 확인한다는 점은 그대로 뒀어요. <code>Motion+SwiftUI</code>의 공개 멤버는 <code>Motion.swiftUIAnimation</code>, <code>MotionValues+SwiftUI</code>는 <code>View.motionValues(_:)</code> 하나예요. Simulator 눈 확인은 임시 qa-kit 작업공간(scratchpad, 저장소 밖)의 터치 입력과 <code>simctl io recordVideo</code>로 했어요.</li><li>2026-12-04: 5단계 완료(<code>1eda911</code>). Compiler가 <code>MotionPlan</code>을 직접 출력하고 <code>CompiledPlaybackPlan.swift</code>를 지웠어요. <code>package</code>를 모두 지운 뒤 <code>swift build --build-tests</code> 오류를 따라 필요한 선언만 되살렸어요. 이때 <code>public extension</code> 안의 <code>makeSchedule()</code>은 <code>package</code>를 지우면 public이 되는 것을 확인해 <code>package</code>로 되돌렸어요(공개 API는 그대로예요). PulseTests가 읽는 테스트용 SPI는 남기고 D-13으로 적었어요. gp-review(opus) 검토: 어긋남 5 · 애매 3 · 대조 못 함 3. 어긋남 5건(<code>frame</code> · <code>release</code> 접근 수준, 그림의 <code>PlaybackDefinitionSnapshot</code>, 안과 달라진 점의 접근 수준, <code>makeSchedule()</code>을 D-13에서 빼고 Q12로, 우회 표의 "Adapter SPI만")과 애매 3건(D-13을 사용자 확인 대기로, 계획 밖 변경 표 2행, 근거 5)을 반영했어요.</li><li>2026-12-04: 사용자가 "네, 추천대로 하고 다음 단계 진행해줘"로 Q12(public으로 되돌리기)와 D-13을 정했어요. Q12는 <code>87ea06d</code>로 반영했어요.</li><li>2026-12-04: 6단계 완료(<code>62bbd68</code>). Simulator 눈 확인은 임시 qa-kit 작업공간(scratchpad, 저장소 밖)의 탭 입력과 <code>simctl io recordVideo</code>로 했어요. 녹화 프레임은 ffmpeg로 잘라 보고, 제목 위치는 3배 해상도 크롭을 비교해 쟀어요. gp-review(opus) 검토: 어긋남 3 · 애매 5 · 대조 못 함 4. 어긋남 3건(<code>SpikeTapClock</code> 추가 상자, SpikeTools README 후속 일을 Q13으로, 5단계에 Q12 항목 추가)과 애매 4건(근거 5 확인 행, 삭제 상자 타입 목록, 확인 못 한 것의 확인 방법 2곳, <code>makeSchedule()</code> 화살표)을 반영했고, 범위 밖 지적인 ④ 카드의 "Q3 답 전"도 고쳤어요.</li><li>2026-12-04: 사용자가 "네, 추천대로 하고 다음 단계 진행해줘"로 Q13(SpikeTools README를 7단계에)을 정해 D-14로 적었어요.</li><li>2026-12-04: 7단계 완료(<code>7407b63</code>). 구현과 스펙을 나눠 커밋했어요. gp-review(opus) 검토: 어긋남 1 · 애매 5 · 대조 못 함 2. 어긋남 1건(텍스트 그림 범례 줄)과 애매 5건(확인 못 한 일을 사실처럼 쓴 문서 문장 3곳과 <code>README.md:357</code>, <code>README.md:291</code> 문장 삭제의 직접 근거, 근거 1의 <code>README.md:387</code> 위치, 진행 기록 빈 줄)을 반영했어요(<code>6d29e3d</code>). 대조 못 함 2건은 7단계에서 다시 돌리지 않은 <code>swift test</code> 개수와 임시 패키지 산출물이에요.</li><li>2026-12-04: 사용자가 "네, 1단계부터 구현해줘"라고 다시 요청했어요. 1~7단계는 이미 커밋돼 있어 전체 명령으로 다시 확인하고 8단계 첫 항목을 끝냈어요. 실기기(iPhone 15 Pro Max)는 <code>xcrun devicectl list devices</code>에서 unavailable이라 남은 두 항목은 기기 연결 뒤에 해요.</li><li>2026-12-05: 사용자가 "시뮬레이터로안되니"라고 물었고, 시뮬레이터로 먼저 확인하고 실기기 항목은 남겨 두기(추천)를 골랐어요. <code>완료 조건:</code>과 눈 확인 조건은 바꾸지 않았어요. qa-kit 임시 작업공간(scratchpad)에서 <code>qakit --build release</code>로 Release 앱을 띄워 탭했어요.</li><li>2026-12-05: 사용자가 iPhone을 연결했고("아이폰연결했어 해봐"), 직접 탭해 달라는 부탁에 "너가해"라고 답해 qakit으로 진행했어요. 저전력 모드는 사용자가 켰어요("켰어, 진행해"). 녹화 파일에는 다른 앱 알림이 찍혀 저장소 밖 scratchpad에만 두고 스펙 · 게시물에 옮기지 않았어요.</li><li>2026-12-05: 8단계 뒤 PR 전 gp-review(opus) 검토: 어긋남 3 · 애매 6 · 대조 못 함 5. 어긋남 3건(확인 못 한 것의 8단계 확인 방법 3행, 첫 진입 · Replay 곡선 비교, 구현 기록 제목)과 애매 5건(120Hz 한계 행 추가, iOS 26.0 · 26.1 zoom 행으로 좁혀 되살림, 30Hz 항목 이름, 4단계에서 넘긴 시작값 프레임 질문, 개념 정리의 µs 문장)을 반영했어요. 8단계 첫 항목의 근거 커밋(<code>7407b63</code>, 실행할 때의 HEAD)은 그대로 뒀어요. troubleshooting 문서의 저전력 한 줄을 관찰에 맞게 고쳤어요(<code>7225644</code>). <code>OriginRule.swift:22</code> 주석의 µs 문장은 코드라 이번에 고치지 않았어요.</li></ul>
+<ul><li>2026-12-03: PR #24(Core v3 P1)를 머지 전 검증했어요(<code>swift build</code> 성공, <code>swift test</code> 119개 통과, <code>check-core-imports.sh</code> 종료 코드 0). squash 머지로 main <code>fa95f6e</code>가 됐고 이슈 #18이 닫혔어요.</li><li>2026-12-03: 조사는 이 저장소(gp-research-code · sonnet)와 웹(gp-research-web · sonnet)으로 했어요. 다른 앱 조사는 띄우지 않았어요(다른 앱 기준 없음, 찾아본 말: 다른 플랫폼 저장소, "~처럼"). 계획은 gp-plan(opus)이 통합했어요.</li><li>2026-12-03: 검토: 어긋남 13건 중 13건 반영(판정: 어긋남 13 · 애매 10 · 대조 못 함 2). 애매 10건 중 7건 반영(4단계 대상에서 <code>Easing+SwiftUI</code> 제외, 단일 프레임 공급원 실험과 전환 뒤 옵션을 "정하지 않은 것"으로, cadence 항목 추가, R7에 관찰 값 미루기 추가, 삭제 줄 수를 2,311줄로, ProfileAction 행 삭제, slug 확정). 순차 단계 의존과 WAAPI 항목, 지시문 항목은 그대로 뒀어요.</li><li>2026-12-03: 사용자 답 Q1 · Q4 · Q6을 추천대로 받아 D-3 · D-5 · D-7로 정했어요.</li><li>2026-12-03: 사용자가 "네, 1단계부터 구현해줘"로 승인했어요. 남은 질문 8개는 추천을 채택했어요.</li><li>2026-12-04: 로컬 브랜치 <code>feat/core-v3-rebuild</code>를 만들고 기획 스펙(<code>6ef26df</code>)과 1단계 구현(<code>7cd53e8</code>)을 커밋했어요(사용자 선택: 브랜치만 만들고 커밋, push · 이슈 없음).</li><li>2026-12-04: 1단계 완료. SwiftUI <code>settlingDuration</code> ±10% 조건이 medium · large에서 실패해 사용자에게 묻고 D-9(실제 곡선 기준)로 바꿨어요.</li><li>2026-12-04: 2단계 완료(<code>2e9c5bb</code>). Fixture 시각은 µs 정수로 적었어요. Push(42.1 − 17.1)와 조건부 삽입(119.7 − 94.7)의 간격이 정확히 25ms라 경계 판정이 부동소수 표현에 기대지 않게 하려는 거예요(<code>python3</code>로 ms · 초 Double 뺄셈도 25ms 이하로 나오는 것을 확인했어요).</li><li>2026-12-04: 3단계 완료(<code>c6dfdb4</code>). 새 재생이 슬롯을 가져가면 이전 재생의 <code>release(_:)</code>를 불러 그 Target만 놓게 했어요. <code>PulsePlayback.swift</code>는 고치지 않았어요. 구현 그림은 왼쪽 화살표 라벨이 겹쳐서 테스트 → 코드 화살표 3개와 <code>Easing+SwiftUI → Easing</code> 라벨을 뺐어요.</li><li>2026-12-04: 4단계 완료(<code>3720d9b</code>). Sources 22개 파일(2,311줄)과 런타임 테스트 10개 파일을 지웠어요. <code>PulseTargetTests</code> 13개 중 준비 장벽 테스트는 3개였어요. <code>@Test</code> 수와 <code>swift test</code> 실행 수가 94개로 같아져서 "<code>@Test</code> 127개와 실행 결과 119개의 차이" 행을 지웠어요. gp-review(opus) 검토: 어긋남 4 · 애매 9 · 대조 못 함 6. 어긋남 4건(테스트 수 9 → 8, 금지 문자열 20줄 · 8개 파일, Store의 <code>mountCount</code>, 검증 명령 destination)과 애매 7건(D-11 · D-12 추가, 그림 화살표 2개, 계획 밖 표 행을 안과 달라진 점으로, 낡은 확인 못 한 것 행, 눈 확인 한계, Fixture 주석 <code>3552019</code>)을 반영했어요. 완료 조건의 데모 빌드 근거가 검증 줄에만 있는 점과 <code>hiddenTargetDrawsTransparentFirstBody</code>가 Store 값으로 간접 확인한다는 점은 그대로 뒀어요. <code>Motion+SwiftUI</code>의 공개 멤버는 <code>Motion.swiftUIAnimation</code>, <code>MotionValues+SwiftUI</code>는 <code>View.motionValues(_:)</code> 하나예요. Simulator 눈 확인은 임시 qa-kit 작업공간(scratchpad, 저장소 밖)의 터치 입력과 <code>simctl io recordVideo</code>로 했어요.</li><li>2026-12-04: 5단계 완료(<code>1eda911</code>). Compiler가 <code>MotionPlan</code>을 직접 출력하고 <code>CompiledPlaybackPlan.swift</code>를 지웠어요. <code>package</code>를 모두 지운 뒤 <code>swift build --build-tests</code> 오류를 따라 필요한 선언만 되살렸어요. 이때 <code>public extension</code> 안의 <code>makeSchedule()</code>은 <code>package</code>를 지우면 public이 되는 것을 확인해 <code>package</code>로 되돌렸어요(공개 API는 그대로예요). PulseTests가 읽는 테스트용 SPI는 남기고 D-13으로 적었어요. gp-review(opus) 검토: 어긋남 5 · 애매 3 · 대조 못 함 3. 어긋남 5건(<code>frame</code> · <code>release</code> 접근 수준, 그림의 <code>PlaybackDefinitionSnapshot</code>, 안과 달라진 점의 접근 수준, <code>makeSchedule()</code>을 D-13에서 빼고 Q12로, 우회 표의 "Adapter SPI만")과 애매 3건(D-13을 사용자 확인 대기로, 계획 밖 변경 표 2행, 근거 5)을 반영했어요.</li><li>2026-12-04: 사용자가 "네, 추천대로 하고 다음 단계 진행해줘"로 Q12(public으로 되돌리기)와 D-13을 정했어요. Q12는 <code>87ea06d</code>로 반영했어요.</li><li>2026-12-04: 6단계 완료(<code>62bbd68</code>). Simulator 눈 확인은 임시 qa-kit 작업공간(scratchpad, 저장소 밖)의 탭 입력과 <code>simctl io recordVideo</code>로 했어요. 녹화 프레임은 ffmpeg로 잘라 보고, 제목 위치는 3배 해상도 크롭을 비교해 쟀어요. gp-review(opus) 검토: 어긋남 3 · 애매 5 · 대조 못 함 4. 어긋남 3건(<code>SpikeTapClock</code> 추가 상자, SpikeTools README 후속 일을 Q13으로, 5단계에 Q12 항목 추가)과 애매 4건(근거 5 확인 행, 삭제 상자 타입 목록, 확인 못 한 것의 확인 방법 2곳, <code>makeSchedule()</code> 화살표)을 반영했고, 범위 밖 지적인 ④ 카드의 "Q3 답 전"도 고쳤어요.</li><li>2026-12-04: 사용자가 "네, 추천대로 하고 다음 단계 진행해줘"로 Q13(SpikeTools README를 7단계에)을 정해 D-14로 적었어요.</li><li>2026-12-04: 7단계 완료(<code>7407b63</code>). 구현과 스펙을 나눠 커밋했어요. gp-review(opus) 검토: 어긋남 1 · 애매 5 · 대조 못 함 2. 어긋남 1건(텍스트 그림 범례 줄)과 애매 5건(확인 못 한 일을 사실처럼 쓴 문서 문장 3곳과 <code>README.md:357</code>, <code>README.md:291</code> 문장 삭제의 직접 근거, 근거 1의 <code>README.md:387</code> 위치, 진행 기록 빈 줄)을 반영했어요(<code>6d29e3d</code>). 대조 못 함 2건은 7단계에서 다시 돌리지 않은 <code>swift test</code> 개수와 임시 패키지 산출물이에요.</li><li>2026-12-04: 사용자가 "네, 1단계부터 구현해줘"라고 다시 요청했어요. 1~7단계는 이미 커밋돼 있어 전체 명령으로 다시 확인하고 8단계 첫 항목을 끝냈어요. 실기기(iPhone 15 Pro Max)는 <code>xcrun devicectl list devices</code>에서 unavailable이라 남은 두 항목은 기기 연결 뒤에 해요.</li><li>2026-12-05: 사용자가 "시뮬레이터로안되니"라고 물었고, 시뮬레이터로 먼저 확인하고 실기기 항목은 남겨 두기(추천)를 골랐어요. <code>완료 조건:</code>과 눈 확인 조건은 바꾸지 않았어요. qa-kit 임시 작업공간(scratchpad)에서 <code>qakit --build release</code>로 Release 앱을 띄워 탭했어요.</li><li>2026-12-05: 사용자가 iPhone을 연결했고("아이폰연결했어 해봐"), 직접 탭해 달라는 부탁에 "너가해"라고 답해 qakit으로 진행했어요. 저전력 모드는 사용자가 켰어요("켰어, 진행해"). 녹화 파일에는 다른 앱 알림이 찍혀 저장소 밖 scratchpad에만 두고 스펙 · 게시물에 옮기지 않았어요.</li><li>2026-12-05: 8단계 뒤 PR 전 gp-review(opus) 검토: 어긋남 3 · 애매 6 · 대조 못 함 5. 어긋남 3건(확인 못 한 것의 8단계 확인 방법 3행, 첫 진입 · Replay 곡선 비교, 구현 기록 제목)과 애매 5건(120Hz 한계 행 추가, iOS 26.0 · 26.1 zoom 행으로 좁혀 되살림, 30Hz 항목 이름, 4단계에서 넘긴 시작값 프레임 질문, 개념 정리의 µs 문장)을 반영했어요. 8단계 첫 항목의 근거 커밋(<code>7407b63</code>, 실행할 때의 HEAD)은 그대로 뒀어요. troubleshooting 문서의 저전력 한 줄을 관찰에 맞게 고쳤어요(<code>7225644</code>). <code>OriginRule.swift:22</code> 주석의 µs 문장은 코드라 이번에 고치지 않았어요.</li><li>2026-12-05: 머지(<code>d9afa61</code>) 뒤 사용자가 "이제 레거시 코드들 레거시예제는 지워줘"라고 요청해 <code>Benchmarks/PulseRuntimeBaseline</code>(WBS-01 Legacy Runtime Baseline 벤치마크)과 <code>Package.swift</code>의 실행 타깃을 지웠어요. 이어서 "아카이브 문서도 지우고 브랜치 만들어서 커밋해줘"라는 요청으로 <code>docs/archive/runtime-v2/</code> 11개도 지웠어요. 이 스펙이 근거로 인용한 줄은 <code>d9afa61</code>에서 볼 수 있어요. <code>docs/core-v3-tech-spec.html</code>은 근거 3이 인용해 남겼어요. README에는 패키지 구성 한 문단, <code>check-core-imports.sh</code> 실행법, 관련 문서 절을 더했어요. D-7의 "Benchmarks가 그대로 돌아요"는 결정 당시 이유라 그대로 뒀어요. 데모 화면은 모두 지금 공개 API로 재생해 남겼어요. <code>swift build</code> · <code>swift test</code>(28 + 65개) · <code>sh Scripts/check-core-imports.sh</code> · 데모 <code>xcodebuild</code> Release 종료 코드 0이에요.</li></ul>
 <h3>버전 히스토리</h3>
-<div class="table-wrap"><table><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>2026-12-03</td><td>처음 작성. v3 방향은 유지하고 진행 방식을 "순수 Core → 한 번에 교체 → 정리"로 다시 짠 8단계 체크리스트</td></tr><tr><td>2026-12-03</td><td>구현 승인. 남은 질문 8개의 추천 채택을 질문 · 결정 · 범위에 반영</td></tr><tr><td>2026-12-04</td><td>1단계(Evaluator) 완료 반영. R2 정착 조건을 D-9로 바꾸고, 확인한 Spring 항목 2개를 확인 못 한 것에서 지움. 구현 기록 추가</td></tr><tr><td>2026-12-04</td><td>2단계(Playback · 원점 규칙) 완료 반영. D-10 추가, API 표에 <code>release</code> · <code>onStateChange</code> 추가</td></tr><tr><td>2026-12-04</td><td>3단계(PlaybackCoordinator) 완료 반영. 구현 기록 그림 · 파일 표에 Coordinator 추가</td></tr><tr><td>2026-12-04</td><td>4단계(SwiftUI Adapter 교체 · 기존 런타임 삭제) 완료 반영. 확인 못 한 것 4건 해소, 구현 기록에 삭제 상자 추가, D-11 · D-12 추가</td></tr><tr><td>2026-12-04</td><td>5단계(Core 한 표현 정리) 완료 반영. 구현 기록에 Compiler · Preset 레이어와 <code>CompiledPlaybackPlan</code> 삭제 상자 추가, D-13 · Q12 · 근거 5 추가, 모듈 경계 설명을 남은 SPI 기준으로 고침</td></tr><tr><td>2026-12-04</td><td>Q12 답(public으로 되돌림) · D-13 사용자 확인 반영. 6단계(데모 정리) 완료 반영, 구현 기록에 데모 상자 추가</td></tr><tr><td>2026-12-04</td><td>Q13 답 · D-14 반영. 7단계(문서) 완료 반영, 구현 기록에 문서 레이어 추가</td></tr><tr><td>2026-12-04</td><td>7단계 검토 반영(<code>6d29e3d</code>). 8단계 전체 명령 항목 완료</td></tr><tr><td>2026-12-05</td><td>8단계 Simulator Release 눈 확인 기록. 실기기 · 저전력 항목은 미완료로 둠</td></tr><tr><td>2026-12-05</td><td>8단계 실기기 · 저전력 확인 완료(8/8). 확인 못 한 것에서 iOS 26 zoom 행을 지우고 30Hz 행을 재현 못 한 상태로 고침</td></tr><tr><td>2026-12-05</td><td>PR 전 검토 반영. 확인 못 한 것 정리(120Hz 행 추가, zoom 행을 26.0 · 26.1로 좁힘), 첫 진입 · Replay 곡선 비교 기록</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>2026-12-03</td><td>처음 작성. v3 방향은 유지하고 진행 방식을 "순수 Core → 한 번에 교체 → 정리"로 다시 짠 8단계 체크리스트</td></tr><tr><td>2026-12-03</td><td>구현 승인. 남은 질문 8개의 추천 채택을 질문 · 결정 · 범위에 반영</td></tr><tr><td>2026-12-04</td><td>1단계(Evaluator) 완료 반영. R2 정착 조건을 D-9로 바꾸고, 확인한 Spring 항목 2개를 확인 못 한 것에서 지움. 구현 기록 추가</td></tr><tr><td>2026-12-04</td><td>2단계(Playback · 원점 규칙) 완료 반영. D-10 추가, API 표에 <code>release</code> · <code>onStateChange</code> 추가</td></tr><tr><td>2026-12-04</td><td>3단계(PlaybackCoordinator) 완료 반영. 구현 기록 그림 · 파일 표에 Coordinator 추가</td></tr><tr><td>2026-12-04</td><td>4단계(SwiftUI Adapter 교체 · 기존 런타임 삭제) 완료 반영. 확인 못 한 것 4건 해소, 구현 기록에 삭제 상자 추가, D-11 · D-12 추가</td></tr><tr><td>2026-12-04</td><td>5단계(Core 한 표현 정리) 완료 반영. 구현 기록에 Compiler · Preset 레이어와 <code>CompiledPlaybackPlan</code> 삭제 상자 추가, D-13 · Q12 · 근거 5 추가, 모듈 경계 설명을 남은 SPI 기준으로 고침</td></tr><tr><td>2026-12-04</td><td>Q12 답(public으로 되돌림) · D-13 사용자 확인 반영. 6단계(데모 정리) 완료 반영, 구현 기록에 데모 상자 추가</td></tr><tr><td>2026-12-04</td><td>Q13 답 · D-14 반영. 7단계(문서) 완료 반영, 구현 기록에 문서 레이어 추가</td></tr><tr><td>2026-12-04</td><td>7단계 검토 반영(<code>6d29e3d</code>). 8단계 전체 명령 항목 완료</td></tr><tr><td>2026-12-05</td><td>8단계 Simulator Release 눈 확인 기록. 실기기 · 저전력 항목은 미완료로 둠</td></tr><tr><td>2026-12-05</td><td>8단계 실기기 · 저전력 확인 완료(8/8). 확인 못 한 것에서 iOS 26 zoom 행을 지우고 30Hz 행을 재현 못 한 상태로 고침</td></tr><tr><td>2026-12-05</td><td>PR 전 검토 반영. 확인 못 한 것 정리(120Hz 행 추가, zoom 행을 26.0 · 26.1로 좁힘), 첫 진입 · Replay 곡선 비교 기록</td></tr><tr><td>2026-12-05</td><td>머지 뒤 Legacy Runtime Baseline 벤치마크와 runtime-v2 아카이브 문서 삭제 기록. 구현 그림에 삭제 상자 반영</td></tr></tbody></table></div>
 </section>
 </main>
 <script>
