@@ -19,6 +19,14 @@ struct ContentView: View {
                     )
                 }
 
+                NavigationLink(value: DemoDestination.motionFeatures) {
+                    CustomLabel(
+                        title: "Motion Features",
+                        caption: "Effect, 퇴장, 재생 정책, Haptic, 동작 줄이기를 확인합니다.",
+                        shape: Color.orange.gradient
+                    )
+                }
+
                 NavigationLink(value: DemoDestination.easingCatalog) {
                     CustomLabel(
                         title: "Easing Catalog",
@@ -102,6 +110,9 @@ struct ContentView: View {
             .navigationTitle("Pulse Demo")
             .navigationDestination(for: DemoDestination.self) { destination in
                 switch destination {
+                case .motionFeatures:
+                    MotionFeaturesView()
+
                 case .coreV3Spike:
                     if #available(iOS 18.0, *) {
                         SpikeHubView()
@@ -166,6 +177,7 @@ private struct CustomLabel<Style: ShapeStyle>: View {
 
 private enum DemoDestination: Hashable {
     case coreV3Spike
+    case motionFeatures
     case easingCatalog
     case bezierPreview
     case springPreview

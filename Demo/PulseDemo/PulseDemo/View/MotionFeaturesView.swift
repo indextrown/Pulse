@@ -1,0 +1,165 @@
+//
+//  MotionFeaturesView.swift
+//  PulseDemo
+//
+
+import SwiftUI
+import Pulse
+
+/// AnimateEffect, 퇴장 Transition과 완료 콜백, 재생 정책, Haptic, 동작 줄이기를 한 화면에서 확인합니다.
+@MainActor
+struct MotionFeaturesView: View {
+    @PulseTarget private var effectTarget
+    @PulseTarget(.hidden) private var exitTarget
+    @PulseTarget private var policyTarget
+
+    @State private var isCardShown = true
+    @State private var floatPlayback: PulsePlayback?
+    @State private var reducesMotion = false
+
+    var body: some View {
+        PreviewCanvas {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    effectSection
+                    exitSection
+                    policySection
+                    Toggle("동작 줄이기 강제(.always)", isOn: $reducesMotion)
+                        .foregroundStyle(.white)
+                }
+                .padding(24)
+            }
+        }
+        .pulseReduceMotion(reducesMotion ? .always : .automatic)
+        .navigationTitle("Motion Features")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.black, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    // MARK: - AnimateEffect + Haptic
+
+    private var effectSection: some View {
+        section("AnimateEffect · Haptic") {
+            card("effect", color: .orange)
+                .pulseTarget(effectTarget)
+
+            HStack {
+                effectButton("pulse", .pulse, haptic: .selection)
+                effectButton("bounce", .bounce, haptic: .impact(.light))
+                effectButton("wiggle", .wiggle, haptic: .impact(.medium))
+                effectButton("shiver", .shiver, haptic: .error)
+            }
+        }
+    }
+
+    private func effectButton(_ title: String, _ effect: AnimateEffect, haptic: Haptic) -> some View {
+        Button(title) {
+            Pulse(target: effectTarget) {
+                haptic
+                effect
+            }
+            .play()
+        }
+        .buttonStyle(.bordered)
+    }
+
+    // MARK: - 퇴장 Transition + 완료 콜백
+
+    private var exitSection: some View {
+        section("퇴장 Transition · 완료 콜백") {
+            ZStack {
+                if isCardShown {
+                    card("slide", color: .teal)
+                        .pulseTarget(exitTarget)
+                        .onAppear {
+                            AnimateTransition.slide.play(on: exitTarget)
+                        }
+                }
+            }
+            .frame(height: 112)
+
+            Button(isCardShown ? "퇴장 후 제거" : "다시 넣기") {
+                if isCardShown {
+                    AnimateTransition.slide.reversed.play(on: exitTarget).onCompletion { state in
+                        if state == .finished {
+                            isCardShown = false
+                        }
+                    }
+                } else {
+                    isCardShown = true
+                }
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    // MARK: - 재생 정책
+
+    private var policySection: some View {
+        section("재생 정책") {
+            card("policy", color: .indigo)
+                .pulseTarget(policyTarget)
+
+            HStack {
+                Button("3회 왕복") {
+                    Pulse(target: policyTarget, playCount: 3, direction: .alternate) {
+                        Motion(properties: [.scale(from: 1, to: 1.12)], easing: .bezier(.ease), duration: 0.2)
+                    }
+                    .play()
+                }
+
+                Button(floatPlayback == nil ? "float 반복" : "멈추기") {
+                    if let floatPlayback {
+                        floatPlayback.cancel()
+                        self.floatPlayback = nil
+                    } else {
+                        floatPlayback = Pulse(target: policyTarget, playCount: .infinite) {
+                            AnimateEffect.float
+                        }
+                        .play()
+                    }
+                }
+
+                Button("무시 정책") {
+                    // 재생 중이면 이 요청은 무시됩니다.
+                    Pulse(target: policyTarget, interruption: .ignore) {
+                        AnimateEffect.wiggle
+                    }
+                    .play()
+                }
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    // MARK: - Layout
+
+    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title)
+                .font(.caption.monospaced())
+                .foregroundStyle(.white.opacity(0.7))
+            content()
+        }
+    }
+
+    private func card(_ title: String, color: Color) -> some View {
+        RoundedRectangle(cornerRadius: 24)
+            .fill(color.gradient)
+            .frame(width: 220, height: 112)
+            .overlay(alignment: .bottomLeading) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(18)
+            }
+            .frame(maxWidth: .infinity)
+    }
+}
+
+#Preview {
+    NavigationStack {
+        MotionFeaturesView()
+    }
+}
