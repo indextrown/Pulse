@@ -31,6 +31,20 @@ public enum Easing: Sendable, Hashable {
 
         /// 끝값을 살짝 지난 뒤 되돌아옵니다.
         case back
+
+        /// CSS `cubic-bezier`와 같은 의미의 두 제어점입니다. 시작점은 (0, 0), 끝점은 (1, 1)입니다.
+        package var controlPoints: (x1: Double, y1: Double, x2: Double, y2: Double) {
+            switch self {
+            case .ease:
+                (0.42, 0, 0.58, 1)
+            case .out:
+                (0, 0, 0.58, 1)
+            case .expo:
+                (0.16, 1, 0.3, 1)
+            case .back:
+                (0.34, 1.56, 0.64, 1)
+            }
+        }
     }
 
     /// Spring의 반응 속도와 반동을 의미로 구분한 Token입니다.
@@ -68,6 +82,18 @@ public enum Easing: Sendable, Hashable {
                 0.55
             case .slow:
                 1.10
+            }
+        }
+
+        /// SwiftUI `Spring(duration:bounce:)`과 같은 의미의 반동 크기입니다. `0`이면 반동이 없습니다.
+        package var bounce: Double {
+            switch self {
+            case .quick, .basic, .small, .slow:
+                0
+            case .medium:
+                0.12
+            case .large:
+                0.18
             }
         }
     }

@@ -23,44 +23,14 @@ public extension Easing {
                 preconditionFailure("Bezier Easing requires an explicit duration.")
             }
 
-            switch bezier {
-            case .ease:
-                return .timingCurve(0.42, 0, 0.58, 1, duration: duration)
-
-            case .out:
-                return .timingCurve(0, 0, 0.58, 1, duration: duration)
-
-            case .expo:
-                return .timingCurve(0.16, 1, 0.3, 1, duration: duration)
-
-            case .back:
-                return .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
-            }
+            let points = bezier.controlPoints
+            return .timingCurve(points.x1, points.y1, points.x2, points.y2, duration: duration)
 
         case .spring(let spring):
             return .spring(
                 duration: duration ?? spring.defaultDuration,
-                bounce: spring.swiftUIBounce
+                bounce: spring.bounce
             )
-        }
-    }
-}
-
-private extension Easing.Spring {
-    var swiftUIBounce: Double {
-        switch self {
-        case .quick:
-            0
-        case .basic:
-            0
-        case .small:
-            0
-        case .medium:
-            0.12
-        case .large:
-            0.18
-        case .slow:
-            0
         }
     }
 }

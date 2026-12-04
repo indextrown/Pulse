@@ -239,96 +239,6 @@ struct RuntimeContractTests {
         }
     }
 
-    @Test("Runtime 선택은 Legacy가 기본이며 요청 안에서 하나의 경로만 실행한다")
-    func runtimeSelectionIsScopedAndDoesNotFallback() {
-        #expect(PlaybackRuntimeSelector.mode == .legacy)
-
-        var selectedModes: [PlaybackRuntimeMode] = []
-        PlaybackRuntimeSelector.withMode(.runtimeV2) {
-            PlaybackRuntimeSelector.run(
-                legacy: {
-                    selectedModes.append(.legacy)
-                },
-                runtimeV2: {
-                    selectedModes.append(.runtimeV2)
-                }
-            )
-        }
-
-        #expect(selectedModes == [.runtimeV2])
-        #expect(PlaybackRuntimeSelector.mode == .legacy)
-
-        var didRunLegacy = false
-        #expect(throws: PlaybackRuntimeSelectionError.unavailable(.runtimeV2)) {
-            try PlaybackRuntimeSelector.withMode(.runtimeV2) {
-                try PlaybackRuntimeSelector.run(
-                    legacy: {
-                        didRunLegacy = true
-                    },
-                    runtimeV2: {
-                        throw PlaybackRuntimeSelectionError.unavailable(.runtimeV2)
-                    }
-                )
-            }
-        }
-        #expect(!didRunLegacy)
-    }
-
-    @Test("Target 하나의 취소는 다른 Target의 재생을 멈추지 않는다")
-    @MainActor
-    func cancellingOneTargetKeepsOtherTargetPlaying() async throws {
-        let cancelledTarget = PulseTarget(id: "cancelled")
-        let survivingTarget = PulseTarget(id: "surviving")
-        let timeline = Timeline {
-            parallel {
-                Pulse(target: cancelledTarget) {
-                    motion(from: 0, to: 0.4, duration: 0.01)
-                    motion(from: 0.4, to: 0.9, duration: 0.01, delay: 0.15)
-                }
-                Pulse(target: survivingTarget) {
-                    motion(from: 0, to: 0.8, duration: 0.01, delay: 0.08)
-                }
-            }
-        }
-
-        timeline.play()
-        try await waitUntilOpacityBecomes(0.4, on: cancelledTarget)
-        cancelledTarget.cancel()
-        try await waitUntilPlaybackFinishes(survivingTarget)
-        try await Task.sleep(for: .milliseconds(100))
-
-        #expect(cancelledTarget.values.opacity == 0.4)
-        #expect(!cancelledTarget.isPlaying)
-        #expect(survivingTarget.values.opacity == 0.8)
-        #expect(!survivingTarget.isPlaying)
-    }
-
-    @Test("해제된 Target의 Event는 건너뛰고 다른 Target은 계속 재생한다")
-    @MainActor
-    func releasedTargetDoesNotStopTimeline() async throws {
-        var releasedTarget: PulseTarget? = PulseTarget(id: "released")
-        let survivingTarget = PulseTarget(id: "surviving")
-        let releasedStorage = WeakReference(releasedTarget!.resolvedStorage)
-        let timeline = Timeline {
-            parallel {
-                Pulse(target: releasedTarget!) {
-                    motion(from: 0, to: 1, duration: 0.01, delay: 0.08)
-                }
-                Pulse(target: survivingTarget) {
-                    motion(from: 0, to: 0.7, duration: 0.01, delay: 0.08)
-                }
-            }
-        }
-
-        timeline.play()
-        releasedTarget = nil
-        try await waitUntilPlaybackFinishes(survivingTarget)
-
-        #expect(releasedStorage.value == nil)
-        #expect(survivingTarget.values.opacity == 0.7)
-        #expect(!survivingTarget.isPlaying)
-    }
-
     private func motion(
         from: Double = 0,
         to: Double = 1,
@@ -364,30 +274,6 @@ struct RuntimeContractTests {
         abs(actual - expected) < 0.000_001
     }
 
-    @MainActor
-    private func waitUntilPlaybackFinishes(_ target: PulseTarget) async throws {
-        for _ in 0..<100 {
-            guard target.isPlaying else {
-                return
-            }
-
-            try await Task.sleep(for: .milliseconds(10))
-        }
-    }
-
-    @MainActor
-    private func waitUntilOpacityBecomes(
-        _ opacity: Double,
-        on target: PulseTarget
-    ) async throws {
-        for _ in 0..<100 {
-            guard target.values.opacity != opacity else {
-                return
-            }
-
-            try await Task.sleep(for: .milliseconds(10))
-        }
-    }
 }
 
 private struct GoldenMotion {
@@ -396,12 +282,4 @@ private struct GoldenMotion {
     let duration: TimeInterval
     let endTime: TimeInterval
     let declarationIndex: Int?
-}
-
-private final class WeakReference<Value: AnyObject> {
-    private(set) weak var value: Value?
-
-    init(_ value: Value) {
-        self.value = value
-    }
 }

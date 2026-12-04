@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ov-svg" viewBox="0 0 520 330" role="img" aria-label="경계" font-family="Pretendard, -apple-system, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, sans-serif">
+<style>svg.ov-svg .t{fill:var(--ov-fg,#17232b);font-size:12.5px}svg.ov-svg .h{fill:var(--ov-fg,#17232b);font-size:13px;font-weight:700}svg.ov-svg .m{fill:var(--ov-muted,#5b6b78);font-size:11.5px}svg.ov-svg .w{fill:#ffffff;font-size:12.5px;font-weight:700}svg.ov-svg .ln{stroke:var(--ov-line,#c9d3db);stroke-width:2;fill:none}svg.ov-svg .ah{fill:var(--ov-line,#c9d3db)}</style>
+<defs><marker id="ov-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect width="100%" height="100%" fill="var(--ov-surface, #ffffff)"/>
+<text class="h" x="20" y="30">이번 범위에서 안 하는 것</text>
+<rect x="20" y="46" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="69.5">Haptic · Variable</text>
+<text class="t" x="236" y="70">철학 문서 기능, 별도 테크 스펙</text>
+<rect x="20" y="94" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="117.5">Replay 이어가기</text>
+<text class="t" x="236" y="118">v3.0은 처음부터 다시 재생</text>
+<rect x="20" y="142" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="165.5">codex/feat/#15 병합</text>
+<text class="t" x="236" y="166">보관만 해요</text>
+<rect x="20" y="190" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="213.5">120Hz 수치 · 50 Target</text>
+<text class="t" x="236" y="214">별도 성능 스펙 (Q10)</text>
+<rect x="20" y="238" width="200" height="38" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2" stroke-dasharray="5 4"/><text class="t" x="32" y="261.5">전환 뒤 시작 옵션</text>
+<text class="t" x="236" y="262">Q3: 범위에서 빼기로 정함</text>
+<text class="m" x="20" y="318">기준: 요약 범위 · 질문 표</text>
+</svg>

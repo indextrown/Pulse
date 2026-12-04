@@ -1,53 +1,55 @@
 /// 충돌 검사가 전체 Motion 수에 선형으로 증가하는지 확인하는 계측 값입니다.
-package struct TimelineConflictValidationMetrics: Equatable {
+struct TimelineConflictValidationMetrics: Equatable {
     private(set) var inspectedMotionCount = 0
     private(set) var predecessorComparisonCount = 0
 
-    package mutating func recordInspection() {
+    mutating func recordInspection() {
         inspectedMotionCount += 1
     }
 
-    package mutating func recordPredecessorComparison() {
+    mutating func recordPredecessorComparison() {
         predecessorComparisonCount += 1
     }
 }
 
-/// 시작 Offset으로 정렬한 Motion을 Target별 직전 구간과 한 번씩 비교합니다.
-package enum TimelineConflictValidator {
-    package static func validate(_ motions: [CompiledMotion]) throws {
+/// 시작 시각으로 정렬한 Segment를 Target별 직전 구간과 한 번씩 비교합니다.
+enum TimelineConflictValidator {
+    static func validate(
+        _ segments: [(target: TargetID, segment: MotionPlan.Segment)]
+    ) throws {
         var metrics = TimelineConflictValidationMetrics()
-        try validate(motions, metrics: &metrics)
+        try validate(segments, metrics: &metrics)
     }
 
-    package static func validate(
-        _ motions: [CompiledMotion],
+    static func validate(
+        _ segments: [(target: TargetID, segment: MotionPlan.Segment)],
         metrics: inout TimelineConflictValidationMetrics
     ) throws {
-        var lastMotionByTarget: [TargetID: CompiledMotion] = [:]
-        lastMotionByTarget.reserveCapacity(motions.count)
+        var lastSegmentByTarget: [TargetID: MotionPlan.Segment] = [:]
+        lastSegmentByTarget.reserveCapacity(segments.count)
 
-        for motion in motions {
+        for (target, segment) in segments {
             metrics.recordInspection()
 
-            if let previous = lastMotionByTarget[motion.targetID] {
+            if let previous = lastSegmentByTarget[target] {
                 metrics.recordPredecessorComparison()
 
-                guard motion.startOffset >= previous.endOffset else {
+                guard segment.start >= previous.end else {
                     throw PlaybackPlanCompilerError.conflictingMotions(
-                        targetID: motion.targetID,
+                        targetID: target,
                         firstDeclarationIndex: min(
                             previous.declarationIndex,
-                            motion.declarationIndex
+                            segment.declarationIndex
                         ),
                         secondDeclarationIndex: max(
                             previous.declarationIndex,
-                            motion.declarationIndex
+                            segment.declarationIndex
                         )
                     )
                 }
             }
 
-            lastMotionByTarget[motion.targetID] = motion
+            lastSegmentByTarget[target] = segment
         }
     }
 }

@@ -162,7 +162,7 @@ RoundedRectangle(cornerRadius: 16)
 
 ## SwiftUI에서 Pulse 재생하기
 
-`PulseTarget`은 View가 아닙니다. Pulse와 실제 View를 연결하는 상태 핸들입니다. `pulseTarget(_:)` modifier가 핸들의 현재 값을 관찰하고 View의 투명도, 크기, 위치에 적용합니다.
+`PulseTarget`은 View가 아닙니다. Pulse와 실제 View를 연결하는 상태 핸들입니다. `pulseTarget(_:)` modifier는 재생 중에 화면이 갱신될 때마다 Pulse 시간표에서 값을 계산해 View의 투명도, 크기, 위치에 적용합니다. 재생 중이 아니면 마지막으로 그린 값을 유지합니다.
 
 기본 사용법은 `@PulseTarget`입니다. Pulse가 Target의 SwiftUI 생명주기를 관리합니다.
 
@@ -242,7 +242,42 @@ Button("Replay") {
 private var heroCardTarget
 ```
 
-같은 Target에 다시 `play()`하면 이전 재생을 취소하고 첫 Motion의 시작값부터 실행합니다. 재생하지 않은 Motion을 멈추려면 `heroCardTarget.cancel()`을 호출하세요. 이미 View에 적용한 값은 유지합니다.
+같은 Target에 다시 `play()`하면 새 재생이 그 Target을 가져가고 첫 Motion의 시작값부터 실행합니다. 이전 재생은 다음 프레임부터 그 Target을 그리지 않습니다. 재생을 멈추려면 `heroCardTarget.cancel()`을 호출하세요. 그 Target만 재생에서 빠지고, 마지막으로 그린 값을 유지합니다. 재생 중인지는 `heroCardTarget.isPlaying`으로 확인할 수 있습니다.
+
+## 재생 핸들 `PulsePlayback` 다루기
+
+`Pulse`와 `Timeline`의 `play()`는 재생 핸들 `PulsePlayback`을 돌려줍니다. 돌려받은 값을 쓰지 않아도 경고가 나지 않으므로, 멈추거나 옮길 필요가 없으면 무시해도 됩니다.
+
+```swift
+@State private var playback: PulsePlayback?
+
+Button("Play") {
+    playback = Timeline {
+        serial {
+            Pulse(target: titleTarget) { titleEntrance }
+            Pulse(target: cardTarget) { cardEntrance }
+        }
+    }
+    .play()
+}
+
+Button("Pause") { playback?.pause() }
+Button("Resume") { playback?.resume() }
+Button("Half") { playback?.seek(to: 0.5) }
+Button("Cancel") { playback?.cancel() }
+```
+
+| 멤버 | 동작 |
+| --- | --- |
+| `state` | `.armed`(시작 전), `.running`, `.paused`, `.finished`, `.cancelled` 중 하나입니다. |
+| `progress` | 시간표 길이 대비 진행도입니다. `0...1`입니다. |
+| `pause()` · `resume()` | 멈췄다가 멈춘 곳에서 다시 재생합니다. 멈춘 동안의 시간은 더하지 않습니다. |
+| `seek(to:)` | 진행도 위치(`0...1`)로 옮깁니다. 시작 전에 부르면 재생이 시작될 때 그 위치에서 출발합니다. |
+| `cancel()` | 재생을 취소합니다. 각 Target은 마지막으로 그린 값을 유지합니다. |
+
+`play()`를 부른 즉시 시간이 흐르지는 않습니다. 재생은 `.armed`로 시작해 각 Target의 시작값을 그리고, 그때 화면에 있는 모든 Target이 시작 상태로 그려진 뒤 화면 갱신이 안정된 프레임에서 `.running`이 됩니다. 원점은 실제로 그려진 프레임으로 정하므로, 화면 진입 중에도 애니메이션은 처음부터 재생됩니다. 자세한 규칙은 [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md)를 참고하세요.
+
+이전 버전의 `PulsePlayer`는 없어졌습니다. 재생 상태가 필요하면 `play()`가 돌려주는 `PulsePlayback`을 보관하세요.
 
 ## Transition Preset으로 등장 Motion 재사용하기
 
@@ -288,7 +323,7 @@ let pulse = Pulse(
 let schedule = try pulse.makeSchedule()
 ```
 
-`TargetID` initializer는 플랫폼 Renderer가 Target을 직접 연결할 때 사용하는 저수준 API입니다. 이 방식으로 만든 Pulse는 `makeSchedule()`로 해석할 수 있지만 `play()`로 직접 재생할 수는 없습니다. SwiftUI에서 직접 재생하려면 `PulseTarget` initializer를 사용하세요.
+`TargetID`로 만든 Pulse도 `play()`로 재생할 수 있습니다. 같은 ID로 `.pulseTarget(_:)`에 연결된 View가 있으면 그 View에 그립니다. 예를 들어 `PulseTarget(id: "hero-card")`로 연결한 View는 `Pulse(target: TargetID("hero-card")) { ... }.play()`로도 재생됩니다. 같은 ID로 연결된 View가 여러 개면 모두 같은 값으로 그립니다.
 
 Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간을 사용합니다. Motion의 `delay`는 앞 Motion이 끝난 뒤 적용합니다. Property가 비어 있거나 Delay가 음수이거나 재생 시간이 0 이하이면 시간표를 만들 때 오류가 발생합니다.
 
@@ -319,7 +354,7 @@ let schedule = try timeline.makeSchedule()
 
 `makeSchedule()`은 중첩된 시간 관계를 각 Motion의 절대 시작·종료 시점으로 바꿉니다. 같은 Target을 제어하는 Motion 구간이 겹치면 오류가 발생합니다. 앞 Motion의 종료 시점과 다음 Motion의 시작 시점이 같으면 정상적인 연속 실행으로 처리합니다.
 
-SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 `PulseTarget`과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않습니다.
+SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 화면에 마운트된 Target(`PulseTarget` 또는 같은 `TargetID`를 쓰는 View)과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않습니다.
 
 ```swift
 Timeline {
@@ -342,9 +377,9 @@ Timeline {
 .play()
 ```
 
-같은 Target이 포함된 Timeline을 다시 재생하면 이전에 예약한 Motion을 취소하고 새 시간표를 처음부터 실행합니다. `PulseTarget.cancel()`을 호출하면 해당 Target의 Timeline 트랙만 멈추며 다른 Target은 계속 재생합니다.
+같은 Target이 포함된 Timeline을 다시 재생하면 새 재생이 그 Target들을 가져가고 새 시간표를 처음부터 실행합니다. `PulseTarget.cancel()`을 호출하면 해당 Target만 재생에서 빠지며 다른 Target은 계속 재생합니다. `play()`가 돌려준 `PulsePlayback`의 `cancel()`은 Timeline 전체를 멈춥니다.
 
-`TargetID`로 만든 Pulse는 Core 시간표 계산에 사용할 수 있지만 직접 재생할 수 없습니다. 직접 재생할 Timeline의 모든 Pulse는 `PulseTarget`으로 만드세요.
+Timeline 안의 Pulse도 `TargetID`로 만들 수 있습니다. 같은 ID로 연결된 View가 있으면 재생됩니다.
 
 ## 데모에서 움직임 비교하기
 
@@ -360,6 +395,7 @@ Timeline {
 - 직접 작성한 Motion과 `AnimateTransition` Preset을 비교하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
 - 완료 화면의 요소를 단계적으로 보여주는 실전 Timeline 예제
+- Push, Zoom 전환, Sheet, Tab 전환, 조건부 삽입에서 같은 Timeline의 첫 진입을 확인하는 Core v3 Spike 화면
 
 ## 현재 구현 범위
 
@@ -377,6 +413,7 @@ Timeline {
 | `AnimateTransition.fade`, `.scale`, `.slide` | 지원 |
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
 | Timeline SwiftUI 재생과 Target별 취소 | 지원 |
+| 재생 핸들 `PulsePlayback`(pause, resume, seek, progress, cancel) | 지원 |
 | `AnimateEffect`, 핵틱 | 예정 |
 
 ## 테스트 실행하기

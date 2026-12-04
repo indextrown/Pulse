@@ -6,7 +6,7 @@ import Testing
 struct PublicDSLCompileTests {
     @Test("공개 DSL은 내부 심볼 없이 컴파일된다")
     @MainActor
-    func publicDSLCompilesWithoutTestableImport() throws {
+    func publicDSLCompilesWithoutTestableImport() {
         let cardTarget = PulseTarget(id: "card")
         let titleTarget = PulseTarget(id: TargetID("title"))
         let actionTarget = PulseTarget()
@@ -52,27 +52,33 @@ struct PublicDSLCompileTests {
             }
         }
 
-        let player = PulsePlayer()
-        let playerPulse = Pulse(target: cardTarget.id) {
+        let idPulse = Pulse(target: cardTarget.id) {
             Motion(
                 properties: [.opacity(from: 0, to: 1)],
                 easing: .spring(.quick)
             )
         }
 
-        try player.play(playerPulse, on: cardTarget)
-        player.cancel(target: cardTarget.id)
-
         let playBoundPulse: @MainActor () -> Void = {
             cardPulse.play()
         }
         let playTimeline: @MainActor () -> Void = {
-            timeline.play()
+            let playback: PulsePlayback = timeline.play()
+            playback.pause()
+            playback.seek(to: 0.5)
+            playback.resume()
+            if playback.state == .running, playback.progress < 1 {
+                playback.cancel()
+            }
+        }
+        let playIDPulse: @MainActor () -> Void = {
+            idPulse.play()
         }
 
         _ = PublicTargetFixture()
         _ = playBoundPulse
         _ = playTimeline
+        _ = playIDPulse
 
         #expect(cardPulse.target == TargetID("card"))
         #expect(timeline.nodes.count == 1)

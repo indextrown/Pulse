@@ -16,7 +16,7 @@ public struct ResolvedMotion: Sendable, Hashable {
         startTime + duration
     }
 
-    package init(motion: Motion, startTime: TimeInterval, duration: TimeInterval) {
+    init(motion: Motion, startTime: TimeInterval, duration: TimeInterval) {
         self.motion = motion
         self.startTime = startTime
         self.duration = duration
@@ -36,7 +36,7 @@ public struct PulseSchedule: Sendable, Hashable {
         motions.last?.endTime ?? 0
     }
 
-    package init(target: TargetID, motions: [ResolvedMotion]) {
+    init(target: TargetID, motions: [ResolvedMotion]) {
         self.target = target
         self.motions = motions
     }
@@ -68,8 +68,8 @@ public extension Pulse {
     ///
     /// - Returns: Motion의 시작·종료 시점을 담은 시간표입니다.
     /// - Throws: Motion의 Property 또는 시간 값이 유효하지 않을 때 `PulseScheduleError`를 던집니다.
-    package func makeSchedule() throws -> PulseSchedule {
-        let plan: CompiledPlaybackPlan
+    func makeSchedule() throws -> PulseSchedule {
+        let plan: MotionPlan
 
         do {
             plan = try PlaybackPlanCompiler.compile(
@@ -83,11 +83,11 @@ public extension Pulse {
             throw scheduleError
         }
 
-        let resolvedMotions = plan.tracks[target]?.motions.map {
+        let resolvedMotions = plan.tracks[target]?.map {
             ResolvedMotion(
                 motion: $0.motion,
-                startTime: $0.startOffset.timeInterval,
-                duration: $0.duration.timeInterval
+                startTime: $0.start.timeInterval,
+                duration: $0.length.timeInterval
             )
         } ?? []
 

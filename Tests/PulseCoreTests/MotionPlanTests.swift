@@ -33,29 +33,24 @@ struct MotionPlanTests {
         #expect(isClose(plan.duration.timeInterval, 0.8))
     }
 
-    @Test("MotionPlan은 기존 실행 계획과 같은 시간표를 표현한다")
-    func motionPlanMatchesCompiledPlaybackPlan() throws {
-        let pulse = Pulse(target: TargetID("hero")) {
-            motion(duration: 0.2, delay: 0.1)
-            Motion(
-                properties: [.scale(from: 0.9, to: 1)],
-                easing: .spring(.basic)
-            )
+    @Test("orderedSegments는 시작 시각 순서로, 같은 시각이면 선언 순서로 펼친다")
+    func orderedSegmentsFollowStartThenDeclaration() throws {
+        let timeline = Timeline {
+            parallel {
+                Pulse(target: TargetID("third")) { motion(duration: 0.2, delay: 0.1) }
+                Pulse(target: TargetID("first")) { motion(duration: 0.2) }
+                Pulse(target: TargetID("second")) { motion(duration: 0.2) }
+            }
         }
-        let snapshot = PlaybackDefinitionSnapshot(pulse: pulse)
 
-        let compiledPlan = try PlaybackPlanCompiler.compile(snapshot)
-        let motionPlan = try MotionPlan.compile(snapshot)
-        let compiledMotions = try #require(compiledPlan.tracks[pulse.target]).motions
-        let segments = try #require(motionPlan.tracks[pulse.target])
+        let plan = try MotionPlan.compile(PlaybackDefinitionSnapshot(timeline: timeline))
+        let ordered = plan.orderedSegments
 
-        #expect(segments.map(\.start) == compiledMotions.map(\.startOffset))
-        #expect(segments.map(\.length) == compiledMotions.map(\.duration))
-        #expect(segments.map(\.declarationIndex) == compiledMotions.map(\.declarationIndex))
-        #expect(motionPlan.duration == compiledPlan.totalDuration)
+        #expect(ordered.map(\.target) == [TargetID("first"), TargetID("second"), TargetID("third")])
+        #expect(ordered.map(\.segment.declarationIndex) == [1, 2, 0])
     }
 
-    @Test("MotionPlan 컴파일은 기존 Compiler와 같은 오류를 던진다")
+    @Test("MotionPlan 컴파일은 같은 Target의 겹치는 Motion을 거절한다")
     func motionPlanRejectsConflictingMotions() {
         let target = TargetID("hero")
         let timeline = Timeline {
@@ -68,22 +63,6 @@ struct MotionPlanTests {
         #expect(throws: PlaybackPlanCompilerError.self) {
             try MotionPlan.compile(PlaybackDefinitionSnapshot(timeline: timeline))
         }
-    }
-
-    @Test("Pulse 동등성과 Hash는 재생 대상 연결 토큰을 무시한다")
-    func pulseEqualityIgnoresBinding() {
-        let motions = [motion(duration: 0.2)]
-        let unbound = Pulse(target: TargetID("hero"), motions: motions)
-        let bound = Pulse(
-            target: TargetID("hero"),
-            motions: motions,
-            binding: PulseTargetBinding()
-        )
-
-        #expect(unbound == bound)
-        #expect(unbound.hashValue == bound.hashValue)
-        #expect(unbound.binding == nil)
-        #expect(bound.binding != nil)
     }
 
     private func motion(duration: TimeInterval, delay: TimeInterval = 0) -> Motion {

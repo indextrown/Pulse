@@ -28,8 +28,8 @@ public struct PulseTarget: DynamicProperty {
 
         /// 첫 Pulse가 재생되기 전까지 View를 투명하게 유지합니다.
         ///
-        /// 최초 표시가 준비되기 전에 재생을 요청하면 요청을 대기시켰다가
-        /// View가 숨겨진 상태를 반영한 뒤 재생합니다.
+        /// 첫 body부터 Opacity 0으로 그립니다. 재생을 요청하면 화면이 실제로 움직이기 시작한
+        /// 프레임을 원점으로 잡을 때까지 첫 Motion의 시작값을 그립니다.
         case hidden
 
         fileprivate var values: MotionValues {
@@ -40,33 +40,21 @@ public struct PulseTarget: DynamicProperty {
                 MotionValues(opacity: 0)
             }
         }
-
-        fileprivate var waitsForInitialPresentation: Bool {
-            switch self {
-            case .visible:
-                false
-            case .hidden:
-                true
-            }
-        }
     }
 
     @State private var storage: SwiftUITargetStore
-    private let waitsForInitialPresentation: Bool
 
     /// 재생 전 표시 상태를 사용하는 Target을 만듭니다.
     ///
     /// `.hidden`은 화면 진입 Motion이 `onAppear`에서 시작될 때 첫 렌더링의 깜빡임을
-    /// 방지합니다. 최초 표시가 준비되기 전의 재생 요청은 내부에서 대기합니다.
-    /// Scale과 위치 같은 실제 시작값은 첫 Motion이 재생될 때 적용하며, View를
-    /// 나타내려면 첫 Motion에서 Opacity를 `0`에서 표시 값으로 바꿔야 합니다.
+    /// 방지합니다. Scale과 위치 같은 실제 시작값은 재생을 요청한 뒤 첫 Motion에서 가져오며,
+    /// View를 나타내려면 첫 Motion에서 Opacity를 `0`에서 표시 값으로 바꿔야 합니다.
     ///
     /// - Parameter initialVisibility: View가 Pulse 재생 전에 표시되는 방식입니다.
     public init(_ initialVisibility: InitialVisibility) {
         self.init(
             id: TargetID(UUID().uuidString),
-            values: initialVisibility.values,
-            waitsForInitialPresentation: initialVisibility.waitsForInitialPresentation
+            values: initialVisibility.values
         )
     }
 
@@ -104,26 +92,7 @@ public struct PulseTarget: DynamicProperty {
         id: TargetID,
         values: MotionValues = MotionValues()
     ) {
-        self.init(
-            id: id,
-            values: values,
-            waitsForInitialPresentation: false
-        )
-    }
-
-    private init(
-        id: TargetID,
-        values: MotionValues,
-        waitsForInitialPresentation: Bool
-    ) {
-        self.waitsForInitialPresentation = waitsForInitialPresentation
-        _storage = State(
-            initialValue: SwiftUITargetStore(
-                id: id,
-                values: values,
-                waitsForInitialPresentation: waitsForInitialPresentation
-            )
-        )
+        _storage = State(initialValue: SwiftUITargetStore(id: id, values: values))
     }
 
     /// 프로퍼티 래퍼와 직접 생성 방식에서 동일한 Target 핸들을 반환합니다.
@@ -136,29 +105,24 @@ public struct PulseTarget: DynamicProperty {
         storage.id
     }
 
-    /// 현재 View에 적용할 Motion 값입니다.
+    /// View에 마지막으로 그린 Motion 값입니다. 재생 전에는 초기 값입니다.
     public var values: MotionValues {
         storage.values
     }
 
-    /// 아직 적용하지 않은 Motion을 취소합니다.
+    /// 이 Target을 지금 재생에서 빼고 남은 Motion을 취소합니다.
     ///
-    /// 이미 View에 적용한 값은 유지합니다.
+    /// 이미 View에 그린 값은 유지합니다. 같은 재생의 다른 Target은 계속 재생합니다.
     public func cancel() {
-        PlaybackRuntime.shared.cancel(target: storage)
-        storage.cancel()
+        SwiftUITargetRegistry.shared.cancel(id)
     }
 
-    /// Target이 현재 재생 중인지 반환합니다.
+    /// Target이 지금 재생 중인지 반환합니다. 원점을 기다리는 동안에도 재생 중입니다.
     public var isPlaying: Bool {
-        PlaybackRuntime.shared.isPlaying(target: storage) || storage.isPlaying
+        SwiftUITargetRegistry.shared.isPlaying(id)
     }
 
     var resolvedStorage: SwiftUITargetStore {
         storage
-    }
-
-    var requiresInitialPresentationBarrier: Bool {
-        waitsForInitialPresentation
     }
 }

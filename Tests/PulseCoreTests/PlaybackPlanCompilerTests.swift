@@ -26,22 +26,20 @@ struct PlaybackPlanCompilerTests {
         let track = try #require(plan.tracks[targetID])
 
         #expect(plan.targetIDs == [targetID])
-        #expect(track.targetID == targetID)
-        #expect(track.motions.map(\.motionIndex) == [0, 1, 2])
-        #expect(track.motions.map(\.declarationIndex) == [0, 1, 2])
+        #expect(track.map(\.declarationIndex) == [0, 1, 2])
         #expect(timesMatch(
-            track.motions.map(\.startOffset.timeInterval),
+            track.map(\.start.timeInterval),
             [0.1, 0.35, 0.85]
         ))
         #expect(timesMatch(
-            track.motions.map(\.duration.timeInterval),
+            track.map(\.length.timeInterval),
             [0.2, Easing.Spring.basic.defaultDuration, 0.3]
         ))
-        #expect(timeMatches(track.endOffset.timeInterval, 1.15))
-        #expect(timeMatches(plan.totalDuration.timeInterval, 1.15))
+        #expect(timeMatches(try #require(track.last).end.timeInterval, 1.15))
+        #expect(timeMatches(plan.duration.timeInterval, 1.15))
     }
 
-    @Test("같은 Definition Snapshot은 동일한 Playback Plan을 만든다")
+    @Test("같은 Definition Snapshot은 동일한 MotionPlan을 만든다")
     func sameDefinitionProducesSamePlan() throws {
         let timeline = nestedTimeline()
         let snapshot = PlaybackDefinitionSnapshot(timeline: timeline)
@@ -57,30 +55,25 @@ struct PlaybackPlanCompilerTests {
         let plan = try PlaybackPlanCompiler.compile(
             PlaybackDefinitionSnapshot(timeline: nestedTimeline())
         )
-        let motions = plan.startBatches.flatMap(\.motions)
+        let ordered = plan.orderedSegments
 
-        #expect(motions.map(\.targetID) == [
+        #expect(ordered.map(\.target) == [
             TargetID("hero"),
             TargetID("hero"),
             TargetID("card"),
             TargetID("first"),
             TargetID("second"),
         ])
-        #expect(motions.map(\.declarationIndex) == [0, 1, 2, 3, 4])
+        #expect(ordered.map(\.segment.declarationIndex) == [0, 1, 2, 3, 4])
         #expect(timesMatch(
-            motions.map(\.startOffset.timeInterval),
+            ordered.map(\.segment.start.timeInterval),
             [0.1, 0.35, 0.6, 0.6, 0.75]
         ))
-        #expect(timesMatch(
-            plan.startBatches.map(\.offset.timeInterval),
-            [0.1, 0.35, 0.6, 0.75]
-        ))
-        #expect(plan.startBatches[2].motions.map(\.declarationIndex) == [2, 3])
-        #expect(timeMatches(plan.totalDuration.timeInterval, 1))
+        #expect(timeMatches(plan.duration.timeInterval, 1))
     }
 
-    @Test("같은 Offset의 Start Batch는 선언 순서를 유지한다")
-    func startBatchPreservesDeclarationOrder() throws {
+    @Test("같은 시작 시각의 Segment는 선언 순서를 유지한다")
+    func sameStartPreservesDeclarationOrder() throws {
         let timeline = Timeline {
             parallel {
                 pulse(target: "third", duration: 0.2)
@@ -92,15 +85,15 @@ struct PlaybackPlanCompilerTests {
         let plan = try PlaybackPlanCompiler.compile(
             PlaybackDefinitionSnapshot(timeline: timeline)
         )
-        let batch = try #require(plan.startBatches.first)
+        let ordered = plan.orderedSegments
 
-        #expect(plan.startBatches.count == 1)
-        #expect(batch.motions.map(\.targetID) == [
+        #expect(Set(ordered.map(\.segment.start)) == [.zero])
+        #expect(ordered.map(\.target) == [
             TargetID("third"),
             TargetID("first"),
             TargetID("second"),
         ])
-        #expect(batch.motions.map(\.declarationIndex) == [0, 1, 2])
+        #expect(ordered.map(\.segment.declarationIndex) == [0, 1, 2])
     }
 
     @Test("깊게 중첩된 관계도 하나의 선언 순서와 시간을 보존한다")
@@ -115,12 +108,12 @@ struct PlaybackPlanCompilerTests {
         let plan = try PlaybackPlanCompiler.compile(
             PlaybackDefinitionSnapshot(timeline: timeline)
         )
-        let motion = try #require(plan.startBatches.first?.motions.first)
+        let segment = try #require(plan.tracks[TargetID("deep")]?.first)
 
-        #expect(motion.declarationIndex == 0)
-        #expect(motion.motionIndex == 0)
-        #expect(timeMatches(motion.startOffset.timeInterval, 0))
-        #expect(timeMatches(plan.totalDuration.timeInterval, 0.2))
+        #expect(plan.orderedSegments.count == 1)
+        #expect(segment.declarationIndex == 0)
+        #expect(timeMatches(segment.start.timeInterval, 0))
+        #expect(timeMatches(plan.duration.timeInterval, 0.2))
     }
 
     @Test("Compiler는 Motion 오류와 Target을 함께 보존한다")
@@ -172,24 +165,18 @@ struct PlaybackPlanCompilerTests {
         }
     }
 
-    @Test("Track과 Batch는 Plan의 모든 Motion을 각각 한 번 포함한다")
-    func tracksAndBatchesContainEveryMotionOnce() throws {
+    @Test("Track은 Plan의 모든 Motion을 시간순으로 한 번씩 포함한다")
+    func tracksContainEveryMotionOnceInOrder() throws {
         let plan = try PlaybackPlanCompiler.compile(
             PlaybackDefinitionSnapshot(timeline: nestedTimeline())
         )
-        let trackMotions = plan.tracks.values.flatMap(\.motions)
-        let batchMotions = plan.startBatches.flatMap(\.motions)
-        let trackDeclarations = trackMotions.map(\.declarationIndex).sorted()
-        let batchDeclarations = batchMotions.map(\.declarationIndex).sorted()
+        let declarations = plan.tracks.values.flatMap { $0.map(\.declarationIndex) }.sorted()
 
-        #expect(trackDeclarations == [0, 1, 2, 3, 4])
-        #expect(batchDeclarations == trackDeclarations)
-        #expect(plan.targetIDs == Set(plan.tracks.keys))
+        #expect(declarations == [0, 1, 2, 3, 4])
         #expect(plan.tracks.values.allSatisfy { track in
-            track.motions.first == track.firstMotion
-                && track.motions.last?.endOffset == track.endOffset
-                && track.motions.allSatisfy { $0.targetID == track.targetID }
+            zip(track, track.dropFirst()).allSatisfy { $0.end <= $1.start }
         })
+        #expect(plan.duration == plan.tracks.values.compactMap(\.last?.end).max())
     }
 
     private func nestedTimeline() -> Timeline {

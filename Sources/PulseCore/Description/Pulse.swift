@@ -37,20 +37,10 @@ public enum MotionBuilder {
     }
 }
 
-/// 플랫폼 Adapter가 Pulse와 실제 재생 대상을 다시 연결할 때 쓰는 값 토큰입니다.
-///
-/// 토큰은 UI 객체를 참조하지 않습니다. Adapter가 토큰과 대상의 연결을 따로 보관하므로
-/// Pulse는 값 타입으로 남고 동등성 비교에도 영향을 주지 않습니다.
-package struct PulseTargetBinding: Sendable, Hashable {
-    private let rawValue = UUID()
-
-    package init() {}
-}
-
 /// 하나의 대상에 순서대로 적용할 Motion 묶음입니다.
 ///
-/// `Pulse`는 재생할 대상과 Motion의 선언 순서를 보존합니다. `TargetID`로 만든 Pulse는
-/// 플랫폼 Renderer가 실행하고, `PulseTarget`으로 만든 Pulse는 `play()`로 직접 실행합니다.
+/// `Pulse`는 재생할 대상과 Motion의 선언 순서를 보존하는 값입니다. 플랫폼 Adapter는
+/// 같은 `TargetID`로 마운트된 대상을 찾아 재생합니다.
 public struct Pulse: Sendable, Hashable {
     /// Motion을 적용할 대상의 식별자입니다.
     public let target: TargetID
@@ -58,16 +48,14 @@ public struct Pulse: Sendable, Hashable {
     /// 선언한 순서대로 재생할 Motion 목록입니다.
     public let motions: [Motion]
 
-    /// 플랫폼 Adapter가 만든 Pulse에만 있는 재생 대상 연결 토큰입니다.
-    package let binding: PulseTargetBinding?
-
     /// 새로운 Pulse를 만듭니다.
     ///
     /// - Parameters:
     ///   - target: Motion을 적용할 대상의 식별자입니다.
     ///   - motions: 선언 순서대로 재생할 Motion 목록입니다.
     public init(target: TargetID, motions: [Motion]) {
-        self.init(target: target, motions: motions, binding: nil)
+        self.target = target
+        self.motions = motions
     }
 
     /// Motion을 선언한 순서대로 모아 새로운 Pulse를 만듭니다.
@@ -80,30 +68,5 @@ public struct Pulse: Sendable, Hashable {
         @MotionBuilder motions: () -> [Motion]
     ) {
         self.init(target: target, motions: motions())
-    }
-
-    package init(
-        target: TargetID,
-        motions: [Motion],
-        binding: PulseTargetBinding?
-    ) {
-        self.target = target
-        self.motions = motions
-        self.binding = binding
-    }
-
-    /// 두 Pulse의 Target과 Motion 선언이 같은지 비교합니다.
-    ///
-    /// 플랫폼 재생 대상 연결은 비교에 포함하지 않습니다.
-    public static func == (lhs: Pulse, rhs: Pulse) -> Bool {
-        lhs.target == rhs.target && lhs.motions == rhs.motions
-    }
-
-    /// Pulse의 Target과 Motion 선언을 Hasher에 추가합니다.
-    ///
-    /// 플랫폼 재생 대상 연결은 Hash에 포함하지 않습니다.
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(target)
-        hasher.combine(motions)
     }
 }

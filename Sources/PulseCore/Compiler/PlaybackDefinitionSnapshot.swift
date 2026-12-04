@@ -2,10 +2,10 @@ import Foundation
 
 /// Target 연결과 재생 Closure를 제거하고 Pulse 선언 값만 보존한 Compiler 입력입니다.
 package struct PulseDefinitionSnapshot: Equatable {
-    package let targetID: TargetID
-    package let motions: [Motion]
+    let targetID: TargetID
+    let motions: [Motion]
 
-    package init(_ pulse: Pulse) {
+    init(_ pulse: Pulse) {
         self.targetID = pulse.target
         self.motions = pulse.motions
     }
@@ -18,7 +18,7 @@ package indirect enum TimelineDefinitionSnapshot: Equatable {
     case parallel([TimelineDefinitionSnapshot])
     case stagger(interval: TimeInterval, [TimelineDefinitionSnapshot])
 
-    package init(_ node: TimelineNode) {
+    init(_ node: TimelineNode) {
         switch node {
         case .pulse(let pulse):
             self = .pulse(PulseDefinitionSnapshot(pulse))
