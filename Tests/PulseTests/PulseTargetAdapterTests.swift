@@ -85,8 +85,7 @@ struct PulseTargetAdapterTests {
         let recorder = DrawRecorder()
         let host = host(PlayOnAppearFixture(recorder: recorder))
 
-        host.layoutSubtreeIfNeeded()
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
         let target = try! #require(recorder.target)
         #expect(coordinator.owner(of: target.id)?.state == .armed)

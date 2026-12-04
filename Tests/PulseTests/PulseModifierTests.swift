@@ -19,7 +19,7 @@ struct PulseModifierTests {
     func pulseOnAppearPlaysWhenMounted() throws {
         let before = registry.mountedTargetIDs
         let host = host(OnAppearFixture())
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
         let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
         let playback = try #require(registry.coordinator.owner(of: target))
@@ -31,13 +31,13 @@ struct PulseModifierTests {
     func pulseTriggerPlaysOnChange() throws {
         let before = registry.mountedTargetIDs
         let host = host(TriggerFixture(trigger: 0))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
         let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
         #expect(registry.coordinator.owner(of: target) == nil)
 
         host.rootView = AnyView(TriggerFixture(trigger: 1))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
         let playback = try #require(registry.coordinator.owner(of: target))
         #expect(playback.state == .armed)
@@ -47,15 +47,15 @@ struct PulseModifierTests {
     func pulseTriggerReplaysWithNewPlayback() throws {
         let before = registry.mountedTargetIDs
         let host = host(TriggerFixture(trigger: 0))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
 
         host.rootView = AnyView(TriggerFixture(trigger: 1))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let first = try #require(registry.coordinator.owner(of: target))
 
         host.rootView = AnyView(TriggerFixture(trigger: 2))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let second = try #require(registry.coordinator.owner(of: target))
 
         #expect(first !== second)
@@ -67,12 +67,12 @@ struct PulseModifierTests {
     func pulseTriggerPlaysOnAppearAndChange() throws {
         let before = registry.mountedTargetIDs
         let host = host(TriggerFixture(trigger: 0, playsOnAppear: true))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
         let first = try #require(registry.coordinator.owner(of: target))
 
         host.rootView = AnyView(TriggerFixture(trigger: 1, playsOnAppear: true))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let second = try #require(registry.coordinator.owner(of: target))
 
         #expect(first !== second)
@@ -83,11 +83,11 @@ struct PulseModifierTests {
     func modifierTargetKeepsIdentity() throws {
         let before = registry.mountedTargetIDs
         let host = host(TriggerFixture(trigger: 0))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
 
         host.rootView = AnyView(TriggerFixture(trigger: 0))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
         #expect(registry.mountedTargetIDs.subtracting(before) == [target])
     }
@@ -96,12 +96,12 @@ struct PulseModifierTests {
     func isPlayingIsObserved() throws {
         let recorder = PlayingRecorder()
         let host = host(PlayingFixture(recorder: recorder))
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
         let target = try #require(recorder.target)
         #expect(recorder.values == [false])
 
         Pulse(target: target) { fadeIn }.play()
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
         #expect(recorder.values.last == true)
     }
@@ -174,11 +174,11 @@ struct ReduceMotionAdapterTests {
         let host = NSHostingView(rootView: ReduceFixture(recorder: recorder).pulseReduceMotion(.always))
         host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
 
-        host.layoutSubtreeIfNeeded()
-        host.layoutSubtreeIfNeeded()
+        host.settleSwiftUI()
 
+        // 동작 줄이기가 없으면 시작값 8, 줄이면 끝값 4입니다. 재생 전 값(0)과도 다릅니다.
         let target = try #require(recorder.target)
-        #expect(target.values == MotionValues(opacity: 0, translateY: 0))
+        #expect(target.values == MotionValues(opacity: 0, translateY: 4))
     }
 }
 
@@ -199,7 +199,7 @@ private struct ReduceFixture: View {
                 recorder.target = target
                 Pulse(target: target) {
                     Motion(
-                        properties: [.opacity(from: 0, to: 1), .translateY(from: 8, to: 0)],
+                        properties: [.opacity(from: 0, to: 1), .translateY(from: 8, to: 4)],
                         easing: .bezier(.out),
                         duration: 0.2
                     )
