@@ -207,3 +207,29 @@ public struct Pulse: Sendable, Hashable {
         )
     }
 }
+
+public extension Pulse {
+    /// Motion에 쓴 Variable 이름입니다.
+    var variableNames: Set<String> {
+        motions.reduce(into: []) { $0.formUnion($1.variableNames) }
+    }
+
+    /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 Pulse입니다. 없는 이름은 그대로 둡니다.
+    ///
+    /// ```swift
+    /// let pulse = Pulse(target: TargetID("badge")) {
+    ///     Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+    /// }
+    /// let resolved = pulse.resolving(["selectedScale": 1.2])
+    /// ```
+    func resolving(_ variables: [String: Double]) -> Pulse {
+        Pulse(
+            target: target,
+            playCount: playCount,
+            direction: direction,
+            interruption: interruption,
+            motions: motions.map { $0.resolving(variables) },
+            haptics: haptics
+        )
+    }
+}

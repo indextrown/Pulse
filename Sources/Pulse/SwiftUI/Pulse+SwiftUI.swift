@@ -84,4 +84,20 @@ public extension Pulse {
     func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {
         play().onCompletion(completion)
     }
+
+    /// Variable 값을 넘겨 Pulse를 재생합니다. `resolving(variables).play()`와 같습니다.
+    ///
+    /// ```swift
+    /// Pulse(target: badgeTarget) {
+    ///     Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+    /// }
+    /// .play(variables: ["selectedScale": isLarge ? 1.3 : 1.1])
+    /// ```
+    ///
+    /// 값을 넘기지 않은 Variable이 남으면 디버그 환경에서 개발 오류로 보고하고 이미 취소된 재생을 돌려줍니다.
+    @MainActor
+    @discardableResult
+    func play(variables: [String: Double]) -> PulsePlayback {
+        resolving(variables).play()
+    }
 }

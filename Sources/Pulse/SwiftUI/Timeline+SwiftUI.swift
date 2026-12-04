@@ -26,4 +26,11 @@ public extension Timeline {
     func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {
         play().onCompletion(completion)
     }
+
+    /// Variable 값을 넘겨 Timeline을 재생합니다. `resolving(variables).play()`와 같습니다.
+    @MainActor
+    @discardableResult
+    func play(variables: [String: Double]) -> PulsePlayback {
+        resolving(variables).play()
+    }
 }

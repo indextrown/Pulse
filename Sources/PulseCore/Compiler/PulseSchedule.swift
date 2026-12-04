@@ -59,6 +59,9 @@ public enum PulseScheduleError: Error, Sendable, Equatable {
     /// Property의 시작값과 끝값은 유한한 값이어야 합니다.
     case invalidPropertyValue(motionIndex: Int, property: MotionProperty.Kind)
 
+    /// 값을 넘기지 않은 Variable이 남아 있습니다. `resolving(_:)`이나 `play(variables:)`로 값을 넘겨야 합니다.
+    case unresolvedVariable(motionIndex: Int, property: MotionProperty.Kind, name: String)
+
     /// 재생 횟수는 1 이상이어야 합니다.
     case invalidPlayCount
 

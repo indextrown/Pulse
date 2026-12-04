@@ -26,6 +26,14 @@ enum MotionValidator {
                 )
             }
 
+            if let name = property.variableNames.sorted().first {
+                throw PulseScheduleError.unresolvedVariable(
+                    motionIndex: motionIndex,
+                    property: property.kind,
+                    name: name
+                )
+            }
+
             guard property.hasFiniteValues else {
                 throw PulseScheduleError.invalidPropertyValue(
                     motionIndex: motionIndex,
@@ -50,13 +58,6 @@ enum MotionValidator {
 
 private extension MotionProperty {
     var hasFiniteValues: Bool {
-        switch self {
-        case .opacity(let from, let to),
-             .scale(let from, let to),
-             .translateX(let from, let to),
-             .translateY(let from, let to),
-             .rotation(let from, let to):
-            from.isFinite && to.isFinite
-        }
+        fromValue.isFinite && toValue.isFinite
     }
 }
