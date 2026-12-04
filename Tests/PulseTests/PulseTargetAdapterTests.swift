@@ -68,6 +68,32 @@ struct PulseTargetAdapterTests {
         #expect(playback.state == .armed)
     }
 
+    @Test("interruption이 ignore이면 재생 중인 Target에 새 재생을 시작하지 않는다")
+    func ignorePolicyKeepsCurrentPlayback() {
+        let target = PulseTarget()
+        let first = Pulse(target: target) { fadeIn }.play()
+
+        let ignored = Pulse(target: target, interruption: .ignore) { fadeIn }.play()
+        #expect(ignored === first)
+        #expect(coordinator.owner(of: target.id) === first)
+
+        let replaced = Pulse(target: target) { fadeIn }.play()
+        #expect(replaced !== first)
+        #expect(first.state == .cancelled)
+    }
+
+    @Test("interruption이 ignore여도 Target이 재생 중이 아니면 새로 재생한다")
+    func ignorePolicyStartsWhenIdle() {
+        let target = PulseTarget()
+        let first = Pulse(target: target) { fadeIn }.play()
+        first.cancel()
+
+        let next = Pulse(target: target, interruption: .ignore) { fadeIn }.play()
+
+        #expect(next !== first)
+        #expect(coordinator.owner(of: target.id) === next)
+    }
+
 #if os(macOS)
     @Test(".hidden Target은 첫 body를 opacity 0으로 그린다")
     func hiddenTargetDrawsTransparentFirstBody() {

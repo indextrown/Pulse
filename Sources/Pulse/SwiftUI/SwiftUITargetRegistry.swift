@@ -56,6 +56,13 @@ final class SwiftUITargetRegistry {
             return playback
         }
 
+        // .ignore로 선언한 Pulse의 Target이 재생 중이면 새 재생을 시작하지 않고 지금 재생을 돌려줍니다.
+        for target in definition.ignoringTargets.sorted(by: { $0.rawValue < $1.rawValue }) {
+            if let current = coordinator.owner(of: target), current.isFrameDriving {
+                return current
+            }
+        }
+
         let targetIDs = plan.targetIDs
         let playback = coordinator.start(plan, mounted: mountedTargetIDs)
         playback.onStateChange = { [weak self] _ in

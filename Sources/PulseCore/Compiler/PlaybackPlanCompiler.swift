@@ -42,9 +42,11 @@ struct PlaybackPlanCompiler {
     ) throws -> MotionPlan {
         let result: NodeCompilationResult
 
+        var repeatsForever = false
         switch snapshot {
         case .pulse(let pulse):
-            result = try compile(pulse, startOffset: .zero)
+            result = try compile(pulse, startOffset: .zero, allowsInfinite: true)
+            repeatsForever = pulse.playCount == .infinite
         case .timeline(let timeline):
             result = try compile(timeline, startOffset: .zero)
         }
@@ -54,7 +56,7 @@ struct PlaybackPlanCompiler {
             .sorted { MotionPlan.isOrdered($0.segment, before: $1.segment) }
 
         try TimelineConflictValidator.validate(sorted)
-        return makePlan(from: sorted)
+        return makePlan(from: sorted, repeatsForever: repeatsForever)
     }
 
     private mutating func compile(
@@ -63,7 +65,7 @@ struct PlaybackPlanCompiler {
     ) throws -> NodeCompilationResult {
         switch node {
         case .pulse(let pulse):
-            try compile(pulse, startOffset: startOffset)
+            try compile(pulse, startOffset: startOffset, allowsInfinite: false)
         case .serial(let nodes):
             try compileSerial(nodes, startOffset: startOffset)
         case .parallel(let nodes):
@@ -77,15 +79,48 @@ struct PlaybackPlanCompiler {
         }
     }
 
+    /// Pulse 하나를 재생 횟수와 방향대로 펼쳐 배치합니다.
+    ///
+    /// 무한 반복은 한 주기(`alternate`는 정방향 + 역방향 두 번)만 배치하고, 반복은 재생이 맡습니다.
     private mutating func compile(
         _ pulse: PulseDefinitionSnapshot,
-        startOffset: Duration
+        startOffset: Duration,
+        allowsInfinite: Bool
     ) throws -> NodeCompilationResult {
+        let cycles: Int
+        switch pulse.playCount {
+        case .times(let count):
+            guard count >= 1 else {
+                throw PlaybackPlanCompilerError.invalidMotion(targetID: pulse.targetID, error: .invalidPlayCount)
+            }
+            cycles = count
+        case .infinite:
+            guard allowsInfinite else {
+                throw PlaybackPlanCompilerError.invalidMotion(
+                    targetID: pulse.targetID,
+                    error: .infinitePlayCountInTimeline
+                )
+            }
+            cycles = pulse.direction == .alternate ? 2 : 1
+        }
+
+        var expanded: [(index: Int, motion: Motion)] = []
+        expanded.reserveCapacity(pulse.motions.count * cycles)
+        for cycle in 0..<cycles {
+            let backward = switch pulse.direction {
+            case .normal: false
+            case .reverse: true
+            case .alternate: cycle % 2 == 1
+            }
+            let forward = pulse.motions.enumerated().map { (index: $0.offset, motion: $0.element) }
+            expanded += backward ? forward.reversed().map { (index: $0.index, motion: $0.motion.reversed) } : forward
+        }
+
         var cursor = startOffset
         var segments: [PlacedSegment] = []
-        segments.reserveCapacity(pulse.motions.count)
+        segments.reserveCapacity(expanded.count)
 
-        for (motionIndex, motion) in pulse.motions.enumerated() {
+        for (motionIndex, motion) in expanded {
             let validated: ValidatedMotion
 
             do {
@@ -191,7 +226,8 @@ struct PlaybackPlanCompiler {
     }
 
     private func makePlan(
-        from sorted: [(target: TargetID, segment: MotionPlan.Segment)]
+        from sorted: [(target: TargetID, segment: MotionPlan.Segment)],
+        repeatsForever: Bool
     ) -> MotionPlan {
         var tracks: [TargetID: [MotionPlan.Segment]] = [:]
         var duration = Duration.zero
@@ -201,6 +237,6 @@ struct PlaybackPlanCompiler {
             duration = max(duration, segment.end)
         }
 
-        return MotionPlan(tracks: tracks, duration: duration)
+        return MotionPlan(tracks: tracks, duration: duration, repeatsForever: repeatsForever)
     }
 }

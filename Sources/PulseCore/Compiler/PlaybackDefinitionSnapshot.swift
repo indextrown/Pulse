@@ -4,10 +4,16 @@ import Foundation
 package struct PulseDefinitionSnapshot: Equatable {
     let targetID: TargetID
     let motions: [Motion]
+    let playCount: PlayCount
+    let direction: PlayDirection
+    package let interruption: InterruptionPolicy
 
     init(_ pulse: Pulse) {
         self.targetID = pulse.target
         self.motions = pulse.motions
+        self.playCount = pulse.playCount
+        self.direction = pulse.direction
+        self.interruption = pulse.interruption
     }
 }
 
@@ -45,5 +51,27 @@ package enum PlaybackDefinitionSnapshot: Equatable {
         self = .timeline(
             .serial(timeline.nodes.map(TimelineDefinitionSnapshot.init))
         )
+    }
+
+    /// `InterruptionPolicy.ignore`로 선언한 Pulse의 Target입니다. 이 중 하나라도 재생 중이면
+    /// Adapter는 새 재생을 시작하지 않습니다.
+    package var ignoringTargets: Set<TargetID> {
+        switch self {
+        case .pulse(let pulse):
+            pulse.interruption == .ignore ? [pulse.targetID] : []
+        case .timeline(let node):
+            node.ignoringTargets
+        }
+    }
+}
+
+private extension TimelineDefinitionSnapshot {
+    var ignoringTargets: Set<TargetID> {
+        switch self {
+        case .pulse(let pulse):
+            pulse.interruption == .ignore ? [pulse.targetID] : []
+        case .serial(let nodes), .parallel(let nodes), .stagger(_, let nodes):
+            nodes.reduce(into: Set<TargetID>()) { $0.formUnion($1.ignoringTargets) }
+        }
     }
 }

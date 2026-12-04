@@ -83,13 +83,14 @@ public final class PulsePlayback {
 
     /// Plan 길이 대비 진행도입니다. 0...1이며 Spring 잔여 진동 구간에서도 1을 넘지 않습니다.
     ///
-    /// 원점 전에 `seek(to:)`를 불렀다면 원점에서 적용할 위치를 돌려줍니다.
+    /// 원점 전에 `seek(to:)`를 불렀다면 원점에서 적용할 위치를 돌려줍니다. 무한 반복이면 지금 주기
+    /// 안의 진행도입니다.
     public var progress: Double {
         let duration = plan.duration
         guard duration > .zero else {
             return state == .finished ? 1 : 0
         }
-        let position = hasOrigin ? elapsed : (pendingSeek ?? .zero)
+        let position = hasOrigin ? looped(elapsed) : (pendingSeek ?? .zero)
         return min(max(position / duration, 0), 1)
     }
 
@@ -217,7 +218,7 @@ public final class PulsePlayback {
     /// 한 프레임으로 묶습니다.
     func frame(target: TargetID, timestamp: Duration) -> Duration? {
         guard isFrameDriving, targets.contains(target) else {
-            return hasOrigin ? elapsed : nil
+            return hasOrigin ? looped(elapsed) : nil
         }
 
         let delta = lastFrame.map { timestamp - $0 }
@@ -231,7 +232,7 @@ public final class PulsePlayback {
                 elapsed += min(delta, rule.maxStep)
             }
             finishIfSettled()
-            return elapsed
+            return looped(elapsed)
         }
 
         presented.insert(target)
@@ -276,7 +277,17 @@ public final class PulsePlayback {
         pendingSeek = nil
         state = .running
         finishIfSettled()
-        return elapsed
+        return looped(elapsed)
+    }
+
+    /// 무한 반복이면 `time`을 한 주기 안의 시각으로 돌립니다. 아니면 그대로입니다.
+    private func looped(_ time: Duration) -> Duration {
+        let cycle = plan.duration
+        guard plan.repeatsForever, cycle > .zero, time >= cycle else {
+            return time
+        }
+        let completedCycles = Int(time / cycle)
+        return time - cycle * completedCycles
     }
 
     /// 등록된 완료 핸들러를 다음 런루프에서 부르고 비웁니다.
@@ -295,6 +306,9 @@ public final class PulsePlayback {
     }
 
     private func finishIfSettled() {
+        guard !plan.repeatsForever else {
+            return
+        }
         let settle = plan.settleDuration
         guard elapsed >= settle else {
             return
