@@ -22,13 +22,16 @@ struct PreviewCanvas<Content: View>: View {
     }
 }
 
+/// 이징 토큰 하나로 사각형을 왕복시키는 행입니다. `replayCount`가 바뀌면 처음부터 다시 재생합니다.
 struct EasingPreviewRow: View {
     let name: String
     let easing: Easing
     let duration: TimeInterval?
-    let isAtEnd: Bool
+    let replayCount: Int
     let labelColor: Color
     let travelDistance: CGFloat
+
+    @PulseTarget private var target
 
     private var namePrefix: String {
         guard let separatorIndex = name.firstIndex(of: ".") else { return name }
@@ -61,15 +64,27 @@ struct EasingPreviewRow: View {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(.white)
                     .frame(width: 36, height: 36)
-                    .scaleEffect(isAtEnd ? 1.4 : 1)
-                    .rotationEffect(.degrees(isAtEnd ? 8 : 0))
-                    .offset(x: isAtEnd ? travelDistance : 0)
-                    .animation(
-                        easing.swiftUIAnimation(duration: duration),
-                        value: isAtEnd
-                    )
+                    .pulseTarget(target)
             }
             .frame(width: travelDistance + 56, height: 56, alignment: .leading)
         }
+        .onAppear(perform: play)
+        .onChange(of: replayCount, play)
+    }
+
+    /// 갔다가 돌아오기를 두 번 합니다. `.alternate`가 홀수 번째를 거꾸로 재생합니다.
+    private func play() {
+        Pulse(target: target, playCount: 4, direction: .alternate) {
+            Motion(
+                properties: [
+                    .translateX(from: 0, to: travelDistance),
+                    .scale(from: 1, to: 1.4),
+                    .rotation(from: 0, to: 8)
+                ],
+                easing: easing,
+                duration: duration
+            )
+        }
+        .play()
     }
 }

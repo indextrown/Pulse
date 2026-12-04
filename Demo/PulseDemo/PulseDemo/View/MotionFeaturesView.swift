@@ -6,13 +6,14 @@
 import SwiftUI
 import Pulse
 
-/// AnimateEffect, 퇴장 Transition과 완료 콜백, 재생 정책, Haptic, 동작 줄이기를 한 화면에서 확인합니다.
+/// AnimateEffect와 Haptic, SwiftUI Transition과 퇴장 Motion, 재생 정책, 동작 줄이기를 한 화면에서 확인합니다.
 @MainActor
 struct MotionFeaturesView: View {
     @PulseTarget private var effectTarget
     @PulseTarget(.hidden) private var exitTarget
     @PulseTarget private var policyTarget
 
+    @State private var isTransitionCardShown = true
     @State private var isCardShown = true
     @State private var floatPlayback: PulsePlayback?
     @State private var reducesMotion = false
@@ -64,30 +65,48 @@ struct MotionFeaturesView: View {
         .buttonStyle(.bordered)
     }
 
-    // MARK: - 퇴장 Transition + 완료 콜백
+    // MARK: - SwiftUI Transition + 퇴장
 
     private var exitSection: some View {
-        section("퇴장 Transition · 완료 콜백") {
-            ZStack {
-                if isCardShown {
-                    card("slide", color: .teal)
-                        .pulseTarget(exitTarget)
-                        .onAppear {
-                            AnimateTransition.slide.play(on: exitTarget)
-                        }
-                }
-            }
-            .frame(height: 112)
-
-            Button(isCardShown ? "퇴장 후 제거" : "다시 넣기") {
-                if isCardShown {
-                    AnimateTransition.slide.reversed.play(on: exitTarget).onCompletion { state in
-                        if state == .finished {
-                            isCardShown = false
+        section("등장 · 퇴장") {
+            HStack(spacing: 12) {
+                VStack(spacing: 12) {
+                    ZStack {
+                        if isTransitionCardShown {
+                            card(".transition", color: .mint, width: 150)
+                                .transition(.pulse(.slide))
                         }
                     }
-                } else {
-                    isCardShown = true
+                    .frame(height: 112)
+
+                    Button(isTransitionCardShown ? "빼기" : "넣기") {
+                        isTransitionCardShown.toggle()
+                    }
+                }
+
+                VStack(spacing: 12) {
+                    ZStack {
+                        if isCardShown {
+                            card("reversed", color: .teal, width: 150)
+                                .pulseTarget(exitTarget)
+                                .onAppear {
+                                    AnimateTransition.slide.play(on: exitTarget)
+                                }
+                        }
+                    }
+                    .frame(height: 112)
+
+                    Button(isCardShown ? "퇴장 후 제거" : "다시 넣기") {
+                        if isCardShown {
+                            AnimateTransition.slide.reversed.play(on: exitTarget).onCompletion { state in
+                                if state == .finished {
+                                    isCardShown = false
+                                }
+                            }
+                        } else {
+                            isCardShown = true
+                        }
+                    }
                 }
             }
             .buttonStyle(.bordered)
@@ -144,10 +163,10 @@ struct MotionFeaturesView: View {
         }
     }
 
-    private func card(_ title: String, color: Color) -> some View {
+    private func card(_ title: String, color: Color, width: CGFloat = 220) -> some View {
         RoundedRectangle(cornerRadius: 24)
             .fill(color.gradient)
-            .frame(width: 220, height: 112)
+            .frame(width: width, height: 112)
             .overlay(alignment: .bottomLeading) {
                 Text(title)
                     .font(.headline)

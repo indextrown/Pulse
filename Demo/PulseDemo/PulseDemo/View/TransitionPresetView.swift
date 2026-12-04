@@ -17,6 +17,8 @@ struct TransitionPresetView: View {
     @PulseTarget(.hidden) private var rawSlideTarget
     @PulseTarget(.hidden) private var presetSlideTarget
 
+    @State private var isTransitionShown = true
+
     private let fadeMotion = Motion(
         properties: [.opacity(from: 0, to: 1)],
         easing: .bezier(.out),
@@ -48,7 +50,7 @@ struct TransitionPresetView: View {
                         Text("Transition Preset")
                             .font(.title2.bold())
 
-                        Text("직접 작성한 Motion과 Preset의 결과를 비교합니다.")
+                        Text("직접 작성한 Motion과 Preset, SwiftUI Transition을 비교합니다.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.7))
                     }
@@ -73,6 +75,8 @@ struct TransitionPresetView: View {
                         presetTarget: presetSlideTarget,
                         color: .cyan
                     )
+
+                    transitionRow
                 }
                 .foregroundStyle(.white)
                 .padding(24)
@@ -92,6 +96,45 @@ struct TransitionPresetView: View {
         .onAppear {
             playTransitions()
         }
+    }
+
+    /// `if`로 View를 넣고 빼면 `.transition(.pulse(_:))`가 등장과 퇴장을 재생합니다.
+    private var transitionRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(".transition(.pulse(...))")
+                    .font(.headline.monospaced())
+
+                Spacer()
+
+                Button(isTransitionShown ? "빼기" : "넣기") {
+                    isTransitionShown.toggle()
+                }
+                .buttonStyle(.bordered)
+            }
+
+            HStack(spacing: 12) {
+                transitionCard(".fade", color: .blue, transition: .fade)
+                transitionCard(".scale", color: .purple, transition: .scale)
+                transitionCard(".slide", color: .cyan, transition: .slide)
+            }
+            .frame(height: 96)
+        }
+    }
+
+    private func transitionCard(_ label: String, color: Color, transition: AnimateTransition) -> some View {
+        ZStack {
+            if isTransitionShown {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(color.gradient)
+                    .overlay {
+                        Text(label)
+                            .font(.headline.monospaced())
+                    }
+                    .transition(.pulse(transition))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func comparisonRow(
