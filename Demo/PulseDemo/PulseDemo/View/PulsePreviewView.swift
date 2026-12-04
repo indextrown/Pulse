@@ -14,6 +14,9 @@ struct PulsePreviewView: View {
 
     @PulseTarget private var managedTarget
 
+    /// `.pulse(trigger:)`는 Target 선언 없이 이 값이 바뀔 때 다시 재생합니다.
+    @State private var replayCount = 0
+
     private let entrance = Motion(
         properties: [
             .opacity(from: 0, to: 1),
@@ -38,7 +41,7 @@ struct PulsePreviewView: View {
                         .font(.title2.bold())
                         .foregroundStyle(.white)
 
-                    Text("두 Target 선언 방식에 같은 Motion을 재생합니다.")
+                    Text("세 가지 선언 방식에 같은 Motion을 재생합니다.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.7))
                 }
@@ -54,6 +57,14 @@ struct PulsePreviewView: View {
                     target: managedTarget,
                     color: .purple
                 )
+
+                preview(title: ".pulse(trigger:) · Target 선언 없음") {
+                    card(color: .pink)
+                        .pulse(trigger: replayCount, playsOnAppear: true) {
+                            entrance
+                            settle
+                        }
+                }
             }
             .padding(28)
         }
@@ -65,6 +76,7 @@ struct PulsePreviewView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Replay") {
                     playPulse()
+                    replayCount += 1
                 }
             }
         }
@@ -78,23 +90,36 @@ struct PulsePreviewView: View {
         target: PulseTarget,
         color: Color
     ) -> some View {
+        preview(title: title) {
+            card(color: color)
+                .pulseTarget(target)
+        }
+    }
+
+    private func preview(
+        title: String,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.caption.monospaced())
                 .foregroundStyle(.white.opacity(0.7))
 
-            RoundedRectangle(cornerRadius: 24)
-                .fill(color.gradient)
-                .frame(width: 220, height: 112)
-                .overlay(alignment: .bottomLeading) {
-                    Text("hero-card")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .padding(18)
-                }
-                .pulseTarget(target)
+            content()
                 .frame(maxWidth: .infinity, minHeight: 150)
         }
+    }
+
+    private func card(color: Color) -> some View {
+        RoundedRectangle(cornerRadius: 24)
+            .fill(color.gradient)
+            .frame(width: 220, height: 112)
+            .overlay(alignment: .bottomLeading) {
+                Text("hero-card")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(18)
+            }
     }
 
     private func playPulse() {

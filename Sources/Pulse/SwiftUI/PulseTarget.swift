@@ -118,8 +118,13 @@ public struct PulseTarget: DynamicProperty {
     }
 
     /// Target이 지금 재생 중인지 반환합니다. 원점을 기다리는 동안에도 재생 중입니다.
+    ///
+    /// `body`에서 읽으면 마운트된 Target의 재생이 시작되거나 끝날 때 View를 다시 그립니다.
+    /// 재생이 끝난 뒤의 갱신은 다음 런루프에 일어납니다.
     public var isPlaying: Bool {
-        SwiftUITargetRegistry.shared.isPlaying(id)
+        // 관찰 등록용입니다. 값은 슬롯 상태에서 읽어 마운트 전에도 맞게 답합니다.
+        _ = storage.isFrameDriving
+        return SwiftUITargetRegistry.shared.isPlaying(id)
     }
 
     var resolvedStorage: SwiftUITargetStore {

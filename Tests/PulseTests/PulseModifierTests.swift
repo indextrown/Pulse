@@ -1,0 +1,165 @@
+import SwiftUI
+import Testing
+@testable import Pulse
+
+#if os(macOS)
+import AppKit
+
+/// `pulse(trigger:)` · `pulseOnAppear(_:)`가 View 하나에 Target을 만들어 연결하고 재생하는지 확인합니다.
+///
+/// modifier가 만든 Target은 밖에서 보이지 않으므로, 호스팅 전후에 마운트된 TargetID를 비교해 찾습니다.
+/// 테스트 호스트에는 화면 갱신이 없어 재생 시작 시점의 슬롯과 상태만 확인합니다.
+@MainActor
+struct PulseModifierTests {
+    private var registry: SwiftUITargetRegistry {
+        SwiftUITargetRegistry.shared
+    }
+
+    @Test("pulseOnAppear는 나타날 때 그 View의 Target에서 재생을 시작한다")
+    func pulseOnAppearPlaysWhenMounted() throws {
+        let before = registry.mountedTargetIDs
+        let host = host(OnAppearFixture())
+        host.layoutSubtreeIfNeeded()
+
+        let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
+        let playback = try #require(registry.coordinator.owner(of: target))
+        #expect(playback.state == .armed)
+        #expect(playback.required == [target])
+    }
+
+    @Test("pulse(trigger:)는 처음 나타날 때 재생하지 않고 trigger가 바뀌면 재생한다")
+    func pulseTriggerPlaysOnChange() throws {
+        let before = registry.mountedTargetIDs
+        let host = host(TriggerFixture(trigger: 0))
+        host.layoutSubtreeIfNeeded()
+
+        let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
+        #expect(registry.coordinator.owner(of: target) == nil)
+
+        host.rootView = AnyView(TriggerFixture(trigger: 1))
+        host.layoutSubtreeIfNeeded()
+
+        let playback = try #require(registry.coordinator.owner(of: target))
+        #expect(playback.state == .armed)
+    }
+
+    @Test("pulse(trigger:)는 trigger가 바뀔 때마다 새 재생이 슬롯을 가져간다")
+    func pulseTriggerReplaysWithNewPlayback() throws {
+        let before = registry.mountedTargetIDs
+        let host = host(TriggerFixture(trigger: 0))
+        host.layoutSubtreeIfNeeded()
+        let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
+
+        host.rootView = AnyView(TriggerFixture(trigger: 1))
+        host.layoutSubtreeIfNeeded()
+        let first = try #require(registry.coordinator.owner(of: target))
+
+        host.rootView = AnyView(TriggerFixture(trigger: 2))
+        host.layoutSubtreeIfNeeded()
+        let second = try #require(registry.coordinator.owner(of: target))
+
+        #expect(first !== second)
+        #expect(first.state == .cancelled)
+        #expect(second.state == .armed)
+    }
+
+    @Test("playsOnAppear를 켜면 나타날 때 재생하고 trigger가 바뀌면 다시 재생한다")
+    func pulseTriggerPlaysOnAppearAndChange() throws {
+        let before = registry.mountedTargetIDs
+        let host = host(TriggerFixture(trigger: 0, playsOnAppear: true))
+        host.layoutSubtreeIfNeeded()
+        let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
+        let first = try #require(registry.coordinator.owner(of: target))
+
+        host.rootView = AnyView(TriggerFixture(trigger: 1, playsOnAppear: true))
+        host.layoutSubtreeIfNeeded()
+        let second = try #require(registry.coordinator.owner(of: target))
+
+        #expect(first !== second)
+        #expect(second.state == .armed)
+    }
+
+    @Test("modifier가 만든 Target은 View가 다시 그려져도 같은 ID를 유지한다")
+    func modifierTargetKeepsIdentity() throws {
+        let before = registry.mountedTargetIDs
+        let host = host(TriggerFixture(trigger: 0))
+        host.layoutSubtreeIfNeeded()
+        let target = try #require(registry.mountedTargetIDs.subtracting(before).first)
+
+        host.rootView = AnyView(TriggerFixture(trigger: 0))
+        host.layoutSubtreeIfNeeded()
+
+        #expect(registry.mountedTargetIDs.subtracting(before) == [target])
+    }
+
+    @Test("body에서 읽은 isPlaying은 재생이 시작되면 View를 다시 그린다")
+    func isPlayingIsObserved() throws {
+        let recorder = PlayingRecorder()
+        let host = host(PlayingFixture(recorder: recorder))
+        host.layoutSubtreeIfNeeded()
+        let target = try #require(recorder.target)
+        #expect(recorder.values == [false])
+
+        Pulse(target: target) { fadeIn }.play()
+        host.layoutSubtreeIfNeeded()
+
+        #expect(recorder.values.last == true)
+    }
+
+    private func host(_ view: some View) -> NSHostingView<AnyView> {
+        let host = NSHostingView(rootView: AnyView(view))
+        host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+        return host
+    }
+}
+
+private let fadeIn = Motion(
+    properties: [.opacity(from: 0, to: 1)],
+    easing: .bezier(.out),
+    duration: 0.2
+)
+
+@MainActor
+private struct OnAppearFixture: View {
+    var body: some View {
+        Color.clear
+            .pulseOnAppear(.hidden) {
+                fadeIn
+            }
+    }
+}
+
+@MainActor
+private struct TriggerFixture: View {
+    let trigger: Int
+    var playsOnAppear = false
+
+    var body: some View {
+        Color.clear
+            .pulse(trigger: trigger, playsOnAppear: playsOnAppear) {
+                fadeIn
+            }
+    }
+}
+@MainActor
+private final class PlayingRecorder {
+    var target: PulseTarget?
+    var values: [Bool] = []
+}
+
+@MainActor
+private struct PlayingFixture: View {
+    let recorder: PlayingRecorder
+    @PulseTarget private var target
+
+    var body: some View {
+        let isPlaying = target.isPlaying
+        recorder.values.append(isPlaying)
+        return Color.clear
+            .pulseTarget(target)
+            .onAppear {
+                recorder.target = target
+            }
+    }
+}
+#endif
