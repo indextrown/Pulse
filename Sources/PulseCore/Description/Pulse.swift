@@ -31,6 +31,13 @@ public enum MotionBuilder {
         expression.motions
     }
 
+    /// AnimateEffect를 선언된 Motion 목록으로 변환합니다.
+    public static func buildExpression(
+        _ expression: AnimateEffect
+    ) -> [Motion] {
+        expression.motions
+    }
+
     /// Builder에 선언한 Motion과 Preset을 하나의 Motion 배열로 합칩니다.
     public static func buildBlock(_ components: [Motion]...) -> [Motion] {
         components.flatMap { $0 }

@@ -138,6 +138,8 @@ private extension Motion {
                 return .translateX(from: current, to: to)
             case .translateY(_, let to):
                 return .translateY(from: current, to: to)
+            case .rotation(_, let to):
+                return .rotation(from: current, to: to)
             }
         }
         return Motion(properties: properties, easing: easing, duration: duration, delay: delay)
