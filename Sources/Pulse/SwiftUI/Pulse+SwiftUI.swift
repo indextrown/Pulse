@@ -9,6 +9,7 @@ public extension Pulse {
     ///   - direction: 재생 방향입니다. 기본값은 `.normal`입니다.
     ///   - interruption: Target이 재생 중일 때 새 요청을 다루는 방식입니다. 기본값은 `.replace`입니다.
     ///   - motions: 선언 순서대로 재생할 Motion 목록입니다.
+    ///   - haptics: Motion 사이에서 울릴 Haptic입니다. 기본값은 없음입니다.
     @MainActor
     init(
         target: PulseTarget,
