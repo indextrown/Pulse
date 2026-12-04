@@ -33,10 +33,10 @@
         },
         {
           "id": "archive",
-          "kind": "mod",
+          "kind": "del",
           "name": "runtime-v2 문서 11개",
           "lines": [
-            "docs/archive/runtime-v2/로 이동(Q9) · wbs 05 · 09 링크 경로"
+            "- docs/archive/runtime-v2/로 옮긴 뒤(Q9) 머지 후 삭제"
           ]
         }
       ]
@@ -101,6 +101,14 @@
           "lines": [
             "- SpikePlan · SpikeSegment · SpikePlayback · SpikeOriginRule",
             "- SpikeEasing · CubicBezier 복제 · SpikeTargetModifier · os 로그"
+          ]
+        },
+        {
+          "id": "benchmark",
+          "kind": "del",
+          "name": "PulseRuntimeBaseline",
+          "lines": [
+            "- Benchmarks/ 실행 타깃 · makeSchedule() 시간 측정"
           ]
         }
       ]

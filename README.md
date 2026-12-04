@@ -4,7 +4,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직입니다. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지합니다.
 
-> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, `AnimateTransition` Preset, SwiftUI 순차 재생과 Timeline 재생 API를 제공합니다.
+> Pulse는 현재 개발 중입니다. 지금은 이징 토큰, `Motion` 설명 모델, `AnimateTransition` Preset, SwiftUI 순차 재생과 Timeline 재생 API, 재생 핸들 `PulsePlayback`을 제공합니다.
 
 Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있습니다.
 
@@ -47,6 +47,8 @@ dependencies: [
     ]
 )
 ```
+
+`import Pulse` 한 줄이면 됩니다. Pulse는 내부에서 플랫폼 독립 코어 모듈 `PulseCore`(이징 · Motion · 시간표 · 재생 상태)와 SwiftUI 연결 코드로 나뉘어 있고, `Pulse`가 `PulseCore`를 함께 내보냅니다.
 
 ## 첫 애니메이션 만들기
 
@@ -414,7 +416,7 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있습니다. 같은 ID로 연
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
 | Timeline SwiftUI 재생과 Target별 취소 | 지원 |
 | 재생 핸들 `PulsePlayback`(pause, resume, seek, progress, cancel) | 지원 |
-| `AnimateEffect`, 핵틱 | 예정 |
+| `AnimateEffect`, 햅틱 | 예정 |
 
 ## 테스트 실행하기
 
@@ -423,3 +425,16 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있습니다. 같은 ID로 연
 ```bash
 swift test
 ```
+
+`PulseCore`가 UI 프레임워크를 가져오지 않는지, `Sources/`에 지운 최초 진입 우회 코드(`CADisplayLink`, `Task.sleep` 등)가 다시 들어오지 않았는지는 스크립트로 확인합니다.
+
+```bash
+sh Scripts/check-core-imports.sh
+```
+
+## 관련 문서
+
+- [Core Philosophy](docs/pulse-motion-system-core-philosophy.md): Pulse의 핵심 개념과 설계 원칙입니다.
+- [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md): 재생 시작 시각을 정하는 원점 규칙과 알려진 한계입니다.
+- [Core v3 다시 짓기 테크 스펙](docs/01_core-v3-rebuild/tech-spec.md): 지금 재생 코어의 요구사항, 결정, 검증 기록입니다.
+- [SpikeTools](Demo/PulseDemo/SpikeTools/README.md): 데모 Spike 화면을 녹화해 프레임마다 읽는 방법입니다.
