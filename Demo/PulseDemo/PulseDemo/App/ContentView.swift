@@ -152,7 +152,7 @@ private enum DemoDestination: Hashable {
         case .pulsePreview: "Target을 선언하는 세 가지 방법으로 같은 Pulse를 재생합니다."
         case .targetInitialState: "보이는 Target과 숨겨진 Target의 시작 차이를 비교합니다."
         case .transitionPreset: "직접 작성한 Motion과 Preset, SwiftUI Transition을 비교합니다."
-        case .motionFeatures: "Effect, 등장 · 퇴장, 재생 정책, Haptic, 동작 줄이기를 확인합니다."
+        case .motionFeatures: "Effect, 등장 · 퇴장, 재생 정책, Haptic, Variable, Pulse Spec을 확인합니다."
         case .timelinePreview: "여러 Pulse의 순차·동시·간격 재생을 확인합니다."
         case .parallelTimelinePreview: "같은 화면을 Parallel과 Delay로 겹쳐 재생합니다."
         case .successTimeline: "성공 화면의 요소가 단계적으로 나타나는 흐름을 확인합니다."

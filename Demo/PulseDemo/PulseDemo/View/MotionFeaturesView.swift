@@ -6,17 +6,20 @@
 import SwiftUI
 import Pulse
 
-/// AnimateEffect와 Haptic, SwiftUI Transition과 퇴장 Motion, 재생 정책, 동작 줄이기를 한 화면에서 확인합니다.
+/// AnimateEffect와 Haptic, SwiftUI Transition과 퇴장 Motion, 재생 정책, Variable, Pulse Spec, 동작 줄이기를 한 화면에서 확인합니다.
 @MainActor
 struct MotionFeaturesView: View {
     @PulseTarget private var effectTarget
     @PulseTarget(.hidden) private var exitTarget
     @PulseTarget private var policyTarget
+    @PulseTarget private var variableTarget
 
     @State private var isTransitionCardShown = true
     @State private var isCardShown = true
     @State private var floatPlayback: PulsePlayback?
     @State private var reducesMotion = false
+    @State private var selectedScale = 1.3
+    @State private var specTarget = PulseTarget(id: "spec-card")
 
     var body: some View {
         PreviewCanvas {
@@ -25,6 +28,8 @@ struct MotionFeaturesView: View {
                     effectSection
                     exitSection
                     policySection
+                    variableSection
+                    specSection
                     Toggle("동작 줄이기 강제(.always)", isOn: $reducesMotion)
                         .foregroundStyle(.white)
                 }
@@ -147,6 +152,59 @@ struct MotionFeaturesView: View {
                     }
                     .play()
                 }
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    // MARK: - Variable
+
+    private var variableSection: some View {
+        section("Variable") {
+            card("scale ×\(selectedScale.formatted(.number.precision(.fractionLength(1))))", color: .purple)
+                .pulseTarget(variableTarget)
+
+            HStack {
+                Slider(value: $selectedScale, in: 1.1...1.6, step: 0.1)
+
+                Button("재생") {
+                    Pulse(target: variableTarget) {
+                        Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .bezier(.out), duration: 0.15)
+                        Motion(properties: [.scale(from: .variable("selectedScale"), to: 1)], easing: .spring(.medium))
+                    }
+                    .play(variables: ["selectedScale": selectedScale])
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    // MARK: - Pulse Spec
+
+    /// 디자인 도구나 서버가 보낸 JSON이라고 가정한 Pulse Spec입니다.
+    private static let specJSON = """
+    {
+      "schemaVersion": 1,
+      "type": "pulse",
+      "target": "spec-card",
+      "motions": [
+        { "easing": "bezier.out", "duration": 0.2, "properties": { "rotation": { "from": 0, "to": -8 }, "scale": { "from": 1, "to": 1.1 } } },
+        { "easing": "spring.large", "properties": { "rotation": { "from": -8, "to": 0 }, "scale": { "from": 1.1, "to": 1 } } }
+      ],
+      "haptics": [{ "haptic": "success", "afterMotionCount": 1 }]
+    }
+    """
+
+    private var specSection: some View {
+        section("Pulse Spec") {
+            card("spec-card", color: .green)
+                .pulseTarget(specTarget)
+
+            Button("JSON 읽어 재생") {
+                guard case .pulse(let pulse) = try? PulseSpec(json: Data(Self.specJSON.utf8)) else {
+                    return
+                }
+                pulse.play()
             }
             .buttonStyle(.bordered)
         }
