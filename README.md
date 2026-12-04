@@ -166,7 +166,66 @@ RoundedRectangle(cornerRadius: 16)
 
 `PulseTarget`은 View가 아니에요. Pulse와 실제 View를 연결하는 상태 핸들이에요. `pulseTarget(_:)` modifier는 재생 중에 화면이 갱신될 때마다 Pulse 시간표에서 값을 계산해 View의 투명도, 크기, 위치에 적용해요. 재생 중이 아니면 마지막으로 그린 값을 유지해요.
 
-기본 사용법은 `@PulseTarget`이에요. Pulse가 Target의 SwiftUI 생명주기를 관리해요.
+Motion을 재생할 View는 네 가지 방법으로 정해요. View 하나에 Motion을 붙이면 Target을 선언하지 않아도 되고, 여러 View를 한 Timeline으로 묶거나 버튼에서 직접 `play()`하려면 Target을 선언해요.
+
+| 방법 | 선언 | 이럴 때 써요 |
+| --- | --- | --- |
+| [`.pulse(trigger:)` · `.pulseOnAppear`](#target-선언-없이-modifier로-재생하기) | 없음 | View 하나에 Motion을 붙이고 값이 바뀌거나 나타날 때 재생해요 |
+| [`@PulseTarget`](#pulsetarget-프로퍼티-래퍼로-선언하기) | 프로퍼티 래퍼 | 여러 View를 Timeline으로 묶거나 재생 핸들이 필요해요 |
+| [`@State` + `PulseTarget()`](#state에-pulsetarget-보관하기) | 프로퍼티 래퍼 없이 `@State`에 보관 | Target 생명주기를 코드에 드러내고 싶어요 |
+| [`TargetID`](#이름으로-연결하기-targetid) | 문자열 식별자 | 같은 이름의 View를 다른 곳에서 재생해요 |
+
+### Target 선언 없이 modifier로 재생하기
+
+SwiftUI의 `keyframeAnimator(initialValue:trigger:)`처럼 View에 Motion을 바로 붙여요. `pulse(trigger:)`는 `trigger` 값이 바뀔 때마다 그 View에서 Motion을 처음부터 재생해요. 처음 나타날 때는 재생하지 않아요.
+
+```swift
+struct LikeButton: View {
+    @State private var likeCount = 0
+
+    var body: some View {
+        Button("좋아요 \(likeCount)") {
+            likeCount += 1
+        }
+        .pulse(trigger: likeCount) {
+            Motion(
+                properties: [.scale(from: 0.9, to: 1)],
+                easing: .spring(.medium)
+            )
+        }
+    }
+}
+```
+
+View가 나타날 때 재생하려면 `pulseOnAppear(_:motions:)`를 써요. 화면 진입 Motion은 `.hidden`을 넘겨 첫 재생 전까지 투명하게 그려요.
+
+```swift
+CardView()
+    .pulseOnAppear(.hidden) {
+        AnimateTransition.slide
+    }
+```
+
+나타날 때 재생하고 버튼으로 다시 재생하려면 `pulse(trigger:)`에 `playsOnAppear: true`를 넘겨요. 같은 View에 `pulseOnAppear`와 `pulse(trigger:)`를 함께 붙이면 Target이 둘이 되어 값이 겹쳐 그려져요.
+
+```swift
+@State private var replayCount = 0
+
+CardView()
+    .pulse(.hidden, trigger: replayCount, playsOnAppear: true) {
+        AnimateTransition.slide
+    }
+
+Button("Replay") {
+    replayCount += 1
+}
+```
+
+두 modifier는 내부에서 `PulseTarget`을 하나 만들어 연결해요. 그래서 이 View를 다른 View와 한 Timeline으로 묶거나 `PulsePlayback`으로 멈출 수는 없어요. 그럴 때는 아래처럼 Target을 선언해요.
+
+### `@PulseTarget` 프로퍼티 래퍼로 선언하기
+
+Target을 선언하는 기본 방법이에요. Pulse가 Target의 SwiftUI 생명주기를 관리해요. View에는 `.pulseTarget(_:)`으로 연결하고, 재생은 `Pulse(target:)`이나 `Timeline`의 `play()`로 시작해요.
 
 ```swift
 struct HeroCardExample: View {
@@ -210,13 +269,15 @@ private var heroCardTarget
 `@PulseTarget`은 이미 보이는 View의 상태 변화에, `@PulseTarget(.hidden)`은 화면 진입과
 등장 Motion에 사용해요.
 
-Target 생명주기를 코드에 직접 드러내고 싶다면 `@State`로 같은 핸들을 보관할 수 있어요.
+### `@State`에 `PulseTarget` 보관하기
+
+프로퍼티 래퍼 대신 `@State`로 같은 핸들을 보관해도 돼요. Target 생명주기를 코드에 직접 드러내고 싶을 때 써요. `PulseTarget(.hidden)`처럼 시작 상태도 같은 방법으로 넘겨요.
 
 ```swift
 @State private var heroCardTarget = PulseTarget()
 ```
 
-선언 이후의 코드는 같아요.
+선언 이후의 코드는 `@PulseTarget`과 같아요.
 
 ```swift
 HeroCard()
@@ -231,7 +292,14 @@ Button("Replay") {
 }
 ```
 
-자동 식별자 대신 안정적인 이름이 필요하면 문자열을 전달하세요. Pulse가 문자열을 `TargetID`로 바꿔요.
+### 이름으로 연결하기: `TargetID`
+
+자동 식별자 대신 안정적인 이름이 필요하면 문자열을 전달하세요. Pulse가 문자열을 `TargetID`로 바꿔요. 두 선언 방식 모두 쓸 수 있어요.
+
+```swift
+@PulseTarget(id: "hero-card")
+private var heroCardTarget
+```
 
 ```swift
 @State private var heroCardTarget = PulseTarget(
@@ -239,12 +307,32 @@ Button("Replay") {
 )
 ```
 
+같은 이름으로 연결된 View는 `Pulse(target: TargetID("hero-card")) { ... }.play()`로도 재생할 수 있어요. 자세한 내용은 [`Pulse`의 재생 시간 해석하기](#pulse의-재생-시간-해석하기)에 있어요.
+
+### 다시 재생하기와 멈추기
+
+같은 Target에 다시 `play()`하면 새 재생이 그 Target을 가져가고 첫 Motion의 시작값부터 실행해요. 이전 재생은 다음 프레임부터 그 Target을 그리지 않아요. 재생을 멈추려면 `heroCardTarget.cancel()`을 호출하세요. 그 Target만 재생에서 빠지고 마지막으로 그린 값을 유지해요.
+
+재생 중인지는 `heroCardTarget.isPlaying`으로 확인할 수 있어요. `body`에서 읽으면 마운트된 Target의 재생이 시작되거나 끝날 때 View를 다시 그려요. 재생이 끝난 뒤의 갱신은 다음 런루프에 일어나요.
+
 ```swift
-@PulseTarget(id: "hero-card")
-private var heroCardTarget
+Button("Replay") {
+    Pulse(target: heroCardTarget) { entrance }.play()
+}
+.disabled(heroCardTarget.isPlaying)
 ```
 
-같은 Target에 다시 `play()`하면 새 재생이 그 Target을 가져가고 첫 Motion의 시작값부터 실행해요. 이전 재생은 다음 프레임부터 그 Target을 그리지 않아요. 재생을 멈추려면 `heroCardTarget.cancel()`을 호출하세요. 그 Target만 재생에서 빠지고 마지막으로 그린 값을 유지해요. 재생 중인지는 `heroCardTarget.isPlaying`으로 확인할 수 있어요.
+### SwiftUI 상태에 맞춰 재생하기
+
+재생은 SwiftUI가 이미 주는 신호에 연결해요. 직접 시간을 기다리는 코드(`Task.sleep`, `DispatchQueue.main.asyncAfter`)는 필요하지 않아요. Pulse가 화면에 그려진 프레임을 기준으로 재생 시작 시각을 정해요.
+
+| 언제 | 어떻게 |
+| --- | --- |
+| View 하나가 나타날 때 | `.pulseOnAppear(.hidden) { ... }` |
+| 값이 바뀔 때 View 하나를 | `.pulse(trigger: value) { ... }` |
+| 화면이 나타날 때 여러 View를 | 화면의 `.onAppear { Timeline { ... }.play() }` |
+| 값이 바뀔 때 여러 View를 | `.onChange(of: value) { Timeline { ... }.play() }` |
+| 버튼을 누를 때 | 버튼 action에서 `Pulse(...).play()` 또는 `Timeline { ... }.play()` |
 
 ## 재생 핸들 `PulsePlayback` 다루기
 
@@ -392,7 +480,7 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결
 - 모든 이징 토큰을 한눈에 보여주는 카탈로그
 - 같은 왕복 움직임에 Bezier 토큰을 적용한 예제
 - 같은 상태 변화에 Spring 토큰을 적용한 예제
-- `@State + PulseTarget()`과 `@PulseTarget`에 같은 Pulse를 재생하는 예제
+- `@State + PulseTarget()`, `@PulseTarget`, Target 선언 없는 `.pulse(trigger:)`에 같은 Pulse를 재생하는 예제
 - `@PulseTarget`과 `@PulseTarget(.hidden)`의 시작 상태를 비교하는 예제
 - 직접 작성한 Motion과 `AnimateTransition` Preset을 비교하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
@@ -412,6 +500,7 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결
 | SwiftUI `Motion` 순차 재생과 취소 | 지원 |
 | `@PulseTarget`의 표시·숨김 시작 상태와 명시적 Target 선언 | 지원 |
 | Motion Builder와 직접 `play()` | 지원 |
+| Target 선언 없는 `.pulse(trigger:)` · `.pulseOnAppear` | 지원 |
 | `AnimateTransition.fade`, `.scale`, `.slide` | 지원 |
 | Timeline Serial, Parallel, Stagger 시간표 | 지원 |
 | Timeline SwiftUI 재생과 Target별 취소 | 지원 |
