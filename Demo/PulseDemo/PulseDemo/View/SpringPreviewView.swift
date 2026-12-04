@@ -9,8 +9,7 @@ import SwiftUI
 import Pulse
 
 struct SpringPreviewView: View {
-    @State private var replayID = 0
-    @State private var isAtEnd = false
+    @State private var replayCount = 0
 
     private let springs: [Easing.Spring] = [
         .slow,
@@ -29,7 +28,7 @@ struct SpringPreviewView: View {
                         name: "spring.\(spring.rawValue)",
                         easing: .spring(spring),
                         duration: nil,
-                        isAtEnd: isAtEnd,
+                        replayCount: replayCount,
                         labelColor: .cyan,
                         travelDistance: 160
                     )
@@ -43,38 +42,9 @@ struct SpringPreviewView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Replay") {
-                    replayID += 1
+                    replayCount += 1
                 }
             }
-        }
-        .onAppear {
-            replayID += 1
-        }
-        .task(id: replayID) {
-            resetAnimationState()
-
-            try? await Task.sleep(for: .milliseconds(100))
-
-            for _ in 0..<2 {
-                guard !Task.isCancelled else { return }
-                isAtEnd = true
-
-                try? await Task.sleep(for: .seconds(1))
-
-                guard !Task.isCancelled else { return }
-                isAtEnd = false
-
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
-    }
-
-    private func resetAnimationState() {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            isAtEnd = false
         }
     }
 }

@@ -9,6 +9,7 @@ public extension Pulse {
     ///   - direction: 재생 방향입니다. 기본값은 `.normal`입니다.
     ///   - interruption: Target이 재생 중일 때 새 요청을 다루는 방식입니다. 기본값은 `.replace`입니다.
     ///   - motions: 선언 순서대로 재생할 Motion 목록입니다.
+    ///   - haptics: Motion 사이에서 울릴 Haptic입니다. 기본값은 없음입니다.
     @MainActor
     init(
         target: PulseTarget,
@@ -83,5 +84,21 @@ public extension Pulse {
     @discardableResult
     func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {
         play().onCompletion(completion)
+    }
+
+    /// Variable 값을 넘겨 Pulse를 재생합니다. `resolving(variables).play()`와 같습니다.
+    ///
+    /// ```swift
+    /// Pulse(target: badgeTarget) {
+    ///     Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+    /// }
+    /// .play(variables: ["selectedScale": isLarge ? 1.3 : 1.1])
+    /// ```
+    ///
+    /// 값을 넘기지 않은 Variable이 남으면 디버그 환경에서 개발 오류로 보고하고 이미 취소된 재생을 돌려줍니다.
+    @MainActor
+    @discardableResult
+    func play(variables: [String: Double]) -> PulsePlayback {
+        resolving(variables).play()
     }
 }

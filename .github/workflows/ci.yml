@@ -44,3 +44,19 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build -quiet
+
+  docs:
+    name: DocC build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Build documentation
+        run: |
+          xcodebuild docbuild \
+            -scheme Pulse \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath .build/docc \
+            -quiet

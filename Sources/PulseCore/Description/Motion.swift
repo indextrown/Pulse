@@ -55,12 +55,71 @@ public struct Motion: Sendable, Hashable {
             delay: delay
         )
     }
+
+    /// Property에 쓴 Variable 이름입니다.
+    public var variableNames: Set<String> {
+        properties.reduce(into: []) { $0.formUnion($1.variableNames) }
+    }
+
+    /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 Motion입니다. 없는 이름은 그대로 둡니다.
+    public func resolving(_ variables: [String: Double]) -> Motion {
+        Motion(
+            properties: properties.map { $0.resolving(variables) },
+            easing: easing,
+            duration: duration,
+            delay: delay
+        )
+    }
 }
 
-/// Motion이 바꾸는 UI 값의 시작점과 끝점입니다.
-public enum MotionProperty: Sendable, Hashable {
-    /// MotionProperty가 변경하는 값의 종류입니다.
-    public enum Kind: Sendable, Hashable {
+/// Motion Property의 시작값이나 끝값입니다.
+///
+/// 숫자(`constant`)이거나, 재생할 때 실제 숫자로 바꾸는 Variable 이름(`variable`)입니다.
+/// Variable은 화면 크기, 사용자 입력, 디자인 도구에서 조정한 값처럼 선언할 때 모르는 값을
+/// Motion에 넣는 통로입니다.
+///
+/// ```swift
+/// Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+/// ```
+public enum MotionValue: Sendable, Hashable {
+    /// 정해진 숫자입니다.
+    case constant(Double)
+
+    /// 재생할 때 `resolving(_:)`이나 `play(variables:)`로 넘긴 값으로 바뀌는 이름입니다.
+    case variable(String)
+
+    /// 숫자면 그 값이고, Variable이면 `nil`입니다.
+    public var constantValue: Double? {
+        guard case .constant(let value) = self else {
+            return nil
+        }
+        return value
+    }
+
+    /// Variable이면 그 이름이고, 숫자면 `nil`입니다.
+    public var variableName: String? {
+        guard case .variable(let name) = self else {
+            return nil
+        }
+        return name
+    }
+
+    /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 값입니다. 없는 이름은 그대로 둡니다.
+    public func resolving(_ variables: [String: Double]) -> MotionValue {
+        guard case .variable(let name) = self, let value = variables[name] else {
+            return self
+        }
+        return .constant(value)
+    }
+}
+
+/// Motion이 바꾸는 UI 값 하나의 종류와 시작값 · 끝값입니다.
+///
+/// `.opacity(from: 0, to: 1)`처럼 종류 이름의 정적 함수로 만듭니다. 시작값이나 끝값에
+/// `.variable("이름")`을 쓰면 재생할 때 값을 정합니다.
+public struct MotionProperty: Sendable, Hashable {
+    /// MotionProperty가 변경하는 값의 종류입니다. `rawValue`는 Pulse Spec의 키입니다.
+    public enum Kind: String, CaseIterable, Sendable, Hashable {
         /// 투명도 값입니다.
         case opacity
 
@@ -73,55 +132,149 @@ public enum MotionProperty: Sendable, Hashable {
         /// 세로 위치 이동값입니다.
         case translateY
 
-        /// 회전 각도(도)입니다.
+        /// 회전 각도(도)입니다. 양수는 시계 방향입니다.
         case rotation
     }
 
-    /// 투명도를 `from`에서 `to`로 바꿉니다.
-    case opacity(from: Double, to: Double)
+    /// 바꾸는 값의 종류입니다.
+    public let kind: Kind
 
-    /// 배율을 `from`에서 `to`로 바꿉니다.
-    case scale(from: Double, to: Double)
+    /// 시작값입니다.
+    public let from: MotionValue
 
-    /// 가로 위치를 `from`에서 `to`로 이동합니다.
-    case translateX(from: Double, to: Double)
+    /// 끝값입니다.
+    public let to: MotionValue
 
-    /// 세로 위치를 `from`에서 `to`로 이동합니다.
-    case translateY(from: Double, to: Double)
-
-    /// 회전 각도를 `from`도에서 `to`도로 바꿉니다. 양수는 시계 방향입니다.
-    case rotation(from: Double, to: Double)
+    /// 종류와 시작값 · 끝값으로 Property를 만듭니다.
+    public init(_ kind: Kind, from: MotionValue, to: MotionValue) {
+        self.kind = kind
+        self.from = from
+        self.to = to
+    }
 
     /// 시작값과 끝값을 바꾼 Property입니다.
     public var reversed: MotionProperty {
-        switch self {
-        case .opacity(let from, let to):
-            .opacity(from: to, to: from)
-        case .scale(let from, let to):
-            .scale(from: to, to: from)
-        case .translateX(let from, let to):
-            .translateX(from: to, to: from)
-        case .translateY(let from, let to):
-            .translateY(from: to, to: from)
-        case .rotation(let from, let to):
-            .rotation(from: to, to: from)
-        }
+        MotionProperty(kind, from: to, to: from)
     }
 
-    /// MotionProperty가 변경하는 값의 종류입니다.
-    public var kind: Kind {
-        switch self {
-        case .opacity:
-            .opacity
-        case .scale:
-            .scale
-        case .translateX:
-            .translateX
-        case .translateY:
-            .translateY
-        case .rotation:
-            .rotation
-        }
+    /// 시작값과 끝값에 쓴 Variable 이름입니다.
+    public var variableNames: Set<String> {
+        Set([from.variableName, to.variableName].compactMap { $0 })
+    }
+
+    /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 Property입니다.
+    public func resolving(_ variables: [String: Double]) -> MotionProperty {
+        MotionProperty(kind, from: from.resolving(variables), to: to.resolving(variables))
+    }
+
+    /// 숫자로 정해진 시작값입니다. Validator를 통과한 Property에서만 씁니다.
+    var fromValue: Double {
+        from.constantValue ?? .nan
+    }
+
+    /// 숫자로 정해진 끝값입니다. Validator를 통과한 Property에서만 씁니다.
+    var toValue: Double {
+        to.constantValue ?? .nan
+    }
+
+    /// 투명도를 `from`에서 `to`로 바꿉니다.
+    public static func opacity(from: Double, to: Double) -> MotionProperty {
+        MotionProperty(.opacity, from: .constant(from), to: .constant(to))
+    }
+
+    /// 투명도를 `from`에서 `to`로 바꿉니다. 값 하나 이상이 Variable입니다.
+    public static func opacity(from: MotionValue, to: MotionValue) -> MotionProperty {
+        MotionProperty(.opacity, from: from, to: to)
+    }
+
+    /// 투명도를 `from`에서 Variable `to`로 바꿉니다.
+    public static func opacity(from: Double, to: MotionValue) -> MotionProperty {
+        MotionProperty(.opacity, from: .constant(from), to: to)
+    }
+
+    /// 투명도를 Variable `from`에서 `to`로 바꿉니다.
+    public static func opacity(from: MotionValue, to: Double) -> MotionProperty {
+        MotionProperty(.opacity, from: from, to: .constant(to))
+    }
+
+    /// 배율을 `from`에서 `to`로 바꿉니다.
+    public static func scale(from: Double, to: Double) -> MotionProperty {
+        MotionProperty(.scale, from: .constant(from), to: .constant(to))
+    }
+
+    /// 배율을 `from`에서 `to`로 바꿉니다. 값 하나 이상이 Variable입니다.
+    public static func scale(from: MotionValue, to: MotionValue) -> MotionProperty {
+        MotionProperty(.scale, from: from, to: to)
+    }
+
+    /// 배율을 `from`에서 Variable `to`로 바꿉니다.
+    public static func scale(from: Double, to: MotionValue) -> MotionProperty {
+        MotionProperty(.scale, from: .constant(from), to: to)
+    }
+
+    /// 배율을 Variable `from`에서 `to`로 바꿉니다.
+    public static func scale(from: MotionValue, to: Double) -> MotionProperty {
+        MotionProperty(.scale, from: from, to: .constant(to))
+    }
+
+    /// 가로 위치를 `from`에서 `to`로 바꿉니다.
+    public static func translateX(from: Double, to: Double) -> MotionProperty {
+        MotionProperty(.translateX, from: .constant(from), to: .constant(to))
+    }
+
+    /// 가로 위치를 `from`에서 `to`로 바꿉니다. 값 하나 이상이 Variable입니다.
+    public static func translateX(from: MotionValue, to: MotionValue) -> MotionProperty {
+        MotionProperty(.translateX, from: from, to: to)
+    }
+
+    /// 가로 위치를 `from`에서 Variable `to`로 바꿉니다.
+    public static func translateX(from: Double, to: MotionValue) -> MotionProperty {
+        MotionProperty(.translateX, from: .constant(from), to: to)
+    }
+
+    /// 가로 위치를 Variable `from`에서 `to`로 바꿉니다.
+    public static func translateX(from: MotionValue, to: Double) -> MotionProperty {
+        MotionProperty(.translateX, from: from, to: .constant(to))
+    }
+
+    /// 세로 위치를 `from`에서 `to`로 바꿉니다.
+    public static func translateY(from: Double, to: Double) -> MotionProperty {
+        MotionProperty(.translateY, from: .constant(from), to: .constant(to))
+    }
+
+    /// 세로 위치를 `from`에서 `to`로 바꿉니다. 값 하나 이상이 Variable입니다.
+    public static func translateY(from: MotionValue, to: MotionValue) -> MotionProperty {
+        MotionProperty(.translateY, from: from, to: to)
+    }
+
+    /// 세로 위치를 `from`에서 Variable `to`로 바꿉니다.
+    public static func translateY(from: Double, to: MotionValue) -> MotionProperty {
+        MotionProperty(.translateY, from: .constant(from), to: to)
+    }
+
+    /// 세로 위치를 Variable `from`에서 `to`로 바꿉니다.
+    public static func translateY(from: MotionValue, to: Double) -> MotionProperty {
+        MotionProperty(.translateY, from: from, to: .constant(to))
+    }
+
+    /// 회전 각도(도)를 `from`에서 `to`로 바꿉니다.
+    public static func rotation(from: Double, to: Double) -> MotionProperty {
+        MotionProperty(.rotation, from: .constant(from), to: .constant(to))
+    }
+
+    /// 회전 각도(도)를 `from`에서 `to`로 바꿉니다. 값 하나 이상이 Variable입니다.
+    public static func rotation(from: MotionValue, to: MotionValue) -> MotionProperty {
+        MotionProperty(.rotation, from: from, to: to)
+    }
+
+    /// 회전 각도(도)를 `from`에서 Variable `to`로 바꿉니다.
+    public static func rotation(from: Double, to: MotionValue) -> MotionProperty {
+        MotionProperty(.rotation, from: .constant(from), to: to)
+    }
+
+    /// 회전 각도(도)를 Variable `from`에서 `to`로 바꿉니다.
+    public static func rotation(from: MotionValue, to: Double) -> MotionProperty {
+        MotionProperty(.rotation, from: from, to: .constant(to))
     }
 }
 
@@ -161,14 +314,14 @@ public struct MotionValues: Sendable, Hashable {
     }
 
     /// Motion에 선언한 각 Property의 시작값을 적용합니다.
-    public mutating func applyStartValues(of motion: Motion) {
+    mutating func applyStartValues(of motion: Motion) {
         for property in motion.properties {
             applyStartValue(of: property)
         }
     }
 
     /// Motion에 선언한 각 Property의 끝값을 적용합니다.
-    public mutating func applyEndValues(of motion: Motion) {
+    mutating func applyEndValues(of motion: Motion) {
         for property in motion.properties {
             applyEndValue(of: property)
         }
@@ -181,18 +334,7 @@ public struct MotionValues: Sendable, Hashable {
     func interpolating(_ motion: Motion, progress: Double) -> MotionValues {
         var values = self
         for property in motion.properties {
-            switch property {
-            case .opacity(let from, let to):
-                values.opacity = Self.lerp(from, to, progress)
-            case .scale(let from, let to):
-                values.scale = Self.lerp(from, to, progress)
-            case .translateX(let from, let to):
-                values.translateX = Self.lerp(from, to, progress)
-            case .translateY(let from, let to):
-                values.translateY = Self.lerp(from, to, progress)
-            case .rotation(let from, let to):
-                values.rotation = Self.lerp(from, to, progress)
-            }
+            values.set(property.kind, Self.lerp(property.fromValue, property.toValue, progress))
         }
         return values
     }
@@ -228,32 +370,25 @@ public struct MotionValues: Sendable, Hashable {
     }
 
     private mutating func applyStartValue(of property: MotionProperty) {
-        switch property {
-        case .opacity(let from, _):
-            opacity = from
-        case .scale(let from, _):
-            scale = from
-        case .translateX(let from, _):
-            translateX = from
-        case .translateY(let from, _):
-            translateY = from
-        case .rotation(let from, _):
-            rotation = from
-        }
+        set(property.kind, property.fromValue)
     }
 
     private mutating func applyEndValue(of property: MotionProperty) {
-        switch property {
-        case .opacity(_, let to):
-            opacity = to
-        case .scale(_, let to):
-            scale = to
-        case .translateX(_, let to):
-            translateX = to
-        case .translateY(_, let to):
-            translateY = to
-        case .rotation(_, let to):
-            rotation = to
+        set(property.kind, property.toValue)
+    }
+
+    private mutating func set(_ kind: MotionProperty.Kind, _ value: Double) {
+        switch kind {
+        case .opacity:
+            opacity = value
+        case .scale:
+            scale = value
+        case .translateX:
+            translateX = value
+        case .translateY:
+            translateY = value
+        case .rotation:
+            rotation = value
         }
     }
 }

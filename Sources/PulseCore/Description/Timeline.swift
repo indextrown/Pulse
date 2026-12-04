@@ -93,4 +93,45 @@ public struct Timeline: Sendable, Hashable {
     ) {
         self.nodes = content()
     }
+
+    /// 최상위 요소 목록으로 Timeline을 만듭니다. Pulse Spec처럼 데이터에서 만들 때 씁니다.
+    public init(nodes: [TimelineNode]) {
+        self.nodes = nodes
+    }
+
+    /// 모든 Pulse의 Motion에 쓴 Variable 이름입니다.
+    public var variableNames: Set<String> {
+        nodes.reduce(into: []) { $0.formUnion($1.variableNames) }
+    }
+
+    /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 Timeline입니다. 없는 이름은 그대로 둡니다.
+    public func resolving(_ variables: [String: Double]) -> Timeline {
+        Timeline(nodes: nodes.map { $0.resolving(variables) })
+    }
+}
+
+public extension TimelineNode {
+    /// 이 요소 안의 모든 Pulse가 쓴 Variable 이름입니다.
+    var variableNames: Set<String> {
+        switch self {
+        case .pulse(let pulse):
+            pulse.variableNames
+        case .serial(let nodes), .parallel(let nodes), .stagger(_, let nodes):
+            nodes.reduce(into: []) { $0.formUnion($1.variableNames) }
+        }
+    }
+
+    /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 요소입니다.
+    func resolving(_ variables: [String: Double]) -> TimelineNode {
+        switch self {
+        case .pulse(let pulse):
+            .pulse(pulse.resolving(variables))
+        case .serial(let nodes):
+            .serial(nodes.map { $0.resolving(variables) })
+        case .parallel(let nodes):
+            .parallel(nodes.map { $0.resolving(variables) })
+        case .stagger(let interval, let nodes):
+            .stagger(interval: interval, nodes.map { $0.resolving(variables) })
+        }
+    }
 }

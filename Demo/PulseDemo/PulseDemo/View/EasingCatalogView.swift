@@ -30,7 +30,7 @@ struct EasingCatalogView: View {
         var id: String { name }
     }
 
-    @State private var isExpanded = false
+    @State private var replayCount = 0
 
     private let options: [EasingOption] = [
         .init(name: "Bezier.ease", subtitle: "0.6초 동안 균형 있게 가속하고 감속합니다.", easing: .bezier(.ease), duration: 0.6),
@@ -59,14 +59,20 @@ struct EasingCatalogView: View {
 
                         RoundedRectangle(cornerRadius: 16)
                             .fill(Color.accentColor.gradient)
-                            .frame(
-                                width: isExpanded ? 260 : 120,
-                                height: 48
-                            )
-                            .animation(
-                                option.easing.swiftUIAnimation(duration: option.duration),
-                                value: isExpanded
-                            )
+                            .frame(width: 120, height: 48)
+                            .pulse(trigger: replayCount) {
+                                Motion(
+                                    properties: [.translateX(from: 0, to: 140)],
+                                    easing: option.easing,
+                                    duration: option.duration
+                                )
+                                Motion(
+                                    properties: [.translateX(from: 140, to: 0)],
+                                    easing: option.easing,
+                                    duration: option.duration,
+                                    delay: 0.3
+                                )
+                            }
                     }
                 }
             }
@@ -78,7 +84,7 @@ struct EasingCatalogView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Replay") {
-                    isExpanded.toggle()
+                    replayCount += 1
                 }
             }
         }

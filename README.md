@@ -4,7 +4,11 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직여요. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지해요.
 
-> Pulse는 현재 개발 중이에요. 지금은 이징 토큰, `Motion` 설명 모델, `AnimateTransition` · `AnimateEffect` Preset, SwiftUI 순차 재생과 Timeline 재생 API, 재생 핸들 `PulsePlayback`, 재생 정책, 햅틱, 동작 줄이기 대응을 제공해요.
+<p align="center">
+  <img src="docs/assets/timeline.gif" width="320" alt="성공 화면의 아이콘, 제목, 정보 행, 버튼이 Timeline 순서대로 나타나는 모습">
+</p>
+
+> Pulse는 0.x 버전이에요. 1.0 전까지는 마이너 버전에서 공개 API가 바뀔 수 있어요. 바뀐 내용은 [CHANGELOG](CHANGELOG.md)에 적어요.
 
 Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있어요.
 
@@ -24,7 +28,7 @@ Xcode에서 File > Add Package Dependencies...를 선택한 뒤 저장소 주소
 https://github.com/indextrown/Pulse.git
 ```
 
-아직 버전 태그가 없으므로 Dependency Rule은 `main` 브랜치로 설정하세요.
+Dependency Rule은 Up to Next Minor Version, `0.1.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
 
 `Package.swift`에서 설치하려면 `dependencies`에 Pulse를 추가하세요.
 
@@ -32,7 +36,7 @@ https://github.com/indextrown/Pulse.git
 dependencies: [
     .package(
         url: "https://github.com/indextrown/Pulse.git",
-        branch: "main"
+        .upToNextMinor(from: "0.1.0")
     )
 ]
 ```
@@ -52,46 +56,33 @@ dependencies: [
 
 ## 첫 애니메이션 만들기
 
-Spring 토큰은 기본 재생 시간을 갖고 있어 `duration`을 지정하지 않아도 돼요. 아래 예제는 `.quick`의 기본 재생 시간으로 재생돼요.
+하트 버튼을 누를 때마다 살짝 커졌다가 반동하며 돌아오게 만들어 볼게요. `.pulse(trigger:)`는 `trigger` 값이 바뀔 때마다 블록 안의 `Motion`을 선언 순서대로 재생해요.
 
 ```swift
 import SwiftUI
 import Pulse
 
-struct PulseExample: View {
-    @State private var isExpanded = false
+struct LikeButton: View {
+    @State private var likeCount = 0
 
     var body: some View {
-        VStack(spacing: 24) {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(.blue)
-                .frame(
-                    width: isExpanded ? 240 : 120,
-                    height: 48
-                )
-                .animation(
-                    Easing.spring(.quick).swiftUIAnimation(),
-                    value: isExpanded
-                )
-
-            Button("Animate") {
-                isExpanded.toggle()
-            }
+        Button {
+            likeCount += 1
+        } label: {
+            Image(systemName: "heart.fill")
+                .font(.largeTitle)
+                .pulse(trigger: likeCount) {
+                    Motion(properties: [.scale(from: 1, to: 1.3)], easing: .bezier(.out), duration: 0.12)
+                    Motion(properties: [.scale(from: 1.3, to: 1)], easing: .spring(.medium))
+                }
         }
     }
 }
 ```
 
-버튼을 누르면 사각형이 `.spring(.quick)`의 움직임으로 넓어지거나 줄어들어요.
+첫 Motion은 0.12초 동안 1.3배로 커지고, 두 번째 Motion은 `.spring(.medium)`의 약한 반동으로 원래 크기에 돌아와요.
 
-Bezier 토큰은 재생 시간을 갖고 있지 않아요. `swiftUIAnimation(duration:)`에 `duration`을 반드시 전달하세요.
-
-```swift
-.animation(
-    Easing.bezier(.out).swiftUIAnimation(duration: 0.6),
-    value: isExpanded
-)
-```
+Bezier 토큰은 재생 시간을 갖고 있지 않아서 `duration`을 반드시 넘겨야 해요. Spring 토큰은 기본 재생 시간이 있어서 `duration`을 빼도 돼요.
 
 ## 이징 토큰 선택하기
 
@@ -119,10 +110,10 @@ Spring 토큰은 누르거나 놓을 때의 반응을 표현해요. 각 토큰�
 | `large` | 0.55초 | 큰 움직임에 분명한 반동을 더해요. |
 | `slow` | 1.10초 | 반동 없이 천천히 정착해요. |
 
-Spring 토큰의 기본 재생 시간을 바꾸려면 `duration`을 직접 전달하세요.
+Spring 토큰의 기본 재생 시간을 바꾸려면 `Motion`에 `duration`을 직접 넘기세요.
 
 ```swift
-Easing.spring(.large).swiftUIAnimation(duration: 0.7)
+Motion(properties: [.scale(from: 0.8, to: 1)], easing: .spring(.large), duration: 0.7)
 ```
 
 ## `Motion`으로 변화 설명하기
@@ -140,13 +131,7 @@ let entrance = Motion(
 )
 ```
 
-SwiftUI에서는 `Motion`에 담긴 이징과 재생 시간을 `Animation`으로 변환해 사용해요.
-
-```swift
-withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
-    isVisible = true
-}
-```
+`Motion`은 `Pulse`나 `.pulse(trigger:)` 블록에 넣어 재생해요. 재생 방법은 [SwiftUI에서 Pulse 재생하기](#swiftui에서-pulse-재생하기)에서 설명해요.
 
 `MotionProperty`로 바꿀 수 있는 속성은 다섯 가지예요.
 
@@ -157,19 +142,19 @@ withAnimation(entrance.swiftUIAnimation.delay(entrance.delay)) {
 | `.translateX(from:to:)` · `.translateY(from:to:)` | 원래 위치에서 옮긴 거리(pt)예요. |
 | `.rotation(from:to:)` | 회전 각도(도)예요. 양수면 시계 방향으로 돌아요. |
 
-`MotionValues`는 `motionValues(_:)`로 SwiftUI View에 직접 적용할 수 있어요. 이 API는 Renderer를 직접 구성할 때 사용하는 저수준 API예요.
+### 재생할 때 값 정하기: Variable
 
-`MotionValues`는 `MotionProperty`의 시작값과 끝값을 플랫폼과 독립적인 상태값으로 해석해요. Motion에 없는 Property는 기존 값을 유지해요.
+화면 크기나 사용자 입력처럼 선언할 때 모르는 값은 `.variable("이름")`으로 적고, 재생할 때 `play(variables:)`로 넘겨요.
 
 ```swift
-var values = MotionValues()
-
-values.applyStartValues(of: entrance)
-values.applyEndValues(of: entrance)
-
-RoundedRectangle(cornerRadius: 16)
-    .motionValues(values)
+Pulse(target: badgeTarget) {
+    Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .bezier(.out), duration: 0.15)
+    Motion(properties: [.scale(from: .variable("selectedScale"), to: 1)], easing: .spring(.medium))
+}
+.play(variables: ["selectedScale": isLarge ? 1.4 : 1.2])
 ```
+
+`Pulse`, `Timeline`, `Motion`의 `resolving(_:)`은 Variable을 숫자로 바꾼 값을 돌려줘요. `variableNames`로 어떤 Variable을 썼는지 확인할 수 있어요. 값을 넘기지 않은 Variable이 남아 있으면 `makeSchedule()`이 `PulseScheduleError.unresolvedVariable`을 던지고, `play()`는 디버그 환경에서 개발 오류로 알려요.
 
 ## SwiftUI에서 Pulse 재생하기
 
@@ -342,6 +327,7 @@ Button("Replay") {
 | 화면이 나타날 때 여러 View를 | 화면의 `.onAppear { Timeline { ... }.play() }` |
 | 값이 바뀔 때 여러 View를 | `.onChange(of: value) { Timeline { ... }.play() }` |
 | 버튼을 누를 때 | 버튼 action에서 `Pulse(...).play()` 또는 `Timeline { ... }.play()` |
+| `if`로 View를 넣고 뺄 때 | `.transition(.pulse(.slide))` |
 
 ### 재생 횟수와 방향, 겹친 요청 정하기
 
@@ -452,6 +438,33 @@ let state = await Timeline { ... }.play().completion
 
 이전 버전의 `PulsePlayer`는 없어졌어요. 재생 상태가 필요하면 `play()`가 돌려주는 `PulsePlayback`을 보관하세요.
 
+## View를 넣고 뺄 때 재생하기: `.transition(.pulse(_:))`
+
+`if`로 넣고 빼는 View에는 `AnyTransition.pulse(_:)`를 붙여요. 들어올 때 Transition을, 나갈 때 그 역순을 재생하고, SwiftUI는 퇴장 Motion이 끝날 때까지 View를 남겨 둬요. Transition이 자기 재생 시간을 가지므로 `withAnimation` 없이 상태만 바꾸면 돼요.
+
+<p align="center">
+  <img src="docs/assets/transition.gif" width="400" alt="fade, scale, slide 카드가 퇴장 Motion으로 사라졌다가 등장 Motion으로 다시 나타나는 모습">
+</p>
+
+```swift
+if isCardShown {
+    CardView()
+        .transition(.pulse(.slide))
+}
+
+Button(isCardShown ? "숨기기" : "보이기") {
+    isCardShown.toggle()
+}
+```
+
+| 쓰는 법 | 들어올 때 | 나갈 때 |
+| --- | --- | --- |
+| `.pulse(.slide)` | `.slide` | `.slide.reversed` |
+| `.pulse(insertion: .slide, removal: .fade.reversed)` | `.slide` | `.fade.reversed` |
+| `.pulse { Motion(...) }` | 블록의 Motion | 블록의 Motion을 뒤집은 것 |
+
+Transition은 SwiftUI가 시간을 정해요. 재생 핸들, 완료 콜백, 햅틱은 없고 동작 줄이기 설정은 따라요. 재생을 제어해야 하면 아래처럼 Target에 Preset을 재생하세요.
+
 ## Transition Preset으로 등장 Motion 재사용하기
 
 `AnimateTransition`은 반복해서 사용하는 등장 Motion을 이름으로 제공해요. Preset은 직접 재생되지 않고 `Pulse`의 Motion Builder 안에서 하나 이상의 `Motion`으로 풀려요.
@@ -489,7 +502,7 @@ AnimateTransition.slide.play(on: cardTarget)
 
 ### 퇴장 Motion 만들기
 
-`reversed`는 Motion 순서와 각 Property의 시작값 · 끝값을 뒤집어요. 등장 Preset을 뒤집으면 같은 경로로 사라지는 퇴장 Motion이 돼요. View를 실제로 지우는 것은 완료 콜백에서 해요.
+`reversed`는 Motion 순서와 각 Property의 시작값 · 끝값을 뒤집어요. 등장 Preset을 뒤집으면 같은 경로로 사라지는 퇴장 Motion이 돼요. Target으로 재생할 때는 View를 실제로 지우는 일을 완료 콜백에서 해요.
 
 ```swift
 AnimateTransition.slide.reversed.play(on: cardTarget).onCompletion { state in
@@ -504,6 +517,10 @@ AnimateTransition.slide.reversed.play(on: cardTarget).onCompletion { state in
 ## Effect Preset으로 주의 끌기
 
 `AnimateEffect`는 제자리에서 움직였다가 원래 상태로 돌아오는 Motion을 이름으로 제공해요. 버튼을 눌렀을 때나 입력이 틀렸을 때처럼 상태는 그대로 두고 눈길만 끌 때 써요.
+
+<p align="center">
+  <img src="docs/assets/effects.gif" width="360" alt="카드에 pulse, bounce, wiggle, shiver Effect를 차례로 재생하는 모습">
+</p>
 
 ```swift
 Button("Like") {
@@ -592,6 +609,44 @@ Timeline {
 
 Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결된 View가 있으면 재생돼요.
 
+## Pulse Spec으로 JSON 주고받기
+
+`PulseSpec`은 `Pulse`와 `Timeline`을 플랫폼에 의존하지 않는 JSON으로 써요. 디자인 도구나 서버가 만든 Motion을 앱에서 읽어 재생하거나, Swift로 만든 Motion을 다른 플랫폼에 넘길 때 써요.
+
+```swift
+let data = try PulseSpec.pulse(likePulse).jsonData()
+
+if case .pulse(let pulse) = try PulseSpec(json: data) {
+    pulse.play()   // 같은 TargetID로 연결된 View에서 재생해요.
+}
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "type": "pulse",
+  "target": "like-button",
+  "playCount": 1,
+  "direction": "normal",
+  "interruption": "replace",
+  "motions": [
+    { "easing": "bezier.out", "duration": 0.15, "properties": { "scale": { "from": 1, "to": { "variable": "selectedScale" } } } },
+    { "easing": "spring.medium", "properties": { "scale": { "from": { "variable": "selectedScale" }, "to": 1 } } }
+  ],
+  "haptics": [{ "haptic": "selection", "afterMotionCount": 0 }]
+}
+```
+
+| 필드 | 값 |
+| --- | --- |
+| `schemaVersion` | 지금은 `1`만 읽어요. 다른 값이면 `DecodingError`를 던져요. |
+| `type` | `"pulse"`나 `"timeline"`이에요. Timeline은 `nodes`에 `{ "type": "serial" \| "parallel" \| "stagger" \| "pulse", ... }`를 넣어요. |
+| `easing` | `"bezier.ease"`, `"spring.quick"`처럼 `종류.토큰`이에요. |
+| `properties` | `opacity`, `scale`, `translateX`, `translateY`, `rotation`을 키로 쓰고, 값은 숫자나 `{ "variable": "이름" }`이에요. |
+| `haptics` | `"selection"`, `"success"`, `"warning"`, `"error"`, `"impact.light"` 같은 이름과 몇 번째 Motion 뒤에 울릴지(`afterMotionCount`)예요. |
+
+`duration`, `delay`, `playCount`, `direction`, `interruption`, `haptics`는 생략하면 기본값으로 읽어요. 한 Motion에 같은 종류의 Property가 두 번 있으면 쓸 수 없어요.
+
 ## 데모에서 움직임 비교하기
 
 [`Demo/PulseDemo/PulseDemo.xcodeproj`](Demo/PulseDemo/PulseDemo.xcodeproj)를 Xcode에서 열고 `PulseDemo` scheme을 실행하세요.
@@ -599,14 +654,13 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결
 데모에서는 같은 상태 변화에 이징 토큰을 바꾸어 적용하고 움직임을 직접 비교할 수 있어요.
 
 - 모든 이징 토큰을 한눈에 보여주는 카탈로그
-- 같은 왕복 움직임에 Bezier 토큰을 적용한 예제
-- 같은 상태 변화에 Spring 토큰을 적용한 예제
+- 같은 왕복 움직임에 Bezier 토큰과 Spring 토큰을 적용한 예제(`playCount`와 `.alternate`로 왕복해요)
 - `@State + PulseTarget()`, `@PulseTarget`, Target 선언 없는 `.pulse(trigger:)`에 같은 Pulse를 재생하는 예제
 - `@PulseTarget`과 `@PulseTarget(.hidden)`의 시작 상태를 비교하는 예제
-- 직접 작성한 Motion과 `AnimateTransition` Preset을 비교하는 예제
+- 직접 작성한 Motion, `AnimateTransition` Preset, `.transition(.pulse(_:))`를 비교하는 예제
 - Serial, Parallel, Stagger를 실제 여러 Target에 재생하는 Timeline 예제
 - 완료 화면의 요소를 단계적으로 보여주는 실전 Timeline 예제
-- `AnimateEffect`와 햅틱, 퇴장 Transition과 완료 콜백, 반복 · 왕복 · 무시 재생 정책, 동작 줄이기를 확인하는 Motion Features 화면
+- `AnimateEffect`와 햅틱, 등장 · 퇴장, 반복 · 왕복 · 무시 재생 정책, Variable, Pulse Spec, 동작 줄이기를 확인하는 Motion Features 화면
 - Push, Zoom 전환, Sheet, Tab 전환, 조건부 삽입에서 같은 Timeline의 첫 진입을 확인하는 Core v3 Spike 화면
 
 ## 현재 구현 범위
@@ -614,27 +668,19 @@ Timeline 안의 Pulse도 `TargetID`로 만들 수 있어요. 같은 ID로 연결
 | 기능 | 상태 |
 | --- | --- |
 | Bezier와 Spring 토큰 | 지원 |
-| `Motion` 설명 모델 | 지원 |
-| `MotionValues` 상태 해석 | 지원 |
-| `Pulse` 및 순차 시간표 해석 | 지원 |
-| SwiftUI `Animation` 변환 | 지원 |
-| SwiftUI `MotionValues` 적용 | 지원 |
-| SwiftUI `Motion` 순차 재생과 취소 | 지원 |
-| `@PulseTarget`의 표시·숨김 시작 상태와 명시적 Target 선언 | 지원 |
-| Motion Builder와 직접 `play()` | 지원 |
-| Target 선언 없는 `.pulse(trigger:)` · `.pulseOnAppear` | 지원 |
-| `AnimateTransition.fade`, `.scale`, `.slide` | 지원 |
-| Timeline Serial, Parallel, Stagger 시간표 | 지원 |
-| Timeline SwiftUI 재생과 Target별 취소 | 지원 |
-| 재생 핸들 `PulsePlayback`(pause, resume, seek, progress, cancel) | 지원 |
-| 완료 콜백(`onCompletion`, `await completion`, `play(completion:)`) | 지원 |
-| 회전 Property `.rotation(from:to:)` | 지원 |
-| 퇴장 Motion(`reversed`)과 `play(on:)` | 지원 |
-| `AnimateEffect.pulse`, `.bounce`, `.wiggle`, `.shiver`, `.float` | 지원 |
+| `Motion` 설명 모델과 회전을 포함한 Property 다섯 가지 | 지원 |
+| Variable(`.variable("이름")`, `resolving(_:)`, `play(variables:)`) | 지원 |
+| `Pulse` 순차 시간표, Timeline Serial · Parallel · Stagger 시간표 | 지원 |
+| `.pulse(trigger:)` · `.pulseOnAppear`, `@PulseTarget`, `PulseTarget()`, `TargetID` 재생 | 지원 |
+| SwiftUI Transition `.transition(.pulse(_:))` | 지원 |
+| 재생 핸들 `PulsePlayback`(pause, resume, seek, progress, cancel)과 완료 콜백 | 지원 |
 | 재생 정책(`playCount`, `direction`, `interruption`) | 지원 |
+| `AnimateTransition`(`fade`, `scale`, `slide`, `reversed`)과 `AnimateEffect`(`pulse`, `bounce`, `wiggle`, `shiver`, `float`) | 지원 |
 | 햅틱(`Haptic`) | 지원 |
 | 동작 줄이기(`pulseReduceMotion`) | 지원 |
-| 값을 이름으로 바꿔 쓰는 Variable, 직렬화할 수 있는 Pulse Spec | 예정 |
+| Pulse Spec(JSON) | 지원 |
+| DocC 문서 | 지원 |
+| UIKit Renderer, Pulse Inspector | 예정 |
 
 ## 테스트 실행하기
 
@@ -650,10 +696,17 @@ swift test
 sh Scripts/check-core-imports.sh
 ```
 
-PR과 `main` push에서는 GitHub Actions(`.github/workflows/ci.yml`)가 macOS에서 `swift build`, `swift test`, 위 스크립트, 데모 앱 Release 빌드를 돌려요.
+PR과 `main` push에서는 GitHub Actions(`.github/workflows/ci.yml`)가 macOS에서 `swift build`, `swift test`, 위 스크립트, 데모 앱 Release 빌드, DocC 빌드를 돌려요.
+
+DocC 문서는 Xcode에서 Product > Build Documentation으로 열거나 명령으로 만들어요.
+
+```bash
+xcodebuild docbuild -scheme Pulse -destination 'generic/platform=macOS'
+```
 
 ## 관련 문서
 
+- [CHANGELOG](CHANGELOG.md): 버전별로 바뀐 내용이에요.
 - [Core Philosophy](docs/pulse-motion-system-core-philosophy.md): Pulse의 핵심 개념과 설계 원칙이에요.
 - [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md): 재생 시작 시각을 정하는 원점 규칙과 알려진 한계예요.
 - [Core v3 다시 짓기 테크 스펙](docs/01_core-v3-rebuild/tech-spec.md): 지금 재생 코어의 요구사항, 결정, 검증 기록이에요.

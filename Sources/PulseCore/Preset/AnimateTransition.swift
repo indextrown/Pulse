@@ -10,7 +10,8 @@
 /// Pulse(target: cardTarget) { AnimateTransition.slide.reversed }  // 퇴장
 /// ```
 public struct AnimateTransition: Sendable {
-    let motions: [Motion]
+    /// 이 Preset이 풀리는 Motion 목록입니다. 선언 순서대로 재생합니다.
+    public let motions: [Motion]
 
     private init(motions: [Motion]) {
         self.motions = motions

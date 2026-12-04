@@ -9,8 +9,7 @@ import SwiftUI
 import Pulse
 
 struct BezierPreviewView: View {
-    @State private var replayID = 0
-    @State private var isAtEnd = false
+    @State private var replayCount = 0
 
     private let duration: TimeInterval = 0.6
 
@@ -22,7 +21,7 @@ struct BezierPreviewView: View {
                         name: "bezier.\(bezier.rawValue)",
                         easing: .bezier(bezier),
                         duration: duration,
-                        isAtEnd: isAtEnd,
+                        replayCount: replayCount,
                         labelColor: .yellow,
                         travelDistance: 170
                     )
@@ -36,42 +35,9 @@ struct BezierPreviewView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Replay") {
-                    replayID += 1
+                    replayCount += 1
                 }
             }
-        }
-        .onAppear {
-            replayID += 1
-        }
-        .task(id: replayID) {
-            resetAnimationState()
-
-            try? await Task.sleep(for: .milliseconds(100))
-
-            for cycle in 0..<2 {
-                guard !Task.isCancelled else { return }
-                isAtEnd = true
-
-                try? await Task.sleep(for: .seconds(duration))
-
-                guard !Task.isCancelled else { return }
-                isAtEnd = false
-
-                try? await Task.sleep(for: .seconds(duration))
-
-                if cycle == 0 {
-                    try? await Task.sleep(for: .milliseconds(300))
-                }
-            }
-        }
-    }
-
-    private func resetAnimationState() {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-
-        withTransaction(transaction) {
-            isAtEnd = false
         }
     }
 }

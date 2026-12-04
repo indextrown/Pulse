@@ -128,19 +128,7 @@ private extension Motion {
             guard kinds.contains(property.kind) else {
                 return property
             }
-            let current = values.value(of: property.kind)
-            switch property {
-            case .opacity(_, let to):
-                return .opacity(from: current, to: to)
-            case .scale(_, let to):
-                return .scale(from: current, to: to)
-            case .translateX(_, let to):
-                return .translateX(from: current, to: to)
-            case .translateY(_, let to):
-                return .translateY(from: current, to: to)
-            case .rotation(_, let to):
-                return .rotation(from: current, to: to)
-            }
+            return MotionProperty(property.kind, from: .constant(values.value(of: property.kind)), to: property.to)
         }
         return Motion(properties: properties, easing: easing, duration: duration, delay: delay)
     }
