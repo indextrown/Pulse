@@ -109,7 +109,10 @@ struct PulseTargetAdapterTests {
     @Test("onAppear에서 재생하면 첫 body는 첫 Motion의 시작값을 그린다")
     func playOnAppearDrawsStartValues() {
         let recorder = DrawRecorder()
-        let host = host(PlayOnAppearFixture(recorder: recorder))
+        // AnyView로 감싸지 않고 바로 호스팅합니다. macOS 15 CI에서는 AnyView 호스트가 onAppear 재생 뒤
+        // 다시 그리지 않았고, 같은 구조를 바로 호스팅한 동작 줄이기 테스트는 다시 그렸습니다.
+        let host = NSHostingView(rootView: PlayOnAppearFixture(recorder: recorder))
+        host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
 
         host.settleSwiftUI {
             recorder.target?.values == MotionValues(opacity: 0, translateY: 8)
