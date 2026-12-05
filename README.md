@@ -82,7 +82,9 @@ dependencies: [
 
 하트 버튼을 누를 때마다 살짝 커졌다가 반동하며 돌아오게 만들어 볼게요. `.pulse(trigger:)`는 `trigger` 값이 바뀔 때마다 블록 안의 `Motion`을 선언 순서대로 재생해요.
 
-<img src="docs/assets/first-animation.gif" width="300" align="right" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
+<p align="center">
+  <img src="docs/assets/first-animation.gif" width="360" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
+</p>
 
 ```swift
 import SwiftUI
@@ -98,15 +100,8 @@ struct LikeButton: View {
             Image(systemName: "heart.fill")
                 .font(.largeTitle)
                 .pulse(trigger: likeCount) {
-                    Motion(
-                        properties: [.scale(from: 1, to: 1.3)],
-                        easing: .bezier(.out),
-                        duration: 0.12
-                    )
-                    Motion(
-                        properties: [.scale(from: 1.3, to: 1)],
-                        easing: .spring(.medium)
-                    )
+                    Motion(properties: [.scale(from: 1, to: 1.3)], easing: .bezier(.out), duration: 0.12)
+                    Motion(properties: [.scale(from: 1.3, to: 1)], easing: .spring(.medium))
                 }
         }
     }
