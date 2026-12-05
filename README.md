@@ -141,28 +141,28 @@ Button("Play") {
 
 `from`에서 `to`로 바뀌는 값 하나예요. 투명도, 크기, 가로 이동, 세로 이동, 회전 다섯 가지가 있어요.
 
-<p align="center">
-  <img src="docs/assets/concept-property.gif" width="440" alt="opacity, scale, translateX, translateY, rotation 타일이 각각 from 값에서 to 값으로 바뀌는 모습">
-</p>
+<img src="docs/assets/concept-property.gif" width="360" align="right" alt="opacity, scale, translateX, translateY, rotation 타일이 각각 from 값에서 to 값으로 바뀌는 모습">
 
 ```swift
-.opacity(from: 0, to: 1)         // 투명 → 보임
-.scale(from: 0.4, to: 1)         // 작게 → 원래 크기
-.translateX(from: -28, to: 0)    // 왼쪽 28pt → 제자리
-.translateY(from: 28, to: 0)     // 아래 28pt → 제자리
-.rotation(from: -180, to: 0)     // 반 바퀴 → 바로 섬
+.opacity(from: 0, to: 1)       // 투명 → 보임
+.scale(from: 0.4, to: 1)       // 작게 → 원래
+.translateX(from: -28, to: 0)  // 왼쪽 → 제자리
+.translateY(from: 28, to: 0)   // 아래 → 제자리
+.rotation(from: -180, to: 0)   // 반 바퀴 → 0
 ```
 
 #### 속도감: `Easing`
 
 같은 거리를 가도 Easing에 따라 출발과 멈춤이 달라요. 왼쪽 그래프는 가로가 시간, 세로가 진행도예요. 아래 점선이 시작, 위 점선이 끝이고, 위 점선을 넘으면 반동이에요.
 
-<p align="center">
-  <img src="docs/assets/easing-back.gif" width="440" alt="bezier(.back) 곡선이 끝 점선을 살짝 넘었다가 돌아오고, 오른쪽 상자도 끝을 지나쳤다가 돌아오는 모습">
-</p>
+<img src="docs/assets/easing-back.gif" width="360" align="right" alt="bezier(.back) 곡선이 끝 점선을 살짝 넘었다가 돌아오고, 오른쪽 상자도 끝을 지나쳤다가 돌아오는 모습">
 
 ```swift
-easing: .bezier(.back)   // 끝을 살짝 지나쳤다가 돌아와요
+Motion(
+    properties: [.translateX(from: 0, to: 150)],
+    easing: .bezier(.back),  // 지나쳤다가 돌아와요
+    duration: 0.8
+)
 ```
 
 토큰마다 어떻게 움직이는지는 [이징 토큰 선택하기](#이징-토큰-선택하기)에서 볼 수 있어요.
@@ -171,15 +171,18 @@ easing: .bezier(.back)   // 끝을 살짝 지나쳤다가 돌아와요
 
 Property 목록, Easing, 시간을 묶으면 Motion 한 구간이에요. `{ }` 블록에 Motion을 여러 개 쓰면 **위에서 아래로 이어서** 재생하고, 사이에 둔 `Haptic`은 앞 Motion이 끝나는 순간 울려요.
 
-<p align="center">
-  <img src="docs/assets/concept-sequence.gif" width="440" alt="하트가 Motion 1에서 1.4배로 커지고, 경계에서 Haptic이 노랗게 켜진 뒤, Motion 2에서 반동하며 돌아오는 모습. 오른쪽 막대에 재생 위치가 지나가요">
-</p>
+<img src="docs/assets/concept-sequence.gif" width="360" align="right" alt="하트가 Motion 1에서 1.4배로 커지고, 경계에서 Haptic이 노랗게 켜진 뒤, Motion 2에서 반동하며 돌아오는 모습. 오른쪽 막대에 재생 위치가 지나가요">
 
 ```swift
 .pulse(trigger: likeCount) {
-    Motion(properties: [.scale(from: 1, to: 1.4)], easing: .bezier(.out), duration: 0.3)  // Motion 1
-    Haptic.impact(.light)                                                                // 경계에서 진동
-    Motion(properties: [.scale(from: 1.4, to: 1)], easing: .spring(.large))              // Motion 2
+    // Motion 1
+    Motion(properties: [.scale(from: 1, to: 1.4)],
+           easing: .bezier(.out), duration: 0.3)
+    // 경계에서 진동
+    Haptic.impact(.light)
+    // Motion 2
+    Motion(properties: [.scale(from: 1.4, to: 1)],
+           easing: .spring(.large))
 }
 ```
 
