@@ -27,6 +27,12 @@ struct OriginRuleTests {
             origin: 186_300
         ),
         Fixture(name: "대기 상한", frames: [0, 60_000, 120_000, 180_000, 240_000, 300_000], origin: 300_000),
+        // 30Hz 간격(33.3ms)은 steadyInterval 25ms를 넘어 안정 프레임이 쌓이지 않고, maxWait 250ms 분기로만 원점이 열립니다.
+        Fixture(
+            name: "30Hz",
+            frames: [0, 33_333, 66_667, 100_000, 133_333, 166_667, 200_000, 233_333, 266_667, 300_000],
+            origin: 266_667
+        ),
     ]
 
     @Test("규칙 B는 스파이크 Fixture에서 기록된 원점을 고른다", arguments: fixtures)
