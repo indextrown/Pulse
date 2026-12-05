@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ov-svg" viewBox="0 0 520 330" role="img" aria-label="경계" font-family="Pretendard, -apple-system, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, sans-serif">
+<style>svg.ov-svg .t{fill:var(--ov-fg,#17232b);font-size:12.5px}svg.ov-svg .h{fill:var(--ov-fg,#17232b);font-size:13px;font-weight:700}svg.ov-svg .m{fill:var(--ov-muted,#5b6b78);font-size:11.5px}svg.ov-svg .w{fill:#ffffff;font-size:12.5px;font-weight:700}svg.ov-svg .ln{stroke:var(--ov-line,#c9d3db);stroke-width:2;fill:none}svg.ov-svg .ah{fill:var(--ov-line,#c9d3db)}</style>
+<defs><marker id="ov-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect width="100%" height="100%" fill="var(--ov-surface, #ffffff)"/>
+<text class="h" x="20" y="28">그대로 두는 것</text>
+<text class="t" x="20" y="50">이름 6개</text><text class="m" x="110" y="50">AnimateTransition · AnimateEffect · Variable · Haptic · Playback · Timeline</text>
+<text class="t" x="20" y="70">계층</text><text class="m" x="110" y="70">Easing → Motion → Pulse → Timeline</text>
+<text class="t" x="20" y="90">타깃</text><text class="m" x="110" y="90">PulseCore · Pulse</text>
+<text class="t" x="20" y="110">Spec</text><text class="m" x="110" y="110">schemaVersion 1</text>
+<text class="t" x="20" y="130">SwiftUI식</text><text class="m" x="110" y="130">.pulse(trigger:) · .transition(.pulse(.slide)) · card.play(.bounce)</text>
+<text class="h" x="20" y="166">이번에 안 하는 것</text>
+<rect x="20" y="178" width="480" height="40" rx="8" fill="none" stroke="var(--ov-red, #c8372b)" stroke-width="2"/>
+<text class="t" x="32" y="195">MotionValue 리터럴 · MotionProperty 오버로드 20개 정리</text>
+<text class="m" x="32" y="211">.scale(from: 1, to: 2)가 ambiguous로 깨져요 (근거 3 실험)</text>
+<rect x="20" y="226" width="480" height="24" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2"/>
+<text class="t" x="32" y="243">iOS 17 Transition 프로토콜 이전 (Q11)</text>
+<rect x="20" y="256" width="480" height="24" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2"/>
+<text class="t" x="32" y="273">부모 전파 그룹 (Framer variants식)</text>
+<text class="m" x="20" y="318">기준: philosophy.md:876 · 01 스펙 D-4 · PulseSpec.swift:41</text>
+</svg>
