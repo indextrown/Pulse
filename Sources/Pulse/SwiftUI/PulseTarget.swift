@@ -7,16 +7,18 @@ import SwiftUI
 /// `MotionValues`를 내부 저장소에 유지하고, `pulseTarget(_:)`이 이 값을 실제 View에
 /// 적용합니다.
 ///
-/// SwiftUI가 생명주기를 관리하게 하려면 프로퍼티 래퍼로 선언합니다.
+/// 프로퍼티 래퍼로 선언하고 `pulseTarget(_:)`으로 View에 연결한 뒤, Target에 재생을 요청합니다.
+/// SwiftUI의 `@FocusState`와 `focused(_:)`처럼 선언과 연결이 나뉩니다.
 ///
 /// ```swift
-/// @PulseTarget private var heroCardTarget
-/// ```
+/// @PulseTarget private var card              // 처음부터 보입니다
+/// @PulseTarget(.hidden) private var card     // 첫 재생 전까지 투명합니다
+/// @PulseTarget("hero-card") private var card // 이름으로도 가리킵니다(TargetID, Pulse Spec)
 ///
-/// 생명주기를 직접 드러내려면 `@State`와 함께 같은 핸들을 만들 수 있습니다.
+/// CardView()
+///     .pulseTarget(card)
 ///
-/// ```swift
-/// @State private var heroCardTarget = PulseTarget()
+/// Button("Like") { card.play(.bounce) }
 /// ```
 @MainActor
 @propertyWrapper
@@ -32,7 +34,7 @@ public struct PulseTarget: DynamicProperty {
         /// 프레임을 원점으로 잡을 때까지 첫 Motion의 시작값을 그립니다.
         case hidden
 
-        fileprivate var values: MotionValues {
+        var values: MotionValues {
             switch self {
             case .visible:
                 MotionValues()
@@ -58,6 +60,21 @@ public struct PulseTarget: DynamicProperty {
         )
     }
 
+    /// 이름으로도 가리킬 수 있는 Target을 만듭니다.
+    ///
+    /// 같은 이름의 `TargetID`로 만든 `Pulse`나 Pulse Spec의 `target`이 이 Target에 재생됩니다.
+    ///
+    /// ```swift
+    /// @PulseTarget("hero-card") private var heroCard
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - name: Target을 가리키는 이름입니다.
+    ///   - initialVisibility: View가 Pulse 재생 전에 표시되는 방식입니다. 기본값은 `.visible`입니다.
+    public init(_ name: String, _ initialVisibility: InitialVisibility = .visible) {
+        self.init(id: TargetID(name), values: initialVisibility.values)
+    }
+
     /// 자동으로 생성한 식별자를 사용하는 Target을 만듭니다.
     ///
     /// - Parameter values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
@@ -69,6 +86,7 @@ public struct PulseTarget: DynamicProperty {
     }
 
     /// 문자열 식별자를 사용하는 Target을 만듭니다.
+    @available(*, deprecated, message: "@PulseTarget(\"이름\")이나 PulseTarget(\"이름\")을 쓰세요. 초기 값이 필요하면 PulseTarget(id: TargetID(이름), values:)를 쓰세요.")
     ///
     /// - Parameters:
     ///   - id: 시간표와 재생기가 Target을 구분할 문자열입니다.

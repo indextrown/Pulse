@@ -140,7 +140,7 @@ private let fadeIn = Motion(
 private struct OnAppearFixture: View {
     var body: some View {
         Color.clear
-            .pulseOnAppear(.hidden) {
+            .pulseOnAppear {
                 fadeIn
             }
     }

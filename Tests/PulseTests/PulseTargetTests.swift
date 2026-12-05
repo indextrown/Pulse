@@ -22,7 +22,7 @@ struct PulseTargetTests {
     @Test("PulseTarget은 문자열 식별자를 TargetID로 보관한다")
     @MainActor
     func targetWrapsStringID() {
-        let explicitTarget = PulseTarget(id: "explicit-target")
+        let explicitTarget = PulseTarget("explicit-target")
         let managedView = NamedTargetFixture()
 
         #expect(explicitTarget.id == TargetID("explicit-target"))
@@ -194,7 +194,7 @@ private struct ManagedTargetFixture: View {
 
 @MainActor
 private struct NamedTargetFixture: View {
-    @PulseTarget(id: "managed-target")
+    @PulseTarget("managed-target")
     private var heroCardTarget
 
     var targetID: TargetID {

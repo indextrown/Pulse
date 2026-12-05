@@ -7,7 +7,7 @@ struct PublicDSLCompileTests {
     @Test("공개 DSL은 내부 심볼 없이 컴파일된다")
     @MainActor
     func publicDSLCompilesWithoutTestableImport() {
-        let cardTarget = PulseTarget(id: "card")
+        let cardTarget = PulseTarget("card")
         let titleTarget = PulseTarget(id: TargetID("title"))
         let actionTarget = PulseTarget()
         let entrance = Motion(
@@ -89,7 +89,7 @@ struct PublicDSLCompileTests {
 private struct PublicTargetFixture: View {
     @PulseTarget private var managedTarget
     @PulseTarget(.hidden) private var hiddenTarget
-    @State private var explicitTarget = PulseTarget(id: "explicit")
+    @State private var explicitTarget = PulseTarget("explicit")
 
     var body: some View {
         VStack {
