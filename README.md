@@ -10,6 +10,8 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 > Pulse는 0.x 버전이에요. 1.0 전까지는 마이너 버전에서 공개 API가 바뀔 수 있어요. 바뀐 내용은 [CHANGELOG](CHANGELOG.md)에 적어요.
 
+API 문서는 [Pulse 문서](https://indextrown.github.io/Pulse/)에서 볼 수 있어요. 코드 주석에서 DocC로 만들어 main에 머지될 때마다 GitHub Pages에 올려요.
+
 Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있어요.
 
 ## 목차
@@ -901,6 +903,7 @@ xcodebuild docbuild -scheme Pulse -destination 'generic/platform=macOS'
 
 ## 관련 문서
 
+- [Pulse 문서](https://indextrown.github.io/Pulse/) · [PulseCore 문서](https://indextrown.github.io/Pulse/core/documentation/pulsecore/): DocC로 만든 API 문서예요. `sh Scripts/build-docs.sh`로 로컬에서도 만들 수 있어요.
 - [CHANGELOG](CHANGELOG.md): 버전별로 바뀐 내용이에요.
 - [Core Philosophy](docs/pulse-motion-system-core-philosophy.md): Pulse의 핵심 개념과 설계 원칙이에요.
 - [Timeline 최초 진입 애니메이션 동기화](docs/timeline-initial-playback-troubleshooting.md): 재생 시작 시각을 정하는 원점 규칙과 알려진 한계예요.
