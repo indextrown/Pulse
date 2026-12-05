@@ -251,6 +251,12 @@ badge.play(variables: ["selectedScale": isLarge ? 1.4 : 1.2]) {
 
 ## SwiftUI에서 Pulse 재생하기
 
+같은 Motion을 세 가지 방법으로 재생할 수 있어요. 위에서부터 Target 없이 `.pulse(trigger:)`로, `@PulseTarget`을 선언해 `card.play`로, 이름 붙인 Target을 `TargetID`로 가리켜 재생해요. 데모의 Pulse Preview 화면이에요.
+
+<p align="center">
+  <img src="docs/assets/swiftui-play.gif" width="320" alt="세 개의 hero-card 카드가 Replay를 누를 때마다 같은 Motion으로 함께 나타나는 모습. 위에서부터 pulse(trigger:), PulseTarget과 card.play, 이름 있는 Target과 TargetID로 재생해요">
+</p>
+
 ### Target이 하는 일
 
 `Motion`과 `Pulse`는 "투명도 0→1, 0.25초" 같은 설명 값이라 어느 View를 움직일지 몰라요. **Target**은 "이 움직임을 어느 View에 그릴지" 가리키는 이름표예요. `.pulseTarget(_:)`을 붙인 View는 재생 중에 매 프레임 그 Target의 값을 받아 투명도, 크기, 회전, 위치에 그려요.
