@@ -10,9 +10,10 @@ import Pulse
 
 @MainActor
 struct PulsePreviewView: View {
-    @State private var explicitTarget = PulseTarget()
+    @PulseTarget(.hidden) private var cardTarget
 
-    @PulseTarget private var managedTarget
+    /// 이름을 붙인 Target은 같은 이름의 `TargetID`로 만든 Pulse나 Pulse Spec으로도 재생됩니다.
+    @PulseTarget("hero-card", .hidden) private var namedTarget
 
     /// `.pulse(trigger:)`는 Target 선언 없이 이 값이 바뀔 때 다시 재생합니다.
     @State private var replayCount = 0
@@ -37,34 +38,34 @@ struct PulsePreviewView: View {
         PreviewCanvas {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Pulse Schedule")
+                    Text("Target")
                         .font(.title2.bold())
                         .foregroundStyle(.white)
 
-                    Text("세 가지 선언 방식에 같은 Motion을 재생합니다.")
+                    Text("Target 없이, Target에 직접, 이름으로 같은 Motion을 재생합니다.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.7))
                 }
 
-                targetPreview(
-                    title: "@State + PulseTarget()",
-                    target: explicitTarget,
-                    color: .blue
-                )
-
-                targetPreview(
-                    title: "@PulseTarget",
-                    target: managedTarget,
-                    color: .purple
-                )
-
-                preview(title: ".pulse(trigger:) · Target 선언 없음") {
+                preview(title: ".pulse(trigger:) · Target 없음") {
                     card(color: .pink)
                         .pulse(trigger: replayCount, playsOnAppear: true) {
                             entrance
                             settle
                         }
                 }
+
+                targetPreview(
+                    title: "@PulseTarget · card.play { }",
+                    target: cardTarget,
+                    color: .purple
+                )
+
+                targetPreview(
+                    title: "@PulseTarget(\"hero-card\") · TargetID",
+                    target: namedTarget,
+                    color: .blue
+                )
             }
             .padding(28)
         }
@@ -123,12 +124,12 @@ struct PulsePreviewView: View {
     }
 
     private func playPulse() {
-        playPulse(on: explicitTarget)
-        playPulse(on: managedTarget)
-    }
+        cardTarget.play {
+            entrance
+            settle
+        }
 
-    private func playPulse(on target: PulseTarget) {
-        Pulse(target: target) {
+        Pulse(target: TargetID("hero-card")) {
             entrance
             settle
         }

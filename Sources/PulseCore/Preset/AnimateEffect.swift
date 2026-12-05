@@ -19,7 +19,7 @@ public struct AnimateEffect: Sendable {
     }
 
     /// 살짝 커졌다가 돌아옵니다. 탭이나 값 변경을 알릴 때 씁니다.
-    public static var pulse: AnimateEffect {
+    public static var pop: AnimateEffect {
         AnimateEffect(motions: [
             Motion(properties: [.scale(from: 1, to: 1.08)], easing: .bezier(.out), duration: 0.12),
             Motion(properties: [.scale(from: 1.08, to: 1)], easing: .spring(.basic))
@@ -61,5 +61,11 @@ public struct AnimateEffect: Sendable {
             Motion(properties: [.translateY(from: 0, to: -6)], easing: .bezier(.ease), duration: 0.8),
             Motion(properties: [.translateY(from: -6, to: 0)], easing: .bezier(.ease), duration: 0.8)
         ])
+    }
+
+    /// 살짝 커졌다가 돌아옵니다.
+    @available(*, deprecated, renamed: "pop")
+    public static var pulse: AnimateEffect {
+        pop
     }
 }

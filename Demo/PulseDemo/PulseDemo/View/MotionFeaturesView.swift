@@ -13,13 +13,13 @@ struct MotionFeaturesView: View {
     @PulseTarget(.hidden) private var exitTarget
     @PulseTarget private var policyTarget
     @PulseTarget private var variableTarget
+    @PulseTarget("spec-card") private var specTarget
 
     @State private var isTransitionCardShown = true
     @State private var isCardShown = true
     @State private var floatPlayback: PulsePlayback?
     @State private var reducesMotion = false
     @State private var selectedScale = 1.3
-    @State private var specTarget = PulseTarget(id: "spec-card")
 
     var body: some View {
         PreviewCanvas {
@@ -51,7 +51,7 @@ struct MotionFeaturesView: View {
                 .pulseTarget(effectTarget)
 
             HStack {
-                effectButton("pulse", .pulse, haptic: .selection)
+                effectButton("pop", .pop, haptic: .selection)
                 effectButton("bounce", .bounce, haptic: .impact(.light))
                 effectButton("wiggle", .wiggle, haptic: .impact(.medium))
                 effectButton("shiver", .shiver, haptic: .error)
@@ -61,11 +61,10 @@ struct MotionFeaturesView: View {
 
     private func effectButton(_ title: String, _ effect: AnimateEffect, haptic: Haptic) -> some View {
         Button(title) {
-            Pulse(target: effectTarget) {
+            effectTarget.play {
                 haptic
                 effect
             }
-            .play()
         }
         .buttonStyle(.bordered)
     }
@@ -95,7 +94,7 @@ struct MotionFeaturesView: View {
                             card("reversed", color: .teal, width: 150)
                                 .pulseTarget(exitTarget)
                                 .onAppear {
-                                    AnimateTransition.slide.play(on: exitTarget)
+                                    exitTarget.play(.slide)
                                 }
                         }
                     }
@@ -103,7 +102,7 @@ struct MotionFeaturesView: View {
 
                     Button(isCardShown ? "퇴장 후 제거" : "다시 넣기") {
                         if isCardShown {
-                            AnimateTransition.slide.reversed.play(on: exitTarget).onCompletion { state in
+                            exitTarget.play(.slide.reversed).onCompletion { state in
                                 if state == .finished {
                                     isCardShown = false
                                 }
@@ -127,10 +126,9 @@ struct MotionFeaturesView: View {
 
             HStack {
                 Button("3회 왕복") {
-                    Pulse(target: policyTarget, playCount: 3, direction: .alternate) {
+                    policyTarget.play(playCount: 3, direction: .alternate) {
                         Motion(properties: [.scale(from: 1, to: 1.12)], easing: .bezier(.ease), duration: 0.2)
                     }
-                    .play()
                 }
 
                 Button(floatPlayback == nil ? "float 반복" : "멈추기") {
@@ -138,19 +136,13 @@ struct MotionFeaturesView: View {
                         floatPlayback.cancel()
                         self.floatPlayback = nil
                     } else {
-                        floatPlayback = Pulse(target: policyTarget, playCount: .infinite) {
-                            AnimateEffect.float
-                        }
-                        .play()
+                        floatPlayback = policyTarget.play(.float, playCount: .infinite)
                     }
                 }
 
                 Button("무시 정책") {
                     // 재생 중이면 이 요청은 무시됩니다.
-                    Pulse(target: policyTarget, interruption: .ignore) {
-                        AnimateEffect.wiggle
-                    }
-                    .play()
+                    policyTarget.play(.wiggle, interruption: .ignore)
                 }
             }
             .buttonStyle(.bordered)
@@ -168,11 +160,10 @@ struct MotionFeaturesView: View {
                 Slider(value: $selectedScale, in: 1.1...1.6, step: 0.1)
 
                 Button("재생") {
-                    Pulse(target: variableTarget) {
+                    variableTarget.play(variables: ["selectedScale": selectedScale]) {
                         Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .bezier(.out), duration: 0.15)
                         Motion(properties: [.scale(from: .variable("selectedScale"), to: 1)], easing: .spring(.medium))
                     }
-                    .play(variables: ["selectedScale": selectedScale])
                 }
                 .buttonStyle(.bordered)
             }

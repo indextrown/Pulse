@@ -4,40 +4,49 @@ View 하나에 Motion을 붙이는 방법부터 여러 View를 한 시간표로 
 
 ## Overview
 
-Pulse는 재생 방법을 세 가지로 나눠요. View 하나만 움직이면 modifier를, 버튼에서 직접 재생하거나 재생을 제어하려면 Target을, `if`로 넣고 빼는 View에는 Transition을 써요.
+`Motion`과 `Pulse`는 움직임의 설명 값이라 어느 View를 움직일지 몰라요. **Target**은 "이 움직임을 어느 View에 그릴지" 가리키는 이름표예요. View 하나가 알아서 움직이면 modifier가 Target을 안에서 만들어 감추고, 버튼에서 재생하거나 멈추려면 Target을 직접 선언해요. `if`로 넣고 빼는 View에는 Target 없이 Transition을 써요.
 
 ### View 하나에 Motion 붙이기
 
-`pulse(_:trigger:playsOnAppear:motions:)`는 `trigger` 값이 바뀔 때마다 블록 안의 Motion을 선언 순서대로 재생해요. 나타날 때 재생하려면 `pulseOnAppear(_:motions:)`를 써요.
+`pulse(_:trigger:playsOnAppear:target:motions:)`는 `trigger` 값이 바뀔 때마다 블록 안의 Motion을 선언 순서대로 재생해요. 나타날 때 재생하려면 `pulseOnAppear(target:motions:)`를 써요. 첫 body부터 첫 Motion의 시작값으로 그려요.
 
 ```swift
 CardView()
-    .pulseOnAppear(.hidden) {
+    .pulseOnAppear {
         AnimateTransition.slide
     }
 ```
 
 ### Target을 선언하고 직접 재생하기
 
-``PulseTarget``을 선언하고 `pulseTarget(_:)`으로 View에 연결하면, 버튼 action에서 `Pulse`나 `Timeline`을 재생할 수 있어요. `play()`는 재생 핸들 `PulsePlayback`을 돌려줘요.
+``PulseTarget``을 선언하고 `pulseTarget(_:)`으로 View에 연결한 뒤, Target에 `play`를 요청해요. `play`는 재생 핸들 `PulsePlayback`을 돌려줘요. 여러 Target을 한 시간표로 묶을 때는 `Timeline`과 `Pulse(target:)`을 써요.
 
 ```swift
 struct HeroCard: View {
-    @PulseTarget(.hidden) private var cardTarget
+    @PulseTarget private var card
 
     var body: some View {
         RoundedRectangle(cornerRadius: 16)
-            .pulseTarget(cardTarget)
-            .onAppear {
-                Pulse(target: cardTarget, playCount: 2, direction: .alternate) {
+            .pulseTarget(card)
+            .onTapGesture {
+                card.play(playCount: 2, direction: .alternate) {
                     Motion(properties: [.scale(from: 1, to: 1.1)], easing: .bezier(.ease), duration: 0.2)
                 }
-                .play { state in
+                .onCompletion { state in
                     print("끝났어요: \(state)")
                 }
             }
     }
 }
+```
+
+Preset은 이름만 넘겨요: `card.play(.bounce)`, `card.play(.slide.reversed)`.
+
+modifier로 재생하면서 밖에서 멈추거나 상태를 보려면 Target을 `target:`으로 넘겨요.
+
+```swift
+CardView()
+    .pulse(trigger: likeCount, target: card) { AnimateEffect.bounce }
 ```
 
 ### View를 넣고 뺄 때 재생하기
@@ -53,13 +62,12 @@ if isCardShown {
 
 ### 재생할 때 값 정하기
 
-Property 값에 `.variable("이름")`을 쓰고 `play(variables:)`로 값을 넘겨요.
+Property 값에 `.variable("이름")`을 쓰고 `variables:`로 값을 넘겨요.
 
 ```swift
-Pulse(target: badgeTarget) {
+badge.play(variables: ["selectedScale": 1.3]) {
     Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
 }
-.play(variables: ["selectedScale": 1.3])
 ```
 
 ### 동작 줄이기 따르기

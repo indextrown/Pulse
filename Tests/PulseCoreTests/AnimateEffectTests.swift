@@ -5,7 +5,7 @@ import Testing
 /// `AnimateEffect`가 기본 상태로 돌아오고, 회전 Property가 다른 Property와 같은 규칙으로 계산되는지 확인합니다.
 struct AnimateEffectTests {
     private static let effects: [(String, AnimateEffect)] = [
-        ("pulse", .pulse), ("bounce", .bounce), ("wiggle", .wiggle), ("shiver", .shiver), ("float", .float)
+        ("pop", .pop), ("bounce", .bounce), ("wiggle", .wiggle), ("shiver", .shiver), ("float", .float)
     ]
 
     @Test("모든 Effect는 기본 상태에서 시작해 기본 상태로 끝나고 투명도를 바꾸지 않는다", arguments: effects.map(\.0))
@@ -66,9 +66,9 @@ struct AnimateEffectTests {
     @Test("Builder에 Effect를 넣으면 Effect의 Motion으로 풀린다")
     func builderAcceptsEffect() {
         let pulse = Pulse(target: TargetID("like")) {
-            AnimateEffect.pulse
+            AnimateEffect.pop
         }
 
-        #expect(pulse.motions == AnimateEffect.pulse.motions)
+        #expect(pulse.motions == AnimateEffect.pop.motions)
     }
 }
