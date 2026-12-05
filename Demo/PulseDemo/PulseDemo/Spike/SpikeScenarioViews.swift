@@ -228,7 +228,7 @@ struct SpikeTimelineContent: View {
             serial {
                 Pulse(target: titleTarget) {
                     Motion(
-                        properties: [.opacity(from: 0, to: 1), .translateY(from: 16, to: 0)],
+                        .opacity(from: 0, to: 1), .translateY(from: 16, to: 0),
                         easing: .bezier(.out),
                         duration: 0.20
                     )
@@ -237,14 +237,14 @@ struct SpikeTimelineContent: View {
                 parallel {
                     Pulse(target: cardTarget) {
                         Motion(
-                            properties: [.opacity(from: 0, to: 1), .scale(from: 0.9, to: 1)],
+                            .opacity(from: 0, to: 1), .scale(from: 0.9, to: 1),
                             easing: .spring(.basic)
                         )
                     }
 
                     Pulse(target: actionTarget) {
                         Motion(
-                            properties: [.opacity(from: 0, to: 1), .translateX(from: 24, to: 0)],
+                            .opacity(from: 0, to: 1), .translateX(from: 24, to: 0),
                             easing: .spring(.small)
                         )
                     }
@@ -261,7 +261,7 @@ struct SpikeTimelineContent: View {
 
     private var itemEntrance: Motion {
         Motion(
-            properties: [.opacity(from: 0, to: 1), .translateY(from: 14, to: 0)],
+            .opacity(from: 0, to: 1), .translateY(from: 14, to: 0),
             easing: .bezier(.out),
             duration: 0.22
         )

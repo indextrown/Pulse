@@ -127,7 +127,7 @@ struct MotionFeaturesView: View {
             HStack {
                 Button("3회 왕복") {
                     policyTarget.play(playCount: 3, direction: .alternate) {
-                        Motion(properties: [.scale(from: 1, to: 1.12)], easing: .bezier(.ease), duration: 0.2)
+                        Motion(.scale(from: 1, to: 1.12), easing: .bezier(.ease), duration: 0.2)
                     }
                 }
 
@@ -161,8 +161,8 @@ struct MotionFeaturesView: View {
 
                 Button("재생") {
                     variableTarget.play(variables: ["selectedScale": selectedScale]) {
-                        Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .bezier(.out), duration: 0.15)
-                        Motion(properties: [.scale(from: .variable("selectedScale"), to: 1)], easing: .spring(.medium))
+                        Motion(.scale(from: 1, to: .variable("selectedScale")), easing: .bezier(.out), duration: 0.15)
+                        Motion(.scale(from: .variable("selectedScale"), to: 1), easing: .spring(.medium))
                     }
                 }
                 .buttonStyle(.bordered)

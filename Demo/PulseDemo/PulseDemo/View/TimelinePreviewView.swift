@@ -29,35 +29,27 @@ struct TimelinePreviewView: View {
     }
 
     private let titleEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateY(from: 16, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateY(from: 16, to: 0),
         easing: .bezier(.out),
         duration: 0.20
     )
 
     private let cardEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .scale(from: 0.9, to: 1)
-        ],
+        .opacity(from: 0, to: 1),
+        .scale(from: 0.9, to: 1),
         easing: .spring(.basic)
     )
 
     private let actionEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateX(from: 24, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateX(from: 24, to: 0),
         easing: .spring(.small)
     )
 
     private let itemEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateY(from: 14, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateY(from: 14, to: 0),
         easing: .bezier(.out),
         duration: 0.22
     )

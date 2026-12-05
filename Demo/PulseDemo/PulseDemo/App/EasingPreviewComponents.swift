@@ -76,11 +76,9 @@ struct EasingPreviewRow: View {
     private func play() {
         Pulse(target: target, playCount: 4, direction: .alternate) {
             Motion(
-                properties: [
-                    .translateX(from: 0, to: travelDistance),
-                    .scale(from: 1, to: 1.4),
-                    .rotation(from: 0, to: 8)
-                ],
+                .translateX(from: 0, to: travelDistance),
+                .scale(from: 1, to: 1.4),
+                .rotation(from: 0, to: 8),
                 easing: easing,
                 duration: duration
             )
