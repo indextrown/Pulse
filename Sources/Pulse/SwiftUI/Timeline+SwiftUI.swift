@@ -17,17 +17,6 @@ public extension Timeline {
         )
     }
 
-    /// Timeline을 재생하고, 재생이 끝나면(finished 또는 cancelled) `completion`을 부릅니다.
-    ///
-    /// - Parameter completion: 끝난 상태를 받습니다. 상태가 바뀐 뒤 다음 런루프에서 부릅니다.
-    /// - Returns: pause · resume · seek · cancel과 진행도를 다루는 재생 핸들입니다.
-    @available(*, deprecated, message: "play().onCompletion { }을 쓰세요.")
-    @MainActor
-    @discardableResult
-    func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {
-        play().onCompletion(completion)
-    }
-
     /// Variable 값을 넘겨 Timeline을 재생합니다. `resolving(variables).play()`와 같습니다.
     @MainActor
     @discardableResult

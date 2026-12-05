@@ -55,7 +55,7 @@ Xcode에서 File > Add Package Dependencies...를 선택한 뒤 저장소 주소
 https://github.com/indextrown/Pulse.git
 ```
 
-Dependency Rule은 Up to Next Minor Version, `0.3.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
+Dependency Rule은 Up to Next Minor Version, `0.4.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
 
 `Package.swift`에서 설치하려면 `dependencies`에 Pulse를 추가하세요.
 
@@ -63,7 +63,7 @@ Dependency Rule은 Up to Next Minor Version, `0.3.0`으로 설정하세요. 0.x�
 dependencies: [
     .package(
         url: "https://github.com/indextrown/Pulse.git",
-        .upToNextMinor(from: "0.3.0")
+        .upToNextMinor(from: "0.4.0")
     )
 ]
 ```
@@ -253,6 +253,17 @@ Property 목록, Easing, 시간을 묶으면 Motion 한 구간이에요. `{ }` �
 - 각 Motion은 **자기 `from`에서** 출발해요. 앞 Motion의 `to`와 다음 Motion의 `from`을 맞추면 끊김 없이 이어져요. 앞 Spring이 아직 정착하지 않았다면 그 순간의 값에서 이어 가요.
 - Motion에 넣지 않은 Property는 앞 Motion이 남긴 값을 유지해요. 어떤 Motion에도 없으면 기본값(투명도 1, 크기 1, 이동 0, 회전 0)이에요.
 - 자주 쓰는 Motion 묶음은 이름으로 써요. 등장은 `AnimateTransition.slide`, 주의 끌기는 `AnimateEffect.pop`이에요. `.reversed`를 붙이면 거꾸로 재생해요.
+- `{ }` 블록 안에서 `if` · `switch` · `for`를 써요. 조건이 거짓인 `if`는 그 줄을 쓰지 않은 것과 같아요.
+
+```swift
+.pulse(trigger: likeCount) {
+    Motion(.scale(from: 1, to: 1.4), easing: .bezier(.out), duration: 0.3)
+    if isFirstLike {
+        Haptic.impact(.light)
+    }
+    Motion(.scale(from: 1.4, to: 1), easing: .spring(.large))
+}
+```
 
 ### 어디에 그리고 언제 재생하나
 
@@ -887,6 +898,22 @@ Timeline {
                 buttonEntrance
             }
         }
+    }
+}
+.play()
+```
+
+`Timeline { }`과 `serial` · `parallel` · `stagger(interval:)` 안에서도 `for` · `if` · `switch`를 써요. 목록의 줄을 차례로 띄울 때는 `for`로 Pulse를 만들어요. `stagger` 안에서 조건이 거짓인 `if`는 간격 자리도 차지하지 않아요.
+
+```swift
+Timeline {
+    stagger(interval: 0.05) {
+        for rowTarget in rowTargets {
+            Pulse(target: rowTarget) { AnimateTransition.slide }
+        }
+    }
+    if showsBadge {
+        Pulse(target: badgeTarget) { AnimateEffect.pop }
     }
 }
 .play()

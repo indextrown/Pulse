@@ -93,6 +93,31 @@ public enum MotionBuilder {
         components.flatMap { $0 }
     }
 
+    /// `if`가 참이면 그 안의 요소를, 거짓이면 아무 요소도 넣지 않습니다.
+    public static func buildOptional(_ component: [PulseStep]?) -> [PulseStep] {
+        component ?? []
+    }
+
+    /// `if`-`else`와 `switch`에서 참인 첫 가지의 요소를 넣습니다.
+    public static func buildEither(first component: [PulseStep]) -> [PulseStep] {
+        component
+    }
+
+    /// `if`-`else`와 `switch`에서 참인 나머지 가지의 요소를 넣습니다.
+    public static func buildEither(second component: [PulseStep]) -> [PulseStep] {
+        component
+    }
+
+    /// `for` 반복마다 나온 요소를 선언 순서대로 이어 붙입니다.
+    public static func buildArray(_ components: [[PulseStep]]) -> [PulseStep] {
+        components.flatMap { $0 }
+    }
+
+    /// `if #available` 가지의 요소를 그대로 넣습니다.
+    public static func buildLimitedAvailability(_ component: [PulseStep]) -> [PulseStep] {
+        component
+    }
+
     /// Motion과 Haptic의 자리를 함께 돌려줍니다.
     public static func buildFinalResult(_ component: [PulseStep]) -> PulseContent {
         PulseContent(steps: component)

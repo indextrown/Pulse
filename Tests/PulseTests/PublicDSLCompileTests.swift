@@ -75,13 +75,39 @@ struct PublicDSLCompileTests {
             idPulse.play()
         }
 
+        // README의 빌더 안 if · for 예문이에요.
+        let likeCount = 0
+        let isFirstLike = true
+        let likeView = Text("like").pulse(trigger: likeCount) {
+            Motion(.scale(from: 1, to: 1.4), easing: .bezier(.out), duration: 0.3)
+            if isFirstLike {
+                Haptic.impact(.light)
+            }
+            Motion(.scale(from: 1.4, to: 1), easing: .spring(.large))
+        }
+        let rowTargets = [PulseTarget(), PulseTarget()]
+        let badgeTarget = PulseTarget(.hidden)
+        let showsBadge = false
+        let listTimeline = Timeline {
+            stagger(interval: 0.05) {
+                for rowTarget in rowTargets {
+                    Pulse(target: rowTarget) { AnimateTransition.slide }
+                }
+            }
+            if showsBadge {
+                Pulse(target: badgeTarget) { AnimateEffect.pop }
+            }
+        }
+
         _ = PublicTargetFixture()
+        _ = likeView
         _ = playBoundPulse
         _ = playTimeline
         _ = playIDPulse
 
         #expect(cardPulse.target == TargetID("card"))
         #expect(timeline.nodes.count == 1)
+        #expect(listTimeline.nodes == [.stagger(interval: 0.05, rowTargets.map { .pulse(Pulse(target: $0) { AnimateTransition.slide }) })])
     }
 }
 

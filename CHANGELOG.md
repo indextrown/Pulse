@@ -2,6 +2,54 @@
 
 Pulse의 버전별 변경 내용이에요. 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따르고, 1.0 전에는 마이너 버전에서 공개 API가 바뀔 수 있어요.
 
+## 0.4.0 - 2026-12-06
+
+`Timeline { }`과 `Pulse { }` 안에서 `if` · `for` · `switch`를 쓸 수 있어요. 재생이 끝났는지 보는 계산과 Spring 곡선 준비를 재생 준비 때 한 번만 해서, Target이 많을 때 프레임마다 드는 비용을 줄였어요. 0.3.0에서 deprecated로 둔 완료 처리 문법은 지웠어요.
+
+### 추가
+
+- **빌더 안 제어문**: `Timeline { }` · `serial` · `parallel` · `stagger(interval:)`와 Motion을 모으는 `{ }` 블록(`Pulse { }`, `.pulse(trigger:) { }`, `.pulseOnAppear { }`, `target.play { }`, `.transition(.pulse { })`) 안에서 `if`, `if`-`else`, `switch`, `for`, `if #available`을 써요.
+
+  ```swift
+  Timeline {
+      stagger(interval: 0.05) {
+          for rowTarget in rowTargets {
+              Pulse(target: rowTarget) { AnimateTransition.slide }
+          }
+      }
+      if showsBadge {
+          Pulse(target: badgeTarget) { AnimateEffect.pop }
+      }
+  }
+  .play()
+  ```
+
+- 조건이 거짓인 `if`는 그 줄을 쓰지 않은 것과 같아요. `stagger` 안에서는 간격 자리도 차지하지 않아요.
+
+### 변경
+
+- 재생 중 프레임마다 모든 Motion 구간을 다시 훑어 정착 시각을 구하던 계산을, 재생을 준비할 때 한 번만 해요. 맥(M1)에서 Target 50개를 `stagger`로 재생할 때 이 계산이 프레임당 약 4.9ms(`spring.basic`)에서 0.001ms 아래로 줄었어요.
+- Spring 곡선을 값을 구할 때마다 새로 만들지 않고 재생 준비 때 한 번 만들어요. 반동 없는 Spring(`quick` · `basic` · `small` · `slow`)의 값 계산 비용이 반동 있는 Spring과 비슷해졌어요.
+- 공개 API와 그려지는 값, 재생이 끝나는 시각은 그대로예요.
+
+### 삭제
+
+0.3.0에서 deprecated였던 문법이에요.
+
+| 지운 문법 | 대신 쓸 문법 |
+| --- | --- |
+| `pulse.play(completion: { state in ... })` | `pulse.play().onCompletion { state in ... }` |
+| `timeline.play(completion: { state in ... })` | `timeline.play().onCompletion { state in ... }` |
+
+`target.play { ... }`(Motion 블록을 받는 재생)는 다른 API라 그대로예요.
+
+### 0.3.0에서 옮기기
+
+| 0.3.0 | 0.4.0 |
+| --- | --- |
+| `Timeline(nodes: [.stagger(interval: 0.05, rows.map { .pulse(...) })])` | `Timeline { stagger(interval: 0.05) { for row in rows { Pulse(...) } } }` |
+| `timeline.play { state in ... }` | `timeline.play().onCompletion { state in ... }` |
+
 ## 0.3.0 - 2026-12-05
 
 기능은 그대로 두고 자주 쓰는 호출을 짧게 정리했어요. 0.2.0에서 deprecated로 둔 0.1.0 문법은 지웠고, 이번에 바꾼 완료 처리 문법은 deprecated 경고와 함께 남겨 두었다가 0.4.0에서 지워요.

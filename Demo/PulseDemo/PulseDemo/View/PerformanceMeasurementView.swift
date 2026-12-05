@@ -141,12 +141,18 @@ struct PerformanceMeasurementView: View {
 
     private func play(onEnd: (() -> Void)? = nil) {
         let motion = easing.motion
-        let pulses = (0..<rowCount).map { index in
-            TimelineNode.pulse(Pulse(target: MeasurementRow.targetID(index), motions: [motion]))
-        }
+        let count = rowCount
         let label = "N=\(rowCount) \(easing.rawValue)\(hint == .none ? "" : " " + hint.title)"
         probe.begin(label: label)
-        let playback = Timeline(nodes: [.stagger(interval: 0.03, pulses)]).play { [probe] state in
+        let playback = Timeline {
+            stagger(interval: 0.03) {
+                for index in 0..<count {
+                    Pulse(target: MeasurementRow.targetID(index)) { motion }
+                }
+            }
+        }
+        .play()
+        .onCompletion { [probe] state in
             probe.end(state: state)
             onEnd?()
         }

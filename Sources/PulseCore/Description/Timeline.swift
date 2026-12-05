@@ -44,6 +44,33 @@ public enum TimelineBuilder {
     public static func buildBlock(_ components: [TimelineNode]...) -> [TimelineNode] {
         components.flatMap { $0 }
     }
+
+    /// `if`가 참이면 그 안의 요소를, 거짓이면 아무 요소도 넣지 않습니다.
+    ///
+    /// 거짓인 `if`는 `stagger(interval:)` 안에서 간격 자리도 차지하지 않습니다.
+    public static func buildOptional(_ component: [TimelineNode]?) -> [TimelineNode] {
+        component ?? []
+    }
+
+    /// `if`-`else`와 `switch`에서 참인 첫 가지의 요소를 넣습니다.
+    public static func buildEither(first component: [TimelineNode]) -> [TimelineNode] {
+        component
+    }
+
+    /// `if`-`else`와 `switch`에서 참인 나머지 가지의 요소를 넣습니다.
+    public static func buildEither(second component: [TimelineNode]) -> [TimelineNode] {
+        component
+    }
+
+    /// `for` 반복마다 나온 요소를 선언 순서대로 이어 붙입니다.
+    public static func buildArray(_ components: [[TimelineNode]]) -> [TimelineNode] {
+        components.flatMap { $0 }
+    }
+
+    /// `if #available` 가지의 요소를 그대로 넣습니다.
+    public static func buildLimitedAvailability(_ component: [TimelineNode]) -> [TimelineNode] {
+        component
+    }
 }
 
 /// 자식 요소를 선언한 순서대로 배치합니다.
