@@ -1,0 +1,29 @@
+{
+  "title": "성능 측정 구현 아키텍처",
+  "plan": false,
+  "layers": [
+    { "name": "데모 앱", "boxes": [
+      { "id": "content", "kind": "mod", "name": "ContentView", "lines": ["path로 -perf-autorun 때 측정 화면 바로 열기", "DemoDestination.performanceMeasurement"] },
+      { "id": "measure", "kind": "add", "name": "PerformanceMeasurementView", "lines": ["MeasurementRow × N · stagger 0.03", "자동 측정 runMatrix"] },
+      { "id": "probe", "kind": "add", "name": "FrameProbe · FrameProbeView", "lines": ["간격 · 25ms 초과 · 원점까지", "signpost · NSLog PERF"] },
+      { "id": "hint", "kind": "add", "name": "FrameRateHint", "lines": ["CADisplayLink 30 · 120Hz 힌트", "링크 평균 간격"] },
+      { "id": "plist", "kind": "add", "name": "PulseDemo-Info.plist", "lines": ["CADisableMinimumFrameDurationOnPhone"] },
+      { "id": "pbx", "kind": "mod", "name": "project.pbxproj", "lines": ["INFOPLIST_FILE = PulseDemo-Info.plist (Debug · Release)"] }
+    ] },
+    { "name": "Pulse (SwiftUI 어댑터)", "boxes": [
+      { "id": "target", "kind": "same", "name": "PulseTarget", "lines": ["이름 Target perf-row-i · .hidden"] }
+    ] },
+    { "name": "PulseCore Playback", "boxes": [
+      { "id": "playback", "kind": "same", "name": "PulsePlayback", "lines": ["state · play(completion:)"] }
+    ] },
+    { "name": "테스트", "boxes": [
+      { "id": "tests", "kind": "mod", "name": "OriginRuleTests", "lines": ["30Hz Fixture 원점 266_667"] }
+    ] }
+  ],
+  "arrows": [
+    { "from": "content", "to": "measure", "label": "이동" },
+    { "from": "measure", "to": "target", "label": "pulseTarget × N" },
+    { "from": "probe", "to": "playback", "label": "state" },
+    { "from": "tests", "to": "playback", "label": "33.3ms 프레임 열" }
+  ]
+}
