@@ -98,7 +98,7 @@ struct ReadmeGIFRenderer {
     }
 
     @Test func timelineFrames() throws {
-        let ids = ["icon", "title", "row1", "row2", "row3"].map(TargetID.init)
+        let ids: [TargetID] = ["icon", "title", "row1", "row2", "row3"]
         let timeline = Timeline {
             serial {
                 Pulse(target: ids[0]) { AnimateTransition.scale }
@@ -133,7 +133,7 @@ struct ReadmeGIFRenderer {
     }
 
     @Test func parallelFrames() throws {
-        let ids = ["photo", "title", "badge"].map(TargetID.init)
+        let ids: [TargetID] = ["photo", "title", "badge"]
         let timeline = Timeline {
             parallel {
                 Pulse(target: ids[0]) { AnimateTransition.scale }
