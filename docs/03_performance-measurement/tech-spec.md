@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `perf/measurement` (main `c845417`에서 땀)
-- 상태: 구현 멈춤, 남은 일은 기획만 (2026-12-06). 1 · 3단계 끝, 2단계는 signpost 확인만 남음, 4단계는 60Hz 앱 안 지표까지 (`c845417` 위 커밋 전 변경)
+- 상태: 닫음 (2026-12-06). 1 · 3단계 끝, 2 · 4단계는 60Hz 앱 안 지표까지 하고 남은 항목은 안 함, 5 · 6 · 7단계는 `docs/04_release-0-4-0`으로 옮김(D-13) (`e93e5e9`)
 - 작성일: 2026-12-05
 - 출처: 사용자 요청(2026-12-05) "승인 계획해", 승인한 추천 "성능: 고칠 곳보다 재 볼 곳이 먼저예요 … 목록 50줄에 stagger를 걸었을 때 프레임 드롭이 있는지 Instruments로 재요 … 30Hz 화면에서 시작이 늦어지는지 … 재 보고 문제가 보이면 그때 개선을 기획하는 순서가 맞아요"
 - 같은 내용: `tech-spec.html`, https://claude.ai/artifact/VDXXYDUErCfHsgEN91uWiQ
@@ -113,9 +113,9 @@ bounce 0 Spring은 0.001초씩 도는 루프로 정착 시간을 구해요
 | Q5 | Core 마이크로 벤치는 저장소에 남기지 않고, 잴 때만 임시 테스트로 돌려 수치를 스펙에 적을까요? | 네 |
 | Q6 | 30Hz 원점 지연이나 TimelineView 공급 구조가 문제로 나오면 이 스펙에 넣지 않고 별도 기획으로 할까요? | 네 |
 | Q7 | 01 스펙의 "확인 못 한 것" 행은 고치지 않고, 03 스펙이 맡는 행만 가리킬까요? | 네 |
-| Q8 | 4단계 판정을 60Hz 앱 안 지표로 닫고, xctrace(USB) hitch · CPU 기록은 하지 않을까요? | 네 |
-| Q9 | `settleDuration`을 재생마다 한 번만 계산하는 개선(R8)은 판정과 상관없이 할까요? | 네 |
-| Q10 | 지금까지(1~3단계)를 `perf/measurement` 브랜치로 커밋하고 PR을 열까요? 7단계 한계 문서 수정도 같은 PR에 넣어요 | 네 |
+| Q8 | 4단계 판정을 60Hz 앱 안 지표로 닫고, xctrace(USB) hitch · CPU 기록은 하지 않을까요? | 네(답함, D-13) |
+| Q9 | `settleDuration`을 재생마다 한 번만 계산하는 개선(R8)은 판정과 상관없이 할까요? | 네(답함, D-13) |
+| Q10 | 지금까지(1~3단계)를 `perf/measurement` 브랜치로 커밋하고 PR을 열까요? 7단계 한계 문서 수정도 같은 PR에 넣어요 | 네(답함, D-13) |
 
 ### 확인 못 한 것
 
@@ -237,6 +237,7 @@ main `c845417` 기준이에요.
 | D-10 | 3단계 완료 조건을 "빌드한 앱 Info.plist에 키가 `true`이고, 기기에서 120Hz 힌트 CADisplayLink가 약 8.3ms 간격을 받는다"로 바꿔요 | 처음 조건(측정 화면 평균 약 8.3ms)은 키가 아니라 `TimelineView(.animation)`의 60Hz 간격 때문에 채울 수 없어요(근거 3) | 사용자 · 2026-12-05 | R5, 3단계 |
 | D-11 | 화면 갱신률(120Hz로 그리기, 30Hz 재현)은 이 스펙에서 더 다루지 않고 별도 기획으로 넘겨요 | 키 · 힌트와 상관없이 Pulse 프레임이 16.7ms 간격이라 이 스펙의 120 · 30Hz 칸은 만들 수 없어요. 사용자가 "헤르즈 관련은 패스"라고 정했어요(2026-12-06) | 사용자 · 2026-12-05, 2026-12-06 | R5, R6, Q6 |
 | D-12 | 남은 일(4단계 xctrace · 판정, 5~7단계)은 기획만 하고 구현을 멈춰요 | 사용자 요청 "더할거있는지 파악해 기획만만들고"(2026-12-06) | 사용자 · 2026-12-06 | 4~7단계 |
+| D-13 | R8 · R9와 7단계는 0.4.0 출시 스펙(`docs/04_release-0-4-0/tech-spec.md`)으로 옮겨요. 방식은 04 D-3(`MotionPlan`이 정착 시각을 저장) · D-4(`Segment`가 Spring 곡선을 저장)이고 D-5 · D-6 대신 써요. 2단계 signpost 확인과 4단계 xctrace · Time Profiler · 판정 항목은 하지 않아요 | 사용자가 0.4.0 출시로 묶어 전체 승인했어요(2026-12-06). D-5는 `MotionTrack` · Transition 경로를 남기고, D-6은 루프 값과 같게 만들기 어려워요. 60Hz 앱 안 지표가 Q4 기준 안이에요(근거 3) | 사용자 · 2026-12-06 | R8, R9, R10, 2 · 4~7단계 |
 
 ### 질문
 
@@ -249,9 +250,9 @@ main `c845417` 기준이에요.
 | Q5 | Core 마이크로 벤치는 저장소에 남기지 않고, 잴 때만 임시 테스트로 돌려 수치를 스펙에 적을까요? | 네 | 예전 `Benchmarks/PulseRuntimeBaseline`도 머지 뒤 지웠어요(01 스펙 `tech-spec.md:516,580,614`). 시간을 재는 테스트는 CI에서 흔들려요 | 승인 때 추천 채택 (2026-12-05) |
 | Q6 | 30Hz 원점 지연이나 TimelineView 공급 구조가 문제로 나오면 이 스펙에 넣지 않고 별도 기획으로 할까요? | 네 | `OriginRule` 기준을 바꾸려면 120Hz · 가변 주사율 검증이 따로 필요해요. CADisplayLink는 Sources에서 금지라 검사 스크립트를 바꾸는 일이 따라와요(`check-core-imports.sh:19`) | 승인 때 추천 채택 (2026-12-05) |
 | Q7 | 01 스펙의 "확인 못 한 것" 행은 고치지 않고, 03 스펙이 맡는 행(②③④⑥⑦)만 가리킬까요? | 네 | 01은 끝난 스펙이에요. ① 표시 시각은 R2 · xctrace 비교로, ⑤ 떨림 · ⑧ macOS는 안 해요 | 승인 때 추천 채택 (2026-12-05) |
-| Q8 | 4단계 판정을 60Hz 앱 안 지표로 닫고, xctrace(USB) hitch · CPU 기록은 하지 않을까요? | 네 | 60Hz에서 N=50 · 이징 3종 30회 모두 25ms 초과 간격이 0이라 Q4의 앱 안 기준 안이에요(근거 3). 120Hz는 만들 수 없어(D-11) xctrace로 볼 칸이 60Hz뿐이에요. 대신 CPU 비중과 signpost 구간은 확인 못 한 채로 남아요 | 답 전 |
-| Q9 | `settleDuration`을 재생마다 한 번만 계산하는 개선(R8)은 판정과 상관없이 할까요? | 네 | 프레임은 밀리지 않았지만 맥 M1에서 N=50 · spring.basic이 프레임마다 5.72ms를 써요(근거 3). 60Hz 예산 16.7ms의 약 3분의 1이라 다른 UI가 무거운 앱에서는 밀릴 수 있어요(추론). 한 파일이고 공개 API · 동작은 그대로예요(D-5). R9는 R8 뒤 벤치로 다시 정해요 | 답 전 |
-| Q10 | 지금까지(1~3단계)를 `perf/measurement` 브랜치로 커밋하고 PR을 열까요? 7단계 한계 문서 수정도 같은 PR에 넣어요 | 네 | 1~3단계는 검증 명령이 모두 종료 코드 0이에요. 한계 문서(`timeline-initial-playback-troubleshooting.md:92`)에 넣을 결과(30Hz는 힌트로 못 만듦, 1단계 테스트로 266.7ms 고정, TimelineView 16.7ms)가 이미 나왔어요 | 답 전 |
+| Q8 | 4단계 판정을 60Hz 앱 안 지표로 닫고, xctrace(USB) hitch · CPU 기록은 하지 않을까요? | 네 | 60Hz에서 N=50 · 이징 3종 30회 모두 25ms 초과 간격이 0이라 Q4의 앱 안 기준 안이에요(근거 3). 120Hz는 만들 수 없어(D-11) xctrace로 볼 칸이 60Hz뿐이에요. 대신 CPU 비중과 signpost 구간은 확인 못 한 채로 남아요 | 네. 04 스펙 Q10으로 전체 승인에 포함했어요 (2026-12-06) |
+| Q9 | `settleDuration`을 재생마다 한 번만 계산하는 개선(R8)은 판정과 상관없이 할까요? | 네 | 프레임은 밀리지 않았지만 맥 M1에서 N=50 · spring.basic이 프레임마다 5.72ms를 써요(근거 3). 60Hz 예산 16.7ms의 약 3분의 1이라 다른 UI가 무거운 앱에서는 밀릴 수 있어요(추론). 한 파일이고 공개 API · 동작은 그대로예요(D-5). R9는 R8 뒤 벤치로 다시 정해요 | 네. 04 스펙 R6 · R7로 옮겼어요(D-13) (2026-12-06) |
+| Q10 | 지금까지(1~3단계)를 `perf/measurement` 브랜치로 커밋하고 PR을 열까요? 7단계 한계 문서 수정도 같은 PR에 넣어요 | 네 | 1~3단계는 검증 명령이 모두 종료 코드 0이에요. 한계 문서(`timeline-initial-playback-troubleshooting.md:92`)에 넣을 결과(30Hz는 힌트로 못 만듦, 1단계 테스트로 266.7ms 고정, TimelineView 16.7ms)가 이미 나왔어요 | 커밋 · 푸시 됨(`94c08b9` · `e93e5e9`). PR은 0.4.0 PR로 합치고 한계 문서는 04 6단계에서 고쳐요 (2026-12-06) |
 
 ## 개발 체크리스트
 
@@ -281,7 +282,7 @@ main `c845417` 기준이에요.
 - [x] 검사 먼저: `ContentView`에 case와 link를 먼저 넣고 `xcodebuild`가 실패하는지(화면 타입 없음) 봐요. 화면을 더한 뒤 종료 코드 0을 봐요 — 확인: 화면 파일을 뺀 채 데모 Release `xcodebuild` 종료 코드 65(`cannot find 'PerformanceMeasurementView' in scope`), 더한 뒤 종료 코드 0 (커밋 전)
 - [x] 줄 View마다 이름 Target을 두고, 부모가 `Timeline(nodes: [.stagger(interval:, nodes)])`로 재생해요. N(10 · 50)과 이징 3종을 고를 수 있게 해요 — 확인: `PerformanceMeasurementView.swift` `MeasurementRow` · `play(onEnd:)`, 눈 확인: 사용자가 기기 i에서 50줄이 한 화면에 들어오는 것을 봄(2026-12-05) (커밋 전)
 - [x] 지표 `TimelineView`를 둬요: 프레임 수, 평균 · 최대 간격, 25ms 초과 수, 원점까지 시간 — 확인: 기기 i 콘솔 `PERF N=50 spring.basic · finished | 프레임 135 · 평균 16.5ms · 최대 16.7ms · 25ms 초과 0 · 원점까지 10.9ms` 등 30줄(근거 3), `xcrun devicectl device install app` 종료 코드 0 (커밋 전)
-- [ ] `os_signpost(.animationBegin)`을 `play` 때, 같은 log · name · signpostID의 `.end`를 `onCompletion`에서 기록해요 — 코드는 넣음(`FrameProbe.begin` · `finishSignpost`). Instruments에서 구간이 보이는지는 4단계 xctrace 전이라 확인 못 함
+- [ ] `os_signpost(.animationBegin)`을 `play` 때, 같은 log · name · signpostID의 `.end`를 `onCompletion`에서 기록해요 — 코드는 넣음(`FrameProbe.begin` · `finishSignpost`). Instruments 확인은 안 함(D-13)
 - [x] 데모 CADisplayLink로 30Hz 힌트 토글을 둬요(D-4) — 확인: 갱신률 힌트 Picker(힌트 없음 · 30Hz · 120Hz). 기기 i `PERF DONE 힌트 링크 평균=33.32ms`(30Hz), `=8.36ms`(120Hz), 기기 Release `xcodebuild` 종료 코드 0 (커밋 전)
 - [x] 자동 측정 실행 인자 `-perf-autorun` · `-perf-runs` · `-perf-30hz` · `-perf-120hz`를 둬요(D-8) — 확인: `xcrun devicectl device process launch --console --terminate-existing --device <UDID> com.indextrown.PulseDemo -- -perf-autorun`로 `PERF` 30줄과 `PERF DONE` 출력, 그 전 기기 Release `xcodebuild` 종료 코드 0 · `devicectl device install app` 종료 코드 0 (커밋 전)
 
@@ -306,9 +307,9 @@ main `c845417` 기준이에요.
 
 - [ ] 검사 먼저: 지금 `xctrace list devices`에서 기기가 Offline인 것을 봐요. USB로 연결한 뒤(Q3) 온라인이 되는지 봐요 — 하지 않음(D-12)
 - [x] Release로 설치 · 실행하고 앱 안 지표 매트릭스를 칸마다 5회 재요 — 확인: 60Hz 칸 N(10 · 50) × 이징 3종 × 5회, 키 전 · 키 뒤 각 30줄. 120 · 30Hz 칸은 만들지 못함(D-11)(근거 3), `devicectl device install app` 종료 코드 0 (커밋 전)
-- [ ] Animation Hitches로 기록하고 `export --toc`로 스키마를 확인한 뒤 hitch를 뽑아요. Deferred가 실패하면 우회한 방법을 적어요
-- [ ] Time Profiler로 CPU와 `settleDuration` 비중을 봐요(N=50, spring.basic)
-- [ ] 맥 임시 벤치를 다시 돌려 수치를 적고, Q4 기준으로 판정을 적어요
+- [ ] Animation Hitches로 기록하고 `export --toc`로 스키마를 확인한 뒤 hitch를 뽑아요. Deferred가 실패하면 우회한 방법을 적어요 — 안 함(D-13)
+- [ ] Time Profiler로 CPU와 `settleDuration` 비중을 봐요(N=50, spring.basic) — 안 함(D-13)
+- [ ] 맥 임시 벤치를 다시 돌려 수치를 적고, Q4 기준으로 판정을 적어요 — 안 함(D-13). 잠정 판정은 진행 기록에 있어요
 
 ### 5. (조건부) settleDuration 한 번만 계산 (R8)
 
@@ -318,8 +319,8 @@ main `c845417` 기준이에요.
 
 완료 조건: `swift test` 종료 코드 0, 그리고 맥 임시 벤치에서 `PulsePlayback.values(for:frame:)` 경로(spring.basic)의 N=50 / N=10 비용 배수가 6 이하
 
-- [ ] 검사 먼저: 임시 벤치를 `values(for:frame:)` 경로(spring.basic)로 돌려 배수가 24 이상(실패)인지 봐요. 고친 뒤 6 이하인지 봐요
-- [ ] `init`에서 정착 시각을 저장하고 `finishIfSettled`(`:349`)와 `settledValues`(`:215`)가 그 값을 쓰게 해요
+- [ ] 검사 먼저: 임시 벤치를 `values(for:frame:)` 경로(spring.basic)로 돌려 배수가 24 이상(실패)인지 봐요. 고친 뒤 6 이하인지 봐요 — 04로 옮김(D-13)
+- [ ] `init`에서 정착 시각을 저장하고 `finishIfSettled`(`:349`)와 `settledValues`(`:215`)가 그 값을 쓰게 해요 — 04로 옮김(D-13)
 
 ### 6. (조건부) 임계 감쇠 정착 시간 (R9)
 
@@ -329,8 +330,8 @@ main `c845417` 기준이에요.
 
 완료 조건: `swift test --filter EvaluatorTests` 종료 코드 0
 
-- [ ] 검사 먼저: bounce 0 토큰 4개(quick · basic · small · slow)의 기본 duration과 지정 duration 세 개(0.2 · 0.5 · 1.0초)에서 지금 `settlingTime`을 고정하는 테스트를 더해요. 임시 벤치에서 생성 비용이 5단계 뒤에도 기준을 넘는지 봐요
-- [ ] D-6 방식으로 루프를 없애고, 고정한 값이 그대로인지 봐요
+- [ ] 검사 먼저: bounce 0 토큰 4개(quick · basic · small · slow)의 기본 duration과 지정 duration 세 개(0.2 · 0.5 · 1.0초)에서 지금 `settlingTime`을 고정하는 테스트를 더해요. 임시 벤치에서 생성 비용이 5단계 뒤에도 기준을 넘는지 봐요 — 04로 옮김(D-13)
+- [ ] D-6 방식으로 루프를 없애고, 고정한 값이 그대로인지 봐요 — 04로 옮김(D-13)
 
 ### 7. 통합 확인과 한계 문서 (R10)
 
@@ -340,8 +341,8 @@ main `c845417` 기준이에요.
 
 완료 조건: 검증 명령 5개 모두 종료 코드 0
 
-- [ ] 검사 먼저: 4단계에서 기준을 넘은 칸을 재측정 대상으로 적어요. 개선 전 수치가 실패 기록이고, 개선 뒤 기기에서 다시 재 기준 안에 드는지 봐요
-- [ ] `:92` 문장을 측정 결과(30Hz 재현 여부, 원점까지 시간)로 고쳐요
+- [ ] 검사 먼저: 4단계에서 기준을 넘은 칸을 재측정 대상으로 적어요. 개선 전 수치가 실패 기록이고, 개선 뒤 기기에서 다시 재 기준 안에 드는지 봐요 — 04 7단계로 옮김(D-13)
+- [ ] `:92` 문장을 측정 결과(30Hz 재현 여부, 원점까지 시간)로 고쳐요 — 04 6단계로 옮김(D-13)
 
 ## 근거 1. 이 저장소 코드 조사 (main c845417, 2026-12-05)
 
@@ -425,6 +426,7 @@ main `c845417` 기준이에요.
 - 2026-12-05: 사용자가 승인했어요(Q1~Q7 추천 채택). `perf/measurement` 브랜치에서 1단계(30Hz Fixture), 2단계(측정 화면 · 자동 측정), 3단계(120Hz 키)를 했어요.
 - 2026-12-05: 3단계에서 키를 켜도 측정 화면 간격이 16.7ms였어요. 저전력 끔 · 화면 최대 120Hz를 확인하고, 120Hz · 30Hz 힌트 CADisplayLink는 요청한 간격(8.36ms · 33.32ms)을 받는데 `TimelineView(.animation)`만 16.7ms인 것을 봤어요. 사용자가 완료 조건 변경(D-10)과 별도 기획(D-11)을 정했어요.
 - 2026-12-06: 사용자가 "헤르즈 관련은 패스, 더할 거 파악해 기획만"이라고 해서 구현을 멈췄어요(D-12). 잠정 판정: 60Hz에서 N=50도 25ms 초과 간격 0 / 30회라 Q4 앱 안 기준 안이에요. hitch 시간 비율 · CPU는 재지 않았어요. 남은 일은 Q8~Q10으로 물어요.
+- 2026-12-06: 1~3단계를 `perf/measurement`에 커밋 · 푸시했어요(`94c08b9`, `e93e5e9`). 사용자가 빌더 제어문 · 성능 개선을 0.4.0 출시로 묶어 전체 승인했어요. Q8~Q10에 답을 적고, 남은 일을 04 스펙으로 옮겨 이 스펙을 닫았어요(D-13).
 
 ### 구현 기록 (`c845417` 위 커밋 전 변경, 2026-12-06)
 
@@ -470,3 +472,4 @@ PulseCore Playback      (그대로) PulsePlayback  state · play(completion:)
 | --- | --- |
 | 2026-12-05 | 처음 작성(조사 · 계획 · 검토 반영) |
 | 2026-12-06 | 1~3단계 구현 기록, 기기 측정 결과, D-8~D-12, Q8~Q10 추가. 3단계 완료 조건을 D-10으로 바꿈(사용자) |
+| 2026-12-06 | Q8~Q10 답, D-13 추가, 남은 단계를 04로 옮기고 닫음 |
