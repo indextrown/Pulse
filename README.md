@@ -82,9 +82,7 @@ dependencies: [
 
 하트 버튼을 누를 때마다 살짝 커졌다가 반동하며 돌아오게 만들어 볼게요. `.pulse(trigger:)`는 `trigger` 값이 바뀔 때마다 블록 안의 `Motion`을 선언 순서대로 재생해요.
 
-<p align="center">
-  <img src="docs/assets/first-animation.gif" width="360" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
-</p>
+<img src="docs/assets/first-animation.gif" width="300" align="right" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
 
 ```swift
 import SwiftUI
@@ -100,8 +98,15 @@ struct LikeButton: View {
             Image(systemName: "heart.fill")
                 .font(.largeTitle)
                 .pulse(trigger: likeCount) {
-                    Motion(properties: [.scale(from: 1, to: 1.3)], easing: .bezier(.out), duration: 0.12)
-                    Motion(properties: [.scale(from: 1.3, to: 1)], easing: .spring(.medium))
+                    Motion(
+                        properties: [.scale(from: 1, to: 1.3)],
+                        easing: .bezier(.out),
+                        duration: 0.12
+                    )
+                    Motion(
+                        properties: [.scale(from: 1.3, to: 1)],
+                        easing: .spring(.medium)
+                    )
                 }
         }
     }
@@ -210,9 +215,7 @@ Motion(properties: [.scale(from: 0.8, to: 1)], easing: .spring(.large), duration
 
 `Motion`은 바뀔 속성, 이징, 재생 시간, 지연 시간을 묶은 설명 값이에요. `Motion`은 어떤 UI에 적용할지를 직접 갖지 않고 움직임을 직접 재생하지도 않아요.
 
-<p align="center">
-  <img src="docs/assets/motion.gif" width="400" alt="위쪽 entrance 카드가 투명한 상태에서 16pt 아래부터 올라오고, 아래 다섯 타일이 opacity, scale, translateX, translateY, rotation을 하나씩 바꾸며 나타나는 모습">
-</p>
+<img src="docs/assets/motion.gif" width="280" align="right" alt="위쪽 entrance 카드가 투명한 상태에서 16pt 아래부터 올라오고, 아래 다섯 타일이 opacity, scale, translateX, translateY, rotation을 하나씩 바꾸며 나타나는 모습">
 
 ```swift
 let entrance = Motion(
@@ -517,9 +520,7 @@ let state = await Timeline { ... }.play().completion
 
 `if`로 넣고 빼는 View에는 `AnyTransition.pulse(_:)`를 붙여요. 들어올 때 Transition을, 나갈 때 그 역순을 재생하고, SwiftUI는 퇴장 Motion이 끝날 때까지 View를 남겨 둬요. Transition이 자기 재생 시간을 가지므로 `withAnimation` 없이 상태만 바꾸면 돼요.
 
-<p align="center">
-  <img src="docs/assets/transition.gif" width="400" alt="fade, scale, slide 카드가 퇴장 Motion으로 사라졌다가 등장 Motion으로 다시 나타나는 모습">
-</p>
+<img src="docs/assets/transition.gif" width="320" align="right" alt="fade, scale, slide 카드가 퇴장 Motion으로 사라졌다가 등장 Motion으로 다시 나타나는 모습">
 
 ```swift
 if isCardShown {
@@ -586,13 +587,19 @@ card.play(.slide.reversed).onCompletion { state in
 
 `AnimateEffect`는 제자리에서 움직였다가 원래 상태로 돌아오는 Motion을 이름으로 제공해요. 버튼을 눌렀을 때나 입력이 틀렸을 때처럼 상태는 그대로 두고 눈길만 끌 때 써요.
 
-<p align="center">
-  <img src="docs/assets/effects.gif" width="360" alt="카드에 pop, bounce, wiggle, shiver Effect를 차례로 재생하는 모습">
-</p>
+<img src="docs/assets/effects.gif" width="300" align="right" alt="카드에 pop, bounce, wiggle, shiver Effect를 차례로 재생하는 모습">
 
 ```swift
-Button("Like") {
-    likeButton.play(.bounce)
+@PulseTarget private var card
+
+CardView()
+    .pulseTarget(card)
+
+HStack {
+    Button("pop") { card.play(.pop) }
+    Button("bounce") { card.play(.bounce) }
+    Button("wiggle") { card.play(.wiggle) }
+    Button("shiver") { card.play(.shiver) }
 }
 ```
 
@@ -650,11 +657,9 @@ let schedule = try timeline.makeSchedule()
 
 `makeSchedule()`은 중첩된 시간 관계를 각 Motion의 절대 시작·종료 시점으로 바꿔요. 같은 Target을 제어하는 Motion 구간이 겹치면 오류가 발생해요. 앞 Motion의 종료 시점과 다음 Motion의 시작 시점이 같으면 정상적인 연속 실행으로 처리해요.
 
-<p align="center">
-  <img src="docs/assets/timeline.gif" width="320" alt="성공 화면의 아이콘, 제목, 정보 행, 버튼이 Timeline 순서대로 나타나는 모습">
-</p>
-
 SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 화면에 마운트된 Target(`PulseTarget` 또는 같은 `TargetID`를 쓰는 View)과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않아요.
+
+<img src="docs/assets/timeline.gif" width="240" align="right" alt="성공 화면의 아이콘, 제목, 정보 행, 버튼이 Timeline 순서대로 나타나는 모습">
 
 ```swift
 Timeline {
