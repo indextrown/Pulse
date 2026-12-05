@@ -4,9 +4,9 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 애니메이션을 만들 때마다 곡선과 재생 시간을 새로 정하면 같은 UI도 화면마다 다른 리듬으로 움직여요. Pulse는 `Easing.spring(.quick)`, `Easing.bezier(.out)`처럼 의도가 드러나는 이징 토큰을 재사용해 움직임의 기준을 유지해요.
 
-<p align="center">
-  <img src="docs/assets/timeline.gif" width="320" alt="성공 화면의 아이콘, 제목, 정보 행, 버튼이 Timeline 순서대로 나타나는 모습">
-</p>
+| ![Success Timeline](docs/assets/example-success.gif) | ![Timeline](docs/assets/example-timeline.gif) | ![Spring](docs/assets/example-spring.gif) | ![Transition](docs/assets/example-transition.gif) | ![Effect](docs/assets/example-effects.gif) |
+| :---: | :---: | :---: | :---: | :---: |
+| 성공 화면 Timeline | Serial · Parallel · Stagger | Spring 토큰 비교 | 등장 · 퇴장 Transition | Effect Preset |
 
 > Pulse는 0.x 버전이에요. 1.0 전까지는 마이너 버전에서 공개 API가 바뀔 수 있어요. 바뀐 내용은 [CHANGELOG](CHANGELOG.md)에 적어요.
 
@@ -650,6 +650,10 @@ let schedule = try timeline.makeSchedule()
 
 `makeSchedule()`은 중첩된 시간 관계를 각 Motion의 절대 시작·종료 시점으로 바꿔요. 같은 Target을 제어하는 Motion 구간이 겹치면 오류가 발생해요. 앞 Motion의 종료 시점과 다음 Motion의 시작 시점이 같으면 정상적인 연속 실행으로 처리해요.
 
+<p align="center">
+  <img src="docs/assets/timeline.gif" width="320" alt="성공 화면의 아이콘, 제목, 정보 행, 버튼이 Timeline 순서대로 나타나는 모습">
+</p>
+
 SwiftUI에서 Timeline을 직접 재생하려면 각 Pulse를 화면에 마운트된 Target(`PulseTarget` 또는 같은 `TargetID`를 쓰는 View)과 연결하고 `play()`를 호출하세요. 별도의 Player나 SwiftUI 상태 객체는 필요하지 않아요.
 
 ```swift
@@ -719,7 +723,7 @@ if case .pulse(let pulse) = try PulseSpec(json: data) {
 
 [`Demo/PulseDemo/PulseDemo.xcodeproj`](Demo/PulseDemo/PulseDemo.xcodeproj)를 Xcode에서 열고 `PulseDemo` scheme을 실행하세요.
 
-데모에서는 같은 상태 변화에 이징 토큰을 바꾸어 적용하고 움직임을 직접 비교할 수 있어요.
+데모에서는 같은 상태 변화에 이징 토큰을 바꾸어 적용하고 움직임을 직접 비교할 수 있어요. README 맨 위의 예제 GIF도 이 데모를 녹화한 거예요.
 
 - README의 첫 애니메이션과 `Motion` 예제를 그대로 재생하는 README Tutorial 화면
 - 모든 이징 토큰을 한눈에 보여주는 카탈로그
