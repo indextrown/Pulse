@@ -19,6 +19,7 @@ Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/p
 **시작하기**
 - [요구 사항](#요구-사항) · [설치하기](#설치하기)
 - [첫 애니메이션 만들기](#첫-애니메이션-만들기)
+- [두 가지 재생 방식](#두-가지-재생-방식)
 - [문법 한눈에 보기](#문법-한눈에-보기)
 
 **움직임 설명하기**
@@ -113,6 +114,69 @@ struct LikeButton: View {
 첫 Motion은 0.12초 동안 1.3배로 커지고, 두 번째 Motion은 `.spring(.medium)`의 약한 반동으로 원래 크기에 돌아와요.
 
 Bezier 토큰은 재생 시간을 갖고 있지 않아서 `duration`을 반드시 넘겨야 해요. Spring 토큰은 기본 재생 시간이 있어서 `duration`을 빼도 돼요.
+
+## 두 가지 재생 방식
+
+Pulse는 두 가지 방식으로 재생해요. **값이 바뀔 때마다** 재생하려면 `@State` + `.pulse(trigger:)`를, **원하는 시점에** 재생하려면 `@PulseTarget` + `play()`를 써요. 낼 수 있는 효과는 같고 재생 계기만 달라요. 두 방식을 함께 쓸 수도 있어요.
+
+| | `@State` + `.pulse(trigger:)` | `@PulseTarget` + `play()` |
+| --- | --- | --- |
+| 선언한 변수 | 변화를 감지할 값. 예: `likeCount` | 움직일 View를 가리키는 Target. 예: `passwordField` |
+| 재생 계기 | 값이 이전 값과 달라질 때 | `play`를 호출할 때 |
+| 효과를 정하는 곳 | View의 `.pulse(trigger:)` 블록 | `play`를 호출하는 곳 |
+| 잘 맞는 상황 | 좋아요 수가 바뀔 때마다 하트 튕기기 | 입력이 틀릴 때마다 같은 입력창 흔들기 |
+
+### ① 값이 바뀔 때마다: `@State` + `.pulse(trigger:)`
+
+```swift
+@State private var likeCount = 0
+
+Image(systemName: "heart.fill")
+    .pulse(trigger: likeCount) {
+        AnimateEffect.pop
+    }
+
+Button("좋아요") { likeCount += 1 }
+```
+
+`likeCount`가 바뀔 때마다 하트가 튕겨요. Target을 따로 선언하지 않아요.
+
+### ② 원하는 시점에: `@PulseTarget` + `play()`
+
+```swift
+@PulseTarget private var passwordField
+
+PasswordField()
+    .pulseTarget(passwordField)
+
+Button("확인") {
+    if !isPasswordValid {
+        passwordField.play(.shiver)
+    }
+}
+```
+
+틀릴 때마다 `play`를 호출하므로 같은 실수를 반복해도 매번 흔들려요.
+
+같은 일을 `@State private var hasError = false`와 `.pulse(trigger: hasError)`로 하면 두 번째 실패에서 `hasError`가 이미 `true`라 값이 바뀌지 않고, 다시 흔들리지 않아요. 오류를 풀어 `true`에서 `false`로 바뀔 때는 오히려 흔들려요. 화면에 이미 의미 있는 값이 있고 그 변화를 보여 주려면 `trigger`를, 다시 재생하려고 `replayCount += 1` 같은 상태를 만들고 있다면 `@PulseTarget`을 쓰세요.
+
+### ③ 함께 쓰기: `.pulse(trigger:target:)`
+
+```swift
+@State private var likeCount = 0
+@PulseTarget private var heart
+
+Image(systemName: "heart.fill")
+    .pulse(trigger: likeCount, target: heart) {
+        AnimateEffect.pop
+    }
+
+Button("좋아요") { likeCount += 1 }
+    .disabled(heart.isPlaying)
+Button("멈추기") { heart.cancel() }
+```
+
+재생은 값 변화에 맡기고, 밖에서는 직접 선언한 Target으로 `heart.isPlaying`을 읽거나 `heart.cancel()`로 멈춰요. `target:`으로 넘겼으니 `.pulseTarget(heart)`는 따로 붙이지 않아요.
 
 ## 문법 한눈에 보기
 
@@ -611,7 +675,9 @@ ContentView()
 
 ## 재생 핸들 `PulsePlayback` 다루기
 
-`Pulse`와 `Timeline`의 `play()`는 재생 핸들 `PulsePlayback`을 돌려줘요. 돌려받은 값을 쓰지 않아도 경고가 나지 않으므로 멈추거나 옮길 필요가 없으면 무시해도 돼요.
+Target의 `play`, `Pulse`와 `Timeline`의 `play()`는 재생 핸들 `PulsePlayback`을 돌려줘요. Target이 어느 View를 움직일지 가리킨다면, `PulsePlayback`은 방금 시작한 재생 하나를 가리켜요. 돌려받은 값을 쓰지 않아도 경고가 나지 않으므로 멈추거나 옮길 필요가 없으면 무시해도 돼요.
+
+여러 View를 묶은 Timeline에서 차이가 분명해요. `card.cancel()`은 그 Target만 멈추고, `timeline.play()`로 받은 `playback.cancel()`은 그 Timeline 전체를 멈춰요. 같은 핸들로 `pause()`, `resume()`, `seek(to:)`도 써요.
 
 ```swift
 @State private var playback: PulsePlayback?
@@ -898,7 +964,7 @@ if case .pulse(let pulse) = try PulseSpec(json: data) {
 | SwiftUI Transition `.transition(.pulse(_:))` | 지원 |
 | 재생 핸들 `PulsePlayback`(pause, resume, seek, progress, cancel)과 완료 콜백 | 지원 |
 | 재생 정책(`playCount`, `direction`, `interruption`) | 지원 |
-| `AnimateTransition`(`fade`, `scale`, `slide`, `reversed`)과 `AnimateEffect`(`pulse`, `bounce`, `wiggle`, `shiver`, `float`) | 지원 |
+| `AnimateTransition`(`fade`, `scale`, `slide`, `reversed`)과 `AnimateEffect`(`pop`, `bounce`, `wiggle`, `shiver`, `float`) | 지원 |
 | 햅틱(`Haptic`) | 지원 |
 | 동작 줄이기(`pulseReduceMotion`) | 지원 |
 | Pulse Spec(JSON) | 지원 |
