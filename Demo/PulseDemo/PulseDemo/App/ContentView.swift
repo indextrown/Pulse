@@ -11,6 +11,10 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("README") {
+                    link(.readmeTutorial)
+                }
+
                 Section("이징") {
                     link(.easingCatalog)
                     link(.bezierPreview)
@@ -38,6 +42,9 @@ struct ContentView: View {
             .navigationTitle("Pulse Demo")
             .navigationDestination(for: DemoDestination.self) { destination in
                 switch destination {
+                case .readmeTutorial:
+                    ReadmeTutorialView()
+
                 case .easingCatalog:
                     EasingCatalogView()
 
@@ -114,6 +121,7 @@ private struct CustomLabel<Style: ShapeStyle>: View {
 }
 
 private enum DemoDestination: Hashable {
+    case readmeTutorial
     case easingCatalog
     case bezierPreview
     case springPreview
@@ -129,6 +137,7 @@ private enum DemoDestination: Hashable {
 
     var title: String {
         switch self {
+        case .readmeTutorial: "README Tutorial"
         case .easingCatalog: "Easing Catalog"
         case .bezierPreview: "Bezier Preview"
         case .springPreview: "Spring Preview"
@@ -146,6 +155,7 @@ private enum DemoDestination: Hashable {
 
     var caption: String {
         switch self {
+        case .readmeTutorial: "README의 첫 애니메이션과 Motion 예제를 그대로 재생합니다."
         case .easingCatalog: "모든 Easing Token을 한 화면에서 비교합니다."
         case .bezierPreview: "Bezier Token의 왕복 움직임을 비교합니다."
         case .springPreview: "Spring Token의 속도와 반동을 비교합니다."
@@ -163,6 +173,7 @@ private enum DemoDestination: Hashable {
 
     var color: Color {
         switch self {
+        case .readmeTutorial: .pink
         case .easingCatalog: .blue
         case .bezierPreview: .yellow
         case .springPreview: .cyan
