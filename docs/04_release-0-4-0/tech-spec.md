@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `release/0.4.0` (`perf/measurement` `e93e5e9`에서 땀)
-- 상태: 구현 중 (단계 1/8, 2026-12-06)
+- 상태: 구현 중 (단계 7/8, `9212bf4`, 2026-12-06)
 - 작성일: 2026-12-06
 - 출처: 사용자 요청(2026-12-06) "이것들 기획해서 0.4.0으로 출시준비하자 기획 완료후 아티팩트 커밋푸시하고,실제 구현하고 머지하고 릴리스까지해 전체 승인", 사용자 답(2026-12-06) deprecated 문법 "지우기 (추천)"
 - 같은 내용: `tech-spec.html`, https://claude.ai/artifact/NXFQdqP11VGQRkCH3RB7oy
@@ -243,10 +243,10 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: 04 · 03 스펙 각각 `check-spec.mjs` 종료 코드 0, `git ls-remote --exit-code origin release/0.4.0` 종료 코드 0
 
-- [x] 검사 먼저: 지금 `git ls-remote --exit-code origin release/0.4.0` 종료 코드 2(원격에 없음)를 봐요 — 확인: 실패 기록: 푸시 전 종료 코드 2, 푸시 뒤 종료 코드 0 (이 커밋)
-- [x] 03에 D-7 반영: Q8 · Q9 · Q10 답, 새 결정, 2 · 4단계 남은 항목 "안 함", 5 · 6 · 7단계 "04로 옮김", 상태 "닫음", 진행 기록 · 버전 히스토리 — 확인: 03 D-13 추가, 03 `check-spec.mjs` 종료 코드 0 (이 커밋)
-- [x] 04 아티팩트 게시, 머리 `같은 내용:`에 링크 — 확인: `publish_files` 성공, 04 `check-spec.mjs` 종료 코드 0 (이 커밋)
-- [x] 커밋 "0.4.0 테크 스펙을 더한다 (04_release-0-4-0)" 후 `git push -u origin release/0.4.0` — 확인: `git push` 종료 코드 0 (이 커밋)
+- [x] 검사 먼저: 지금 `git ls-remote --exit-code origin release/0.4.0` 종료 코드 2(원격에 없음)를 봐요 — 확인: 실패 기록: 푸시 전 종료 코드 2, 푸시 뒤 종료 코드 0 (`d85159c`)
+- [x] 03에 D-7 반영: Q8 · Q9 · Q10 답, 새 결정, 2 · 4단계 남은 항목 "안 함", 5 · 6 · 7단계 "04로 옮김", 상태 "닫음", 진행 기록 · 버전 히스토리 — 확인: 03에 새 결정 추가, 03 `check-spec.mjs` 종료 코드 0 (`d85159c`)
+- [x] 04 아티팩트 게시, 머리 `같은 내용:`에 링크 — 확인: `publish_files` 성공, 04 `check-spec.mjs` 종료 코드 0 (`d85159c`)
+- [x] 커밋 "0.4.0 테크 스펙을 더한다 (04_release-0-4-0)" 후 `git push -u origin release/0.4.0` — 확인: `git push` 종료 코드 0 (`d85159c`)
 
 ### 2. Timeline 빌더 제어문 (R1, R2, R4)
 
@@ -256,8 +256,8 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: `swift test --filter TimelineBuilderControlFlowTests` 종료 코드 0, `swift test` 종료 코드 0
 
-- [ ] 검사 먼저: 최상위 · serial · parallel · stagger 안의 for(`where`, `enumerated()`), if 참 · 거짓, if-else, switch, `if #available` 테스트를 써요. 결과 `nodes`를 손으로 나열한 Timeline과 `==`로 비교해요(Timeline Hashable, `Timeline.swift:86`). stagger 안 거짓 if는 compile한 Plan의 Segment 시작 시각으로 봐요. 지금은 컴파일 에러(종료 코드 1)여야 해요
-- [ ] `buildOptional` · `buildEither(first:)` · `buildEither(second:)` · `buildArray` · `buildLimitedAvailability`를 doc comment와 함께 더해요(D-1)
+- [x] 검사 먼저: 최상위 · serial · parallel · stagger 안의 for(`where`, `enumerated()`), if 참 · 거짓, if-else, switch, `if #available` 테스트를 써요. 결과 `nodes`를 손으로 나열한 Timeline과 `==`로 비교해요(Timeline Hashable, `Timeline.swift:86`). stagger 안 거짓 if는 compile한 Plan의 Segment 시작 시각으로 봐요. 지금은 컴파일 에러(종료 코드 1)여야 해요 — 확인: 실패 기록: 고치기 전 `swift test --filter TimelineBuilderControlFlowTests` 종료 코드 1(`no exact matches in call to initializer`), 고친 뒤 종료 코드 0(7 tests) (`9212bf4`)
+- [x] `buildOptional` · `buildEither(first:)` · `buildEither(second:)` · `buildArray` · `buildLimitedAvailability`를 doc comment와 함께 더해요(D-1) — 확인: `Timeline.swift` TimelineBuilder, `swift test` 종료 코드 0 (`9212bf4`)
 
 ### 3. Motion 빌더 제어문 (R3, R4, R5)
 
@@ -267,8 +267,8 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: `swift test --filter MotionBuilderControlFlowTests` 종료 코드 0, `swift test --filter BuilderControlFlowCompileTests` 종료 코드 0, `swift test` 종료 코드 0(`TargetAPITests.swift:74-78`, `HapticTests.swift:46` 포함)
 
-- [ ] 검사 먼저: `Pulse { if … { Motion } else { AnimateEffect.pop }; for … { Haptic } }`의 `PulseContent` steps 순서, `@MotionBuilder func build() -> [Motion]`에 if · for를 쓰면 Haptic이 빠지는지 테스트해요. PulseTests 컴파일 가드는 `card.play { if … { AnimateEffect.pop } }`, `.pulseOnAppear { for … }`, `Transition+Pulse.swift:41`의 `[Motion]` 빌더 자리예요. 지금은 컴파일 에러(종료 코드 1)여야 해요
-- [ ] 2단계와 같은 메서드 5개(component `[PulseStep]`)를 doc comment와 함께 더해요(D-1)
+- [x] 검사 먼저: `Pulse { if … { Motion } else { AnimateEffect.pop }; for … { Haptic } }`의 `PulseContent` steps 순서, `@MotionBuilder func build() -> [Motion]`에 if · for를 쓰면 Haptic이 빠지는지 테스트해요. PulseTests 컴파일 가드는 `card.play { if … { AnimateEffect.pop } }`, `.pulseOnAppear { for … }`, `Transition+Pulse.swift:41`의 `[Motion]` 빌더 자리예요. 지금은 컴파일 에러(종료 코드 1)여야 해요 — 확인: 실패 기록: 고치기 전 두 테스트 `swift test --filter` 종료 코드 1(`trailing closure passed to parameter of type '[Motion]'`, `closure containing control flow statement cannot be used with result builder 'MotionBuilder'`), 고친 뒤 `MotionBuilderControlFlowTests` 종료 코드 0(5 tests) · `BuilderControlFlowCompileTests` 종료 코드 0 (`9212bf4`)
+- [x] 2단계와 같은 메서드 5개(component `[PulseStep]`)를 doc comment와 함께 더해요(D-1) — 확인: `Pulse.swift` MotionBuilder, `swift test` 종료 코드 0(`TargetAPITests` · `HapticTests` 포함) (`9212bf4`)
 
 ### 4. 재생 준비 때 한 번 계산 (R6, R7, R8)
 
@@ -278,10 +278,10 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: `swift test` 종료 코드 0, 임시 벤치 종료 코드 0이고 이징 3종 모두 N=50 settle 비용이 고치기 전의 1/10 이하, spring.basic sample이 spring.medium의 2배 이하(Q4), 임시 벤치 파일 삭제
 
-- [ ] 검사 먼저 (가): 임시 벤치로 고치기 전 수치를 다시 기록해요(근거 2의 수치와 같은 자리, 기준 밖)
-- [ ] 검사 먼저 (나): `PlanPreparationTests`를 써요. `segment.springCurve == SpringCurve(token, duration:)`(지금 컴파일 에러 종료 코드 1), Spring 토큰 6개 × duration(기본 · 0.2 · 0.5 · 1.0초)에서 `settleLength` · `progress(elapsed:)`가 새로 만든 곡선의 `settlingTime` · `value(at:)`와 `==`, `plan.settleDuration`이 Segment를 훑는 식과 같은지(빈 Plan, repeatsForever 포함) 봐요
-- [ ] `Segment`에 `springCurve`와 같은 라벨 init을 두고 `settleLength` · `progress`가 이 곡선을 쓰게 해요(D-4)
-- [ ] `MotionPlan`에 `let settleDuration`을 두고 init에서 계산해요. 계산 프로퍼티(`:11-22`)는 static 함수로 옮겨요(D-3)
+- [x] 검사 먼저 (가): 임시 벤치로 고치기 전 수치를 다시 기록해요(근거 2의 수치와 같은 자리, 기준 밖) — 확인: 실패 기록: 고치기 전 임시 벤치 종료 코드 0, N=50 settle spring.basic 4.88 · spring.medium 0.20 · bezier.out 0.097ms, sample basic 0.0378 / medium 0.0057 = 6.6배(기준 밖). 고친 뒤 근거 2 (`9212bf4`)
+- [x] 검사 먼저 (나): `PlanPreparationTests`를 써요. `segment.springCurve == SpringCurve(token, duration:)`(지금 컴파일 에러 종료 코드 1), Spring 토큰 6개 × duration(기본 · 0.2 · 0.5 · 1.0초)에서 `settleLength` · `progress(elapsed:)`가 새로 만든 곡선의 `settlingTime` · `value(at:)`와 `==`, `plan.settleDuration`이 Segment를 훑는 식과 같은지(빈 Plan, repeatsForever 포함) 봐요 — 확인: 실패 기록: 고치기 전 `swift test --filter PlanPreparationTests` 종료 코드 1(`value of type 'MotionPlan.Segment' has no member 'springCurve'`), 고친 뒤 종료 코드 0(3 tests) (`9212bf4`)
+- [x] `Segment`에 `springCurve`와 같은 라벨 init을 두고 `settleLength` · `progress`가 이 곡선을 쓰게 해요(D-4) — 확인: `MotionPlan.swift` Segment init, 임시 벤치 종료 코드 0 · spring.basic sample 0.0048ms ≤ spring.medium 0.0051ms × 2 (`9212bf4`)
+- [x] `MotionPlan`에 `let settleDuration`을 두고 init에서 계산해요. 계산 프로퍼티(`:11-22`)는 static 함수로 옮겨요(D-3) — 확인: 임시 벤치 N=50 settle 이징 3종 모두 0.0005ms(고치기 전의 1/10 이하), `swift test` 종료 코드 0, 임시 벤치 파일 삭제 (`9212bf4`)
 
 ### 5. deprecated 지우기와 측정 화면 (R9)
 
@@ -293,9 +293,9 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: `git grep -n "play(completion:" -- Sources Tests Demo` 종료 코드 1, `swift build` 종료 코드 0, 데모 Release `xcodebuild` 종료 코드 0
 
-- [ ] 검사 먼저: 지금 `git grep -n "play(completion:" -- Sources Tests Demo` 종료 코드 0(`Pulse+SwiftUI.swift:86`, `Timeline+SwiftUI.swift:27`)을 봐요
-- [ ] 두 deprecated 함수를 지워요(D-5)
-- [ ] 측정 화면을 `Timeline { stagger(interval: 0.03) { for index in 0..<rowCount { Pulse(...) } } }.play().onCompletion { [probe] state in … }`로 바꿔요(Q2)
+- [x] 검사 먼저: 지금 `git grep -n "play(completion:" -- Sources Tests Demo` 종료 코드 0(`Pulse+SwiftUI.swift:86`, `Timeline+SwiftUI.swift:27`)을 봐요 — 확인: 실패 기록: 고치기 전 종료 코드 0(두 줄), 고친 뒤 종료 코드 1 (`9212bf4`)
+- [x] 두 deprecated 함수를 지워요(D-5) — 확인: `swift build` 종료 코드 0 (`9212bf4`)
+- [x] 측정 화면을 `Timeline { stagger(interval: 0.03) { for index in 0..<rowCount { Pulse(...) } } }.play().onCompletion { [probe] state in … }`로 바꿔요(Q2) — 확인: 데모 Release `xcodebuild` 종료 코드 0, 눈 확인 대신 기기 자동 측정 30회 모두 `finished`(7단계) (`9212bf4`)
 
 ### 6. 문서와 버전 (R10, R11)
 
@@ -305,10 +305,10 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: `git grep -n "0\.3\.0" -- README.md` 종료 코드 1, `swift test --filter PublicDSLCompileTests` 종료 코드 0, `sh Scripts/build-docs.sh .build/docs-site Pulse` 종료 코드 0
 
-- [ ] 검사 먼저: 지금 `git grep -n "0\.3\.0" -- README.md` 종료 코드 0(`:58`, `:66`)을 봐요
-- [ ] README 설치 버전을 0.4.0으로, 빌더 안 if · for 예를 더하고 같은 예를 `PublicDSLCompileTests`에 넣어요
-- [ ] CHANGELOG `## 0.4.0 - <릴리스 날짜>` 요약, `### 추가`(빌더 제어문), `### 변경`(성능, 공개 API 그대로), `### 삭제`(두 함수), `### 0.3.0에서 옮기기`를 해요체로 써요
-- [ ] 한계 문서 `:92` 문장을 03 측정 결과로 고쳐요(Q3)
+- [x] 검사 먼저: 지금 `git grep -n "0\.3\.0" -- README.md` 종료 코드 0(`:58`, `:66`)을 봐요 — 확인: 실패 기록: 고치기 전 종료 코드 0(두 줄), 고친 뒤 종료 코드 1 (`9212bf4`)
+- [x] README 설치 버전을 0.4.0으로, 빌더 안 if · for 예를 더하고 같은 예를 `PublicDSLCompileTests`에 넣어요 — 확인: `swift test --filter PublicDSLCompileTests` 종료 코드 0 (`9212bf4`)
+- [x] CHANGELOG `## 0.4.0 - <릴리스 날짜>` 요약, `### 추가`(빌더 제어문), `### 변경`(성능, 공개 API 그대로), `### 삭제`(두 함수), `### 0.3.0에서 옮기기`를 해요체로 써요 — 확인: `CHANGELOG.md` 0.4.0 절, `build-docs.sh` 종료 코드 0 (`9212bf4`)
+- [x] 한계 문서 `:92` 문장을 03 측정 결과로 고쳐요(Q3) — 확인: `timeline-initial-playback-troubleshooting.md:92`, `build-docs.sh` 종료 코드 0 (`9212bf4`)
 
 ### 7. 통합 확인 (R1, R2, R3, R4, R5, R6, R7, R8, R9, R10)
 
@@ -318,10 +318,10 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: 검증 명령 5개 모두 종료 코드 0
 
-- [ ] 검사 먼저: 해당 없음(실패 먼저 확인 안 함)
-- [ ] 검증 명령 5개를 돌려요
-- [ ] 기기에서 `-perf-autorun`으로 N=50 · 이징 3종 25ms 초과 간격 0을 다시 봐요(Q8)
-- [ ] 04 스펙 구현 기록 · 아키텍처 그림을 최신화해요
+- [x] 검사 먼저: 해당 없음(실패 먼저 확인 안 함) — 확인: 실패 먼저 확인 안 함, 아래 검증 명령 5개 종료 코드 0 (`9212bf4`)
+- [x] 검증 명령 5개를 돌려요 — 확인: `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseCore 135 · Pulse 56 tests), `check-core-imports.sh` 종료 코드 0, 데모 Release `xcodebuild` 종료 코드 0, `build-docs.sh` 종료 코드 0 (`9212bf4`)
+- [x] 기기에서 `-perf-autorun`으로 N=50 · 이징 3종 25ms 초과 간격 0을 다시 봐요(Q8) — 확인: 기기 Release `xcodebuild` 종료 코드 0, `devicectl device install app` 종료 코드 0, `PERF` 30줄 모두 `finished` · 25ms 초과 0(근거 2) (`9212bf4`)
+- [x] 04 스펙 구현 기록 · 아키텍처 그림을 최신화해요 — 확인: `images/release-0-4-0-arch.svg`, 04 `check-spec.mjs` 종료 코드 0 (`9212bf4`)
 
 ### 8. 릴리스 (R12)
 
@@ -373,6 +373,9 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 | 기기 i | iPhone 15 Pro Max · iOS 26.3, 60Hz에서 N=50 · 이징 3종 30회 모두 25ms 초과 간격 0 | 03 스펙 근거 3 |
 | 0.3.0 GitHub 릴리스 | `gh release view 0.3.0` → 제목 "0.3.0", 본문 CHANGELOG 0.3.0 절 | 명령 출력 |
 | 원격 브랜치 | `git ls-remote --exit-code origin release/0.4.0` 종료 코드 2 | 명령 출력 |
+| 고치기 전 다시 잼(4단계) | 같은 임시 벤치(`Motion(properties: [.opacity, .translateY])`, 프레임 120 × 5회 중 뒤 4회 평균). N=10 settle basic 0.195 · medium 0.0075 · bezier 0.0042ms, N=50 settle 4.88 · 0.20 · 0.097ms, N=50 sample 0.0378 · 0.0057 · 0.0051ms | 명령 출력 (2026-12-06) |
+| 고친 뒤(4단계) | N=10 settle 세 이징 0.0001ms, N=50 settle 0.0005ms. sample N=10 0.0018 · 0.0018 · 0.0019ms, N=50 basic 0.0048 · medium 0.0051 · bezier 0.0055ms | 명령 출력 (2026-12-06) |
+| 고친 뒤 기기 i(7단계) | `-perf-autorun` 칸마다 5회, 30회 모두 `finished`, 평균 16.4~16.7ms, 최대 16.7ms(1회 25.0ms), 25ms 초과 0 / 30. 프레임 수 N=10 64 · 49 · 38, N=50 135~136 · 120~121 · 109~110(고치기 전과 같음). 원점까지 N=10 25.8~34.8ms, N=50 11.3~28.5ms | 콘솔 `PERF` 30줄 (2026-12-06) |
 
 ## 진행과 이력
 
@@ -384,6 +387,55 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 - 2026-12-06: 검토(gp-review · opus · high) 판정은 `어긋남 5 · 애매 9`예요.
 - 2026-12-06: 검토: 어긋남 5건 중 5건 반영. 검증 명령 출처 줄(`ci.yml:24` 등), Timeline Hashable 줄(`:86`), `SwiftUITargetRegistry.swift:54`를 SwiftUI 어댑터 행으로, slug `04_release-0-4-0`, 03 정리 범위(7단계 이동, signpost · xctrace "안 함", Q10). 애매 9건 중 9건을 반영했어요(5단계 선행 조건, 스펙 하나인 이유, settle 기준 1/10, "정해진 것" 뜻, 벤치 원수치 근거 2, `AnimateEffect.pop`, README 예 컴파일 검사, 확인 못 한 것 정리, Q6 형식).
 - 2026-12-06: md · html을 만들고 `check-spec` 종료 코드 0을 봤어요. 헤드리스 Chrome 스크린샷으로 카드 4장이 2×2로 보이는 것을 확인했어요. 사용자 전체 승인으로 Q1~Q10 추천을 채택하고 구현을 시작했어요.
+- 2026-12-06: 1단계 커밋 `d85159c`를 푸시했어요. 커밋 뒤 04 `check-spec`이 구현 기록 없음 · 03 결정 번호를 04에서 부른 것 두 건으로 실패한 것을 발견해 이 최신화에서 고쳤어요.
+- 2026-12-06: 2~7단계를 `9212bf4`로 커밋했어요. 단계마다 검사를 먼저 돌려 실패(종료 코드 1)를 본 뒤 구현했고, 검증 명령 5개와 기기 자동 측정을 다시 돌렸어요.
+
+### 구현 기록 (`d85159c`..`9212bf4`, 2026-12-06)
+
+![0.4.0 구현 아키텍처](images/release-0-4-0-arch.svg)
+
+```text
+범례: + 추가   ~ 변경   - 삭제   (그대로) 바꾸지 않고 씀   지운 멤버는 [-…-]
+
+Demo            ~ PerformanceMeasurementView  Timeline { stagger { for } } · play().onCompletion { }
+SwiftUI 어댑터  ~ Pulse+SwiftUI  [-play(completion:)-]
+                ~ Timeline+SwiftUI  [-play(completion:)-]
+                (그대로) PulseTransition  length가 저장한 정착 시각을 읽음
+Playback        (그대로) PulsePlayback  finishIfSettled · settledValues 코드 그대로
+Compiler        (그대로) PlaybackPlanCompiler  생성 인자 그대로
+                ~ MotionPlan  + let settleDuration (init에서 한 번)
+                ~ MotionPlan.Segment  + let springCurve: SpringCurve?
+Evaluator       ~ MotionPlan+Sample  저장한 곡선 사용 · static 정착 계산 · [-var settleDuration (계산 프로퍼티)-]
+                (그대로) MotionTrack  settleDuration 이름 그대로
+                (그대로) SpringCurve  settlingTime 루프 그대로
+Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArray · buildLimitedAvailability
+                ~ MotionBuilder  + 같은 4종 · buildFinalResult 2개 그대로
+테스트          + TimelineBuilderControlFlowTests  for · if · switch · #available
+                + MotionBuilderControlFlowTests  PulseContent · [Motion]
+                + BuilderControlFlowCompileTests  import Pulse 컴파일
+                + PlanPreparationTests  저장값 = 새로 계산한 값
+                ~ PublicDSLCompileTests  README if · for 예문
+
+흐름: PerformanceMeasurementView → Timeline+SwiftUI(play()), PulsePlayback → MotionPlan(settleDuration), MotionPlan.Segment → SpringCurve(한 번 생성), TimelineBuilderControlFlowTests → TimelineBuilder(검사), MotionPlan → MotionPlan.Segment(tracks)
+```
+
+| 레이어 | 추가 | 변경 | 삭제 |
+| --- | --- | --- | --- |
+| Demo | 없음 | `Demo/PulseDemo/PulseDemo/View/PerformanceMeasurementView.swift` | 없음 |
+| SwiftUI 어댑터 | 없음 | `Sources/Pulse/SwiftUI/Pulse+SwiftUI.swift`, `Sources/Pulse/SwiftUI/Timeline+SwiftUI.swift` | 없음 |
+| Compiler | 없음 | `Sources/PulseCore/Compiler/MotionPlan.swift` | 없음 |
+| Evaluator | 없음 | `Sources/PulseCore/Evaluator/MotionPlan+Sample.swift` | 없음 |
+| Description | 없음 | `Sources/PulseCore/Description/Timeline.swift`, `Sources/PulseCore/Description/Pulse.swift` | 없음 |
+| 테스트 | `Tests/PulseCoreTests/TimelineBuilderControlFlowTests.swift`, `Tests/PulseCoreTests/MotionBuilderControlFlowTests.swift`, `Tests/PulseCoreTests/PlanPreparationTests.swift`, `Tests/PulseTests/BuilderControlFlowCompileTests.swift` | `Tests/PulseTests/PublicDSLCompileTests.swift` | 없음 |
+| 문서 | `docs/04_release-0-4-0/` | `README.md`, `CHANGELOG.md`, `docs/timeline-initial-playback-troubleshooting.md`, `docs/03_performance-measurement/tech-spec.md`, `docs/03_performance-measurement/tech-spec.html` | 없음 |
+
+계획 밖 변경: 없음.
+
+- 바꾸지 않고 쓴 타입: `PulsePlayback`(`finishIfSettled` · `settledValues`), `PlaybackPlanCompiler`, `MotionTrack`, `PulseTransition`, `SpringCurve`, `PulsePlayback.onCompletion`.
+- 연동한 것: 없음.
+- 검증: 7단계 검증 명령 5개 종료 코드 0, 기기 자동 측정 30회(근거 2).
+- 범위에서 뺀 것: 화면 갱신률, xctrace, `SpringCurve` 루프 닫힌 식(D-4).
+- 안과 달라진 점: Spring Segment의 `settleLength` · `progress`는 저장한 곡선이 없을 때만 새로 만들어요(Segment init이 Spring이면 늘 만들어 두므로 쓰이지 않는 방어 코드예요). 데모 측정 화면은 클로저 안에서 `rowCount`를 읽지 않게 `count`로 복사해요.
 
 ### 버전 히스토리
 
@@ -391,3 +443,4 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 | --- | --- |
 | 2026-12-06 | 처음 작성(조사 · 계획 · 검토 반영) |
 | 2026-12-06 | 1단계(03 정리 · 아티팩트 · 커밋 · 푸시) |
+| 2026-12-06 | 2~7단계 구현 기록, 근거 2에 고친 뒤 벤치 · 기기 수치 |
