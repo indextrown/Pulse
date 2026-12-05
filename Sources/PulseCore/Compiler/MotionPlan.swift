@@ -18,6 +18,24 @@ package struct MotionPlan: Sendable, Equatable {
         /// 같은 시작 시각의 Segment를 선언 순서로 정렬하는 키입니다.
         let declarationIndex: Int
 
+        /// Spring Segment의 곡선입니다. Bezier면 `nil`입니다.
+        ///
+        /// 곡선을 만들 때 정착 시간을 구하므로, 프레임마다 다시 만들지 않게 Segment를 만들 때 한 번 저장합니다.
+        let springCurve: SpringCurve?
+
+        init(start: Duration, length: Duration, motion: Motion, declarationIndex: Int) {
+            self.start = start
+            self.length = length
+            self.motion = motion
+            self.declarationIndex = declarationIndex
+            switch motion.easing {
+            case .bezier:
+                springCurve = nil
+            case .spring(let token):
+                springCurve = SpringCurve(token, duration: length.timeInterval)
+            }
+        }
+
         var end: Duration {
             start + length
         }
@@ -35,6 +53,11 @@ package struct MotionPlan: Sendable, Equatable {
     /// 무한 반복(`PlayCount.infinite`)인지입니다. 참이면 재생은 끝나지 않고 `duration`마다 처음으로 돌아갑니다.
     let repeatsForever: Bool
 
+    /// Spring 잔여 진동까지 포함해 모든 Target이 끝 상태에 도달하는 시각입니다. 항상 `duration` 이상입니다.
+    ///
+    /// 재생은 프레임마다 이 값으로 끝났는지 보므로, Plan을 만들 때 한 번 계산해 저장합니다.
+    let settleDuration: Duration
+
     package var targetIDs: Set<TargetID> {
         Set(tracks.keys)
     }
@@ -43,6 +66,7 @@ package struct MotionPlan: Sendable, Equatable {
         self.tracks = tracks
         self.duration = duration
         self.repeatsForever = repeatsForever
+        self.settleDuration = Self.settleDuration(of: tracks, duration: duration)
     }
 
     /// 모든 Target의 Segment를 시작 시각 순서로, 같은 시각이면 선언 순서로 펼칩니다.

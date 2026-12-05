@@ -1,0 +1,35 @@
+{
+  "title": "성능 측정과 개선 아키텍처 변경(안)",
+  "plan": true,
+  "layers": [
+    { "name": "데모 앱", "boxes": [
+      { "id": "content", "kind": "mod", "name": "ContentView", "lines": ["DemoDestination에 성능 측정 case", "검증 섹션 link"] },
+      { "id": "measure", "kind": "add", "name": "PerformanceMeasurementView", "lines": ["N줄(10 · 50) stagger · 이징 3종", "간격 지표 · signpost · 30Hz 힌트"] },
+      { "id": "pbx", "kind": "mod", "name": "project.pbxproj", "lines": ["CADisableMinimumFrameDurationOnPhone (Q2)"] }
+    ] },
+    { "name": "Pulse (SwiftUI 어댑터)", "boxes": [
+      { "id": "modifier", "kind": "same", "name": "PulseTargetModifier", "lines": ["Target마다 TimelineView(.animation)"] }
+    ] },
+    { "name": "PulseCore Playback", "boxes": [
+      { "id": "playback", "kind": "mod", "name": "PulsePlayback", "lines": ["(조건부 R8) settleDuration 한 번 계산해 저장"] },
+      { "id": "rule", "kind": "same", "name": "OriginRule", "lines": ["25ms · 2 · 250ms · 1/30초 · 2ms"] }
+    ] },
+    { "name": "PulseCore Evaluator", "boxes": [
+      { "id": "sample", "kind": "same", "name": "MotionPlan+Sample", "lines": ["sample · settleDuration"] },
+      { "id": "spring", "kind": "mod", "name": "SpringCurve", "lines": ["(조건부 R9) 임계 감쇠 정착 시간", "progress · settleLength"] }
+    ] },
+    { "name": "테스트", "boxes": [
+      { "id": "origintests", "kind": "mod", "name": "OriginRuleTests", "lines": ["30Hz(33.3ms) Fixture"] }
+    ] }
+  ],
+  "arrows": [
+    { "from": "content", "to": "measure", "label": "이동" },
+    { "from": "measure", "to": "modifier", "label": "pulseTarget × N" },
+    { "from": "measure", "to": "playback", "label": "play() · state" },
+    { "from": "modifier", "to": "playback", "label": "values(for:frame:)" },
+    { "from": "playback", "to": "rule", "label": "원점 판정" },
+    { "from": "playback", "to": "sample", "label": "sample · settleDuration" },
+    { "from": "sample", "to": "spring" },
+    { "from": "origintests", "to": "playback", "label": "33.3ms 프레임 열" }
+  ]
+}

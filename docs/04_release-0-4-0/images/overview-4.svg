@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ov-svg" viewBox="0 0 520 330" role="img" aria-label="경계" font-family="Pretendard, -apple-system, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, sans-serif">
+<style>svg.ov-svg .t{fill:var(--ov-fg,#17232b);font-size:12.5px}svg.ov-svg .h{fill:var(--ov-fg,#17232b);font-size:13px;font-weight:700}svg.ov-svg .m{fill:var(--ov-muted,#5b6b78);font-size:11.5px}svg.ov-svg .w{fill:#ffffff;font-size:12.5px;font-weight:700}svg.ov-svg .c{fill:#ffffff;font-size:11.5px;font-family:Menlo,monospace}svg.ov-svg .ln{stroke:var(--ov-line,#c9d3db);stroke-width:2;fill:none}svg.ov-svg .ah{fill:var(--ov-line,#c9d3db)}</style>
+<defs><marker id="ov-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect width="100%" height="100%" fill="var(--ov-surface, #ffffff)"/>
+<text class="h" x="20" y="30">지우는 문법</text>
+<rect x="20" y="44" width="230" height="30" rx="8" fill="var(--ov-red, #c8372b)"/><text class="c" x="32" y="64">Pulse.play(completion:)</text>
+<rect x="20" y="84" width="230" height="30" rx="8" fill="var(--ov-red, #c8372b)"/><text class="c" x="32" y="104">Timeline.play(completion:)</text>
+<line class="ln" x1="250" y1="79" x2="282" y2="79" marker-end="url(#ov-arrow)"/>
+<rect x="286" y="64" width="214" height="30" rx="8" fill="var(--ov-green, #2f8a12)"/><text class="c" x="298" y="84">play().onCompletion { }</text>
+<text class="h" x="20" y="148">릴리스 순서</text>
+<rect x="20" y="160" width="56" height="30" rx="8" fill="var(--ov-blue, #1f6fb2)"/><text class="w" x="32" y="180">PR</text>
+<line class="ln" x1="76" y1="175" x2="90" y2="175" marker-end="url(#ov-arrow)"/>
+<rect x="94" y="160" width="56" height="30" rx="8" fill="var(--ov-blue, #1f6fb2)"/><text class="w" x="106" y="180">CI</text>
+<line class="ln" x1="150" y1="175" x2="164" y2="175" marker-end="url(#ov-arrow)"/>
+<rect x="168" y="160" width="100" height="30" rx="8" fill="var(--ov-blue, #1f6fb2)"/><text class="w" x="180" y="180">squash 머지</text>
+<line class="ln" x1="268" y1="175" x2="282" y2="175" marker-end="url(#ov-arrow)"/>
+<rect x="286" y="160" width="90" height="30" rx="8" fill="var(--ov-green, #2f8a12)"/><text class="w" x="298" y="180">태그 0.4.0</text>
+<line class="ln" x1="376" y1="175" x2="390" y2="175" marker-end="url(#ov-arrow)"/>
+<rect x="394" y="160" width="106" height="30" rx="8" fill="var(--ov-green, #2f8a12)"/><text class="w" x="406" y="180">GitHub 릴리스</text>
+<text class="h" x="20" y="226">안 해요</text>
+<text class="t" x="20" y="250">120Hz로 그리기 · CADisplayLink 공급원 · Pulse Inspector · xctrace</text>
+<text class="m" x="20" y="318">기준: 범위 · D-5 · R12 · Q6</text>
+</svg>

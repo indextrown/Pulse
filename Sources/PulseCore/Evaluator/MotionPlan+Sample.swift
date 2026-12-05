@@ -4,11 +4,11 @@ import Foundation
 ///
 /// 재생, 일시정지, 탐색은 모두 t를 만드는 방법만 다르고 값은 이 계산 하나로 정합니다.
 extension MotionPlan {
-    /// Spring 잔여 진동까지 포함해 모든 Target이 끝 상태에 도달하는 시각입니다.
+    /// Spring 잔여 진동까지 포함해 모든 Target이 끝 상태에 도달하는 시각을 구합니다.
     ///
     /// Bezier Segment는 끝 시각, Spring Segment는 시작 + 정착 시간을 쓰고, 그중 가장 늦은 값입니다.
-    /// 항상 `duration` 이상입니다.
-    var settleDuration: Duration {
+    /// 항상 `duration` 이상입니다. Plan을 만들 때 한 번 불러 `settleDuration`에 저장합니다.
+    static func settleDuration(of tracks: [TargetID: [Segment]], duration: Duration) -> Duration {
         var latest = duration
         for segments in tracks.values {
             for segment in segments {
@@ -102,7 +102,7 @@ extension MotionPlan.Segment {
         case .bezier:
             length.timeInterval
         case .spring(let token):
-            SpringCurve(token, duration: length.timeInterval).settlingTime
+            (springCurve ?? SpringCurve(token, duration: length.timeInterval)).settlingTime
         }
     }
 
@@ -116,7 +116,7 @@ extension MotionPlan.Segment {
             }
             return CubicBezier(token).y(atX: elapsed / length)
         case .spring(let token):
-            return SpringCurve(token, duration: length).value(at: elapsed)
+            return (springCurve ?? SpringCurve(token, duration: length)).value(at: elapsed)
         }
     }
 }

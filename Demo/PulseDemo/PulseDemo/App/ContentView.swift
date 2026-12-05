@@ -8,8 +8,11 @@
 import SwiftUI
 
 struct ContentView: View {
+    // `-perf-autorun` 실행 인자로 켜면 성능 측정 화면에서 바로 시작합니다(측정 절차는 docs/03_performance-measurement).
+    @State private var path: [DemoDestination] = PerformanceMeasurementView.isAutorunRequested ? [.performanceMeasurement] : []
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section("README") {
                     link(.readmeTutorial)
@@ -42,6 +45,7 @@ struct ContentView: View {
 
                 Section("검증") {
                     link(.coreV3Spike)
+                    link(.performanceMeasurement)
                 }
             }
             .navigationTitle("Pulse Demo")
@@ -102,6 +106,9 @@ struct ContentView: View {
                     if #available(iOS 18.0, *) {
                         SpikeHubView()
                     }
+
+                case .performanceMeasurement:
+                    PerformanceMeasurementView()
                 }
             }
         }
@@ -159,6 +166,7 @@ private enum DemoDestination: Hashable {
     case successTimeline
     case parallelSuccessTimeline
     case coreV3Spike
+    case performanceMeasurement
 
     var title: String {
         switch self {
@@ -180,6 +188,7 @@ private enum DemoDestination: Hashable {
         case .successTimeline: "Success Timeline"
         case .parallelSuccessTimeline: "Success Timeline · Parallel"
         case .coreV3Spike: "Core v3 Spike"
+        case .performanceMeasurement: "성능 측정"
         }
     }
 
@@ -203,6 +212,7 @@ private enum DemoDestination: Hashable {
         case .successTimeline: "성공 화면의 요소가 단계적으로 나타나는 흐름을 확인합니다."
         case .parallelSuccessTimeline: "같은 성공 화면을 겹치는 시간표로 재생합니다."
         case .coreV3Spike: "화면 전환별 첫 진입 재생 시각을 측정합니다."
+        case .performanceMeasurement: "Target N개 stagger의 프레임 간격과 원점까지 시간을 잽니다."
         }
     }
 
@@ -226,6 +236,7 @@ private enum DemoDestination: Hashable {
         case .successTimeline: .green
         case .parallelSuccessTimeline: .mint
         case .coreV3Spike: .red
+        case .performanceMeasurement: .gray
         }
     }
 }

@@ -1,0 +1,216 @@
+{
+  "title": "Pulse 0.4.0 아키텍처 변경",
+  "plan": false,
+  "layers": [
+    {
+      "name": "Demo",
+      "boxes": [
+        {
+          "id": "perfView",
+          "kind": "mod",
+          "name": "PerformanceMeasurementView",
+          "lines": [
+            "Timeline { stagger { for } }",
+            "play().onCompletion { }"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SwiftUI 어댑터",
+      "boxes": [
+        {
+          "id": "pulseUI",
+          "kind": "mod",
+          "name": "Pulse+SwiftUI",
+          "lines": [
+            "- play(completion:)"
+          ]
+        },
+        {
+          "id": "timelineUI",
+          "kind": "mod",
+          "name": "Timeline+SwiftUI",
+          "lines": [
+            "- play(completion:)"
+          ]
+        },
+        {
+          "id": "transition",
+          "kind": "same",
+          "name": "PulseTransition",
+          "lines": [
+            "length가 저장한 정착 시각을 읽음"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Playback",
+      "boxes": [
+        {
+          "id": "playback",
+          "kind": "same",
+          "name": "PulsePlayback",
+          "lines": [
+            "finishIfSettled · settledValues 코드 그대로"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Compiler",
+      "boxes": [
+        {
+          "id": "compiler",
+          "kind": "same",
+          "name": "PlaybackPlanCompiler",
+          "lines": [
+            "생성 인자 그대로"
+          ]
+        },
+        {
+          "id": "plan",
+          "kind": "mod",
+          "name": "MotionPlan",
+          "lines": [
+            "+ let settleDuration (init에서 한 번)"
+          ]
+        },
+        {
+          "id": "segment",
+          "kind": "mod",
+          "name": "MotionPlan.Segment",
+          "lines": [
+            "+ let springCurve: SpringCurve?"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Evaluator",
+      "boxes": [
+        {
+          "id": "sample",
+          "kind": "mod",
+          "name": "MotionPlan+Sample",
+          "lines": [
+            "저장한 곡선 사용 · static 정착 계산",
+            "- var settleDuration (계산 프로퍼티)"
+          ]
+        },
+        {
+          "id": "track",
+          "kind": "same",
+          "name": "MotionTrack",
+          "lines": [
+            "settleDuration 이름 그대로"
+          ]
+        },
+        {
+          "id": "spring",
+          "kind": "same",
+          "name": "SpringCurve",
+          "lines": [
+            "settlingTime 루프 그대로"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Description",
+      "boxes": [
+        {
+          "id": "tb",
+          "kind": "mod",
+          "name": "TimelineBuilder",
+          "lines": [
+            "+ buildOptional · buildEither",
+            "+ buildArray · buildLimitedAvailability"
+          ]
+        },
+        {
+          "id": "mb",
+          "kind": "mod",
+          "name": "MotionBuilder",
+          "lines": [
+            "+ 같은 4종",
+            "buildFinalResult 2개 그대로"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "테스트",
+      "boxes": [
+        {
+          "id": "t1",
+          "kind": "add",
+          "name": "TimelineBuilderControlFlowTests",
+          "lines": [
+            "for · if · switch · #available"
+          ]
+        },
+        {
+          "id": "t2",
+          "kind": "add",
+          "name": "MotionBuilderControlFlowTests",
+          "lines": [
+            "PulseContent · [Motion]"
+          ]
+        },
+        {
+          "id": "t3",
+          "kind": "add",
+          "name": "BuilderControlFlowCompileTests",
+          "lines": [
+            "import Pulse 컴파일"
+          ]
+        },
+        {
+          "id": "t4",
+          "kind": "add",
+          "name": "PlanPreparationTests",
+          "lines": [
+            "저장값 = 새로 계산한 값"
+          ]
+        },
+        {
+          "id": "t5",
+          "kind": "mod",
+          "name": "PublicDSLCompileTests",
+          "lines": [
+            "README if · for 예문"
+          ]
+        }
+      ]
+    }
+  ],
+  "arrows": [
+    {
+      "from": "perfView",
+      "to": "timelineUI",
+      "label": "play()"
+    },
+    {
+      "from": "playback",
+      "to": "plan",
+      "label": "settleDuration"
+    },
+    {
+      "from": "segment",
+      "to": "spring",
+      "label": "한 번 생성"
+    },
+    {
+      "from": "t1",
+      "to": "tb",
+      "label": "검사"
+    },
+    {
+      "from": "plan",
+      "to": "segment",
+      "label": "tracks"
+    }
+  ]
+}
