@@ -9,7 +9,7 @@ public extension View {
     /// ```swift
     /// RoundedRectangle(cornerRadius: 16)
     ///     .pulse(trigger: replayCount) {
-    ///         Motion(properties: [.scale(from: 0.9, to: 1)], easing: .spring(.basic))
+    ///         Motion(.scale(from: 0.9, to: 1), easing: .spring(.basic))
     ///     }
     /// ```
     ///
@@ -74,16 +74,6 @@ public extension View {
         @MotionBuilder motions: () -> PulseContent
     ) -> some View {
         pulse(trigger: 0, playsOnAppear: true, target: target, motions: motions)
-    }
-
-    /// View가 나타날 때 이 View에서 Motion을 재생합니다.
-    @available(*, deprecated, message: "pulseOnAppear { ... }는 첫 Motion의 시작값으로 시작해요. 표시 방식을 넘기지 않아도 돼요.")
-    @MainActor
-    func pulseOnAppear(
-        _ initialVisibility: PulseTarget.InitialVisibility,
-        @MotionBuilder motions: () -> PulseContent
-    ) -> some View {
-        pulseOnAppear(motions: motions)
     }
 }
 

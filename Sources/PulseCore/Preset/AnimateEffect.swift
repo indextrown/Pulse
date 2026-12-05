@@ -62,10 +62,4 @@ public struct AnimateEffect: Sendable {
             Motion(properties: [.translateY(from: -6, to: 0)], easing: .bezier(.ease), duration: 0.8)
         ])
     }
-
-    /// 살짝 커졌다가 돌아옵니다.
-    @available(*, deprecated, renamed: "pop")
-    public static var pulse: AnimateEffect {
-        pop
-    }
 }
