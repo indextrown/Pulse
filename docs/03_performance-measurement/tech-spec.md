@@ -163,8 +163,8 @@ bounce 0 Spring은 0.001초씩 도는 루프로 정착 시간을 구해요
 | R5 | 120Hz 조건을 잴 때 | 데모 앱 Info.plist에 `CADisableMinimumFrameDurationOnPhone = true`가 들어가요 | 키를 켜도 Pulse의 `TimelineView(.animation)` 간격은 16.7ms예요(근거 3). 120Hz로 그리는 일은 별도 기획이에요 | Q2, D-9, D-10, D-11 |
 | R6 | 측정 매트릭스 | 기기 i에서 화면 갱신(120Hz · 저전력 모드 60Hz · 30Hz 시도) × N(10 · 50) × 이징 3종을 칸마다 5회 재요. 앱 안 지표, hitch 시간 비율, CPU(Time Profiler)를 적고 재현 절차를 명령까지 남겨요 | 30Hz를 만들지 못하면 "재현 못 함"과 시도한 방법을 적어요. 120Hz · 30Hz는 힌트로 만들지 못해 60Hz 칸만 재요(D-11) | D-1, D-4, D-8, D-11 |
 | R7 | 측정이 끝나면 | 개선 여부와 원인(Core 계산, SwiftUI 갱신, 원점 지연)을 판정해 기록해요 | 기준은 Q4예요 | Q4 |
-| R8 | (조건부) R7에서 Core 계산이 원인이면 | 재생 하나에서 `settleDuration`을 한 번만 계산해 프레임당 비용이 N에 비례해요 | 공개 API와 동작은 그대로예요. `MotionTrack.swift:24-26,39`과 `Transition+Pulse.swift:70`의 호출은 재생 프레임 경로가 아니라 다루지 않아요 | D-5 |
-| R9 | (조건부) R8 뒤에도 기준을 넘으면 | 임계 감쇠 Spring(bounce 0)의 정착 시간 계산 비용을 줄여요 | 정착 시간 값은 지금 루프 결과와 같아야 해요. 기본 duration과 사용자가 지정한 duration 모두에서 확인해요 | D-6 |
+| R8 | (조건부) R7에서 Core 계산이 원인이면 | 재생 하나에서 `settleDuration`을 한 번만 계산해 프레임당 비용이 N에 비례해요 | 공개 API와 동작은 그대로예요. `MotionTrack.swift:24-26,39`과 `Transition+Pulse.swift:70`의 호출은 재생 프레임 경로가 아니라 다루지 않아요 | D-5(대체됨: D-13), D-13 |
+| R9 | (조건부) R8 뒤에도 기준을 넘으면 | 임계 감쇠 Spring(bounce 0)의 정착 시간 계산 비용을 줄여요 | 정착 시간 값은 지금 루프 결과와 같아야 해요. 기본 duration과 사용자가 지정한 duration 모두에서 확인해요 | D-6(대체됨: D-13), D-13 |
 | R10 | 마지막에 | 검증 명령이 모두 통과하고, 개선했다면 기기에서 다시 재고, `timeline-initial-playback-troubleshooting.md:92`의 한계 문장을 측정 결과로 고쳐요 | | D-7 |
 
 ## 구현 설계
@@ -229,8 +229,8 @@ main `c845417` 기준이에요.
 | D-2 | 측정 화면은 lazy가 아닌 `VStack`에 50줄을 한 화면에 다 들어가게 그려요(줄 높이 약 16pt) | (추천) 화면 안에서 Target N개가 모두 마운트돼요. / `List` · `LazyVStack`: 화면 밖 줄이 `onDisappear`로 unmount되어 N이 흔들릴 수 있어요(코드 조사 확인 못 함). / 스크롤 `VStack`: 화면 밖 TimelineView가 갱신되는지 몰라요 | 기획 · 2026-12-05 | R1 |
 | D-3 | 프레임 간격은 데모 쪽 `TimelineView(.animation)`의 `context.date`로 재요 | (추천) 원점 규칙과 같은 출처이고 Spike 화면의 관례예요(`SpikeScenarioViews.swift:277-287`). / 데모 CADisplayLink `targetTimestamp`: 누락 프레임을 셀 수 있지만 Pulse가 받는 date와 출처가 달라요. `context.date`가 표시 시각인지는 확인 못 했으니 xctrace hitch와 비교해요 | 기획 · 2026-12-05 | R2 |
 | D-4 | 30Hz는 Fixture 테스트(R4)와 기기의 데모 CADisplayLink `preferredFrameRateRange` 30 힌트 토글, 두 방법으로 확인해요 | (추천) 저전력 모드와 '프레임률 제한'은 공식 자료상 60Hz 상한이고 열 상태는 조절할 수 없어요. 데모 코드는 `check-core-imports.sh`의 검사 대상(Sources) 밖이에요 | 기획 · 2026-12-05 | R4, R6 |
-| D-5 | (R8) `PulsePlayback.init`에서 `plan.settleDuration`을 한 번 계산해 저장하고, `finishIfSettled`(`:349`)와 `settledValues`(`:215`)가 그 값을 써요 | (추천) `plan`이 `let`이라 값이 바뀌지 않고 한 파일만 고쳐요. / `MotionPlan`이 compile 때 저장: 모든 호출처가 이득을 보지만 Plan 모양과 컴파일러를 고쳐야 해요. / 전역 메모: Swift 6에서 잠금이 필요해요 | 기획 · 2026-12-05 | R8, 5단계 |
-| D-6 | (R9) 기본은 바꾸지 않아요. R8 뒤에도 기준을 넘으면 감쇠비 1일 때 정착 시각을 닫힌 식으로 구하되 지금 루프와 같은 값을 내게 해요 | (추천) 맥 벤치에서 `sample` × 50은 0.038ms라 R8 뒤 남는 비용은 작을 것으로 봐요(추론). / Segment에 정착 시간 저장: Segment 모양이 바뀌어요. / 메모: D-5의 전역 메모와 같은 동시성 문제가 있어요 | 기획 · 2026-12-05 | R9, 6단계 |
+| D-5 | 대체됨: D-13. (R8) `PulsePlayback.init`에서 `plan.settleDuration`을 한 번 계산해 저장하고, `finishIfSettled`(`:349`)와 `settledValues`(`:215`)가 그 값을 써요 | (추천) `plan`이 `let`이라 값이 바뀌지 않고 한 파일만 고쳐요. / `MotionPlan`이 compile 때 저장: 모든 호출처가 이득을 보지만 Plan 모양과 컴파일러를 고쳐야 해요. / 전역 메모: Swift 6에서 잠금이 필요해요 | 기획 · 2026-12-05 | R8, 5단계 |
+| D-6 | 대체됨: D-13. (R9) 기본은 바꾸지 않아요. R8 뒤에도 기준을 넘으면 감쇠비 1일 때 정착 시각을 닫힌 식으로 구하되 지금 루프와 같은 값을 내게 해요 | (추천) 맥 벤치에서 `sample` × 50은 0.038ms라 R8 뒤 남는 비용은 작을 것으로 봐요(추론). / Segment에 정착 시간 저장: Segment 모양이 바뀌어요. / 메모: D-5의 전역 메모와 같은 동시성 문제가 있어요 | 기획 · 2026-12-05 | R9, 6단계 |
 | D-7 | 측정 결과로 `timeline-initial-playback-troubleshooting.md:92`의 한계 문장을 고쳐요 | 그 문장이 "30Hz는 아직 측정하지 않았다"고 적고 있어서, 측정한 뒤에는 결과와 맞춰야 해요 | 기획 · 2026-12-05 | R10, 7단계 |
 | D-8 | 데모에 자동 측정을 둬요. 실행 인자 `-perf-autorun`이면 측정 화면을 바로 열고 N(10 · 50) × 이징 3종을 칸마다 `-perf-runs`회(기본 5) 재생해 `PERF` 줄을 `NSLog`로 남겨요. `-perf-30hz` · `-perf-120hz`는 힌트를 켜요 | (추천) 매트릭스가 최대 90회라 손으로 누르기 어렵고, `devicectl device process launch --console … -- -perf-autorun` 명령 하나로 재현돼요. / 손으로 Replay: 재현 절차가 사람에 달려요. `print`는 콘솔에서 버퍼에 묶여 보이지 않아 `NSLog`를 써요 | 사용자 · 2026-12-05 | R1, R2, R6, 2단계 |
 | D-9 | 120Hz 키는 별도 파일 `Demo/PulseDemo/PulseDemo-Info.plist`에 두고 `INFOPLIST_FILE`로 생성 Info와 합쳐요 | `INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES`는 빌드한 앱에 키가 들어가지 않았어요(`PlistBuddy` 종료 코드 1). 별도 파일은 키가 `true`로 들어가고 생성 값(번들 ID · 실행 화면)도 남아요. 파일은 동기화 폴더(`PulseDemo/PulseDemo`) 밖이라 리소스로 복사되지 않아요 | 구현 · 2026-12-05 | R5, 3단계 |
@@ -472,4 +472,4 @@ PulseCore Playback      (그대로) PulsePlayback  state · play(completion:)
 | --- | --- |
 | 2026-12-05 | 처음 작성(조사 · 계획 · 검토 반영) |
 | 2026-12-06 | 1~3단계 구현 기록, 기기 측정 결과, D-8~D-12, Q8~Q10 추가. 3단계 완료 조건을 D-10으로 바꿈(사용자) |
-| 2026-12-06 | Q8~Q10 답, D-13 추가, 남은 단계를 04로 옮기고 닫음 |
+| 2026-12-06 | Q8~Q10 답, D-13 추가, 남은 단계를 04로 옮기고 닫음, D-5 · D-6 대체 표시 |

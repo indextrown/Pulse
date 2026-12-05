@@ -117,15 +117,10 @@ bounce 0인 quick · basic · small · slow는
 
 | 무엇 | 왜 못 했나 | 영향 받는 곳 | 확인할 방법 |
 | --- | --- | --- | --- |
-| MotionBuilder의 반환형 `buildFinalResult`와 새 제어문 메서드를 함께 쓸 때의 컴파일 | 메인 실험은 `buildFinalResult` 없는 빌더만 다뤘어요 | R3, 3단계 | 3단계 검사 먼저 |
 | `buildLimitedAvailability` 없이 `if #available`이 되는지 | 실험 빌더에 이 메서드가 있었어요 | R4, Q1 | Q1대로 넣어서 영향 없음. 확인하지 않아요 |
-| `Segment` · `MotionPlan`에 저장 프로퍼티를 더한 뒤 Equatable 합성 | 컴파일하지 않았어요 | D-3, D-4 | 4단계 `swift build` |
-| `MotionSyntaxTests` · `PublicDSLCompileTests` 내용 | 코드 조사가 열지 않았어요 | 3 · 6단계 테스트 겹침 | 3단계에서 열어 봐요 |
-| 고친 뒤 settle 비용과 basic / medium 비율 | 아직 고치지 않았어요(추론: settle은 저장값 읽기, basic sample은 medium과 비슷) | R6, R7 | 4단계 임시 벤치 |
 | basic / medium sample 배수: 진단은 "약 10배", 벤치는 N=10 8.3배 · N=50 6.7배 | 진단은 반올림한 말이에요 | R7, 카드 ② | 스펙에는 벤치 수치를 써요 |
 | `PulseTransition.length`가 재생 프레임 경로인지 | 03 R8 비고는 "아니다", 코드 조사는 "`body`에서 매번 읽힌다"예요 | D-3 | D-3이면 둘 다 저장값을 읽어 결과가 같아요 |
 | `perf/measurement` 커밋 2개(94c08b9, e93e5e9)가 CI를 거쳤는지 | PR이 없어 CI가 돌지 않았어요(ci.yml은 main push · pull_request) | 8단계 | PR CI 결과 |
-| 고친 뒤 기기 프레임 간격 | 아직 고치지 않았어요 | R6, Q8 | 7단계 `devicectl … -perf-autorun` |
 
 ## 개념 정리
 
@@ -146,7 +141,7 @@ bounce 0인 quick · basic · small · slow는
 | --- | --- | --- | --- | --- |
 | R1 | `Timeline { }` · `serial` · `parallel` · `stagger(interval:)` 안에 `for x in xs { Pulse(...) }`를 쓰면 | 컴파일되고, 반복마다 나온 요소를 선언 순서대로 펼친 것과 같은 `nodes`가 돼요 | `where` · `enumerated()` · 반복 안의 묶음(`serial { }`)도 돼요. `Timeline(nodes:)`는 그대로예요 | D-1 |
 | R2 | 같은 자리에 if · if-else · switch를 쓰면 | 참인 가지의 요소만 들어가고, 거짓인 if는 아무것도 넣지 않아요 | stagger 안에서 빠진 요소는 간격 자리도 차지하지 않아요 | D-1, D-2 |
-| R3 | `Pulse { }` · `target.play { }` 등 MotionBuilder 자리에 if · if-else · switch · for를 쓰면 | Motion · AnimateTransition · AnimateEffect · Haptic이 선언 순서대로 `PulseContent`에 들어가요. `[Motion]`을 받는 자리에서는 지금처럼 Haptic이 빠져요 | `buildFinalResult` 두 개(`Pulse.swift:97`, `:102`)는 그대로예요. 어댑터 자리는 `Pulse+SwiftUI.swift:46`, `PulseTarget+Play.swift:33`, `View+Pulse.swift:42` · `:74`, `Transition+Pulse.swift:41`이에요 | D-1 |
+| R3 | `Pulse { }` · `target.play { }` 등 MotionBuilder 자리에 if · if-else · switch · for를 쓰면 | Motion · AnimateTransition · AnimateEffect · Haptic이 선언 순서대로 `PulseContent`에 들어가요. `[Motion]`을 받는 자리에서는 지금처럼 Haptic이 빠져요 | `buildFinalResult` 두 개(`Pulse.swift:97`, `:102`)는 그대로예요. PulseCore 자리는 `Pulse.init(target:…motions:)`(`Pulse.swift:203-209`), 어댑터 자리는 `Pulse+SwiftUI.swift:46`, `PulseTarget+Play.swift:33`, `View+Pulse.swift:42` · `:74`, `Transition+Pulse.swift:41`이에요 | D-1 |
 | R4 | 두 빌더 안에 `if #available(...) { } else { }`를 쓰면 | 컴파일되고 R2와 같이 동작해요 | `buildLimitedAvailability`를 둬요(Q1) | D-1, Q1 |
 | R5 | 0.3.0 문법으로 쓴 기존 코드 | 소스를 고치지 않고 그대로 컴파일되고 동작해요 | 빌더를 직접 부르는 `TargetAPITests.swift:74-78`, `@MotionBuilder func build() -> [Motion]`(`HapticTests.swift:46`)도 포함해요 | D-1 |
 | R6 | 재생 중 프레임마다 `finishIfSettled()`가 끝났는지 볼 때 | Segment를 다시 훑지 않고 재생 준비 때 저장한 정착 시각을 읽어요. 이징 3종 모두 N=50 settle 비용이 고치기 전의 1/10 이하예요 | 호출처는 `PulsePlayback.swift:239` · `:242` · `:288`이에요. `settledValues`(`:215`), `MotionTrack.swift:25` · `:39`, `Transition+Pulse.swift:70`도 같은 저장값을 읽어요 | D-3, D-8 |
@@ -245,7 +240,7 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 - [x] 검사 먼저: 지금 `git ls-remote --exit-code origin release/0.4.0` 종료 코드 2(원격에 없음)를 봐요 — 확인: 실패 기록: 푸시 전 종료 코드 2, 푸시 뒤 종료 코드 0 (`d85159c`)
 - [x] 03에 D-7 반영: Q8 · Q9 · Q10 답, 새 결정, 2 · 4단계 남은 항목 "안 함", 5 · 6 · 7단계 "04로 옮김", 상태 "닫음", 진행 기록 · 버전 히스토리 — 확인: 03에 새 결정 추가, 03 `check-spec.mjs` 종료 코드 0 (`d85159c`)
-- [x] 04 아티팩트 게시, 머리 `같은 내용:`에 링크 — 확인: `publish_files` 성공, 04 `check-spec.mjs` 종료 코드 0 (`d85159c`)
+- [x] 04 아티팩트 게시, 머리 `같은 내용:`에 링크 — 확인: `publish_files` 성공, 04 `check-spec.mjs` 커밋 전 종료 코드 0, `d85159c` 뒤 2건 실패, `243312a`에서 종료 코드 0 (`d85159c`, `243312a`)
 - [x] 커밋 "0.4.0 테크 스펙을 더한다 (04_release-0-4-0)" 후 `git push -u origin release/0.4.0` — 확인: `git push` 종료 코드 0 (`d85159c`)
 
 ### 2. Timeline 빌더 제어문 (R1, R2, R4)
@@ -321,7 +316,7 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 - [x] 검사 먼저: 해당 없음(실패 먼저 확인 안 함) — 확인: 실패 먼저 확인 안 함, 아래 검증 명령 5개 종료 코드 0 (`9212bf4`)
 - [x] 검증 명령 5개를 돌려요 — 확인: `swift build` 종료 코드 0, `swift test` 종료 코드 0(PulseCore 135 · Pulse 56 tests), `check-core-imports.sh` 종료 코드 0, 데모 Release `xcodebuild` 종료 코드 0, `build-docs.sh` 종료 코드 0 (`9212bf4`)
 - [x] 기기에서 `-perf-autorun`으로 N=50 · 이징 3종 25ms 초과 간격 0을 다시 봐요(Q8) — 확인: 기기 Release `xcodebuild` 종료 코드 0, `devicectl device install app` 종료 코드 0, `PERF` 30줄 모두 `finished` · 25ms 초과 0(근거 2) (`9212bf4`)
-- [x] 04 스펙 구현 기록 · 아키텍처 그림을 최신화해요 — 확인: `images/release-0-4-0-arch.svg`, 04 `check-spec.mjs` 종료 코드 0 (`9212bf4`)
+- [x] 04 스펙 구현 기록 · 아키텍처 그림을 최신화해요 — 확인: `images/release-0-4-0-arch.svg`, 04 `check-spec.mjs --base e93e5e9` 종료 코드 0 (`243312a`)
 
 ### 8. 릴리스 (R12)
 
@@ -389,8 +384,9 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 - 2026-12-06: md · html을 만들고 `check-spec` 종료 코드 0을 봤어요. 헤드리스 Chrome 스크린샷으로 카드 4장이 2×2로 보이는 것을 확인했어요. 사용자 전체 승인으로 Q1~Q10 추천을 채택하고 구현을 시작했어요.
 - 2026-12-06: 1단계 커밋 `d85159c`를 푸시했어요. 커밋 뒤 04 `check-spec`이 구현 기록 없음 · 03 결정 번호를 04에서 부른 것 두 건으로 실패한 것을 발견해 이 최신화에서 고쳤어요.
 - 2026-12-06: 2~7단계를 `9212bf4`로 커밋했어요. 단계마다 검사를 먼저 돌려 실패(종료 코드 1)를 본 뒤 구현했고, 검증 명령 5개와 기기 자동 측정을 다시 돌렸어요.
+- 2026-12-06: PR 전 검토(gp-review · opus · high) 판정은 `어긋남 4 · 애매 6 · 대조 못 함 1`이에요. 어긋남 4건 중 4건 반영(1 · 7단계 `[x]` 커밋, 확인 못 한 것 5행, 03 D-5 · D-6 대체 표시). 애매 6건 중 3건 반영(구현 기록 범위, R3에 PulseCore `Pulse.init` 자리, 방어 코드 결정 번호 없음 이유). 문서 파일 상자는 파일 표로 갈음하고, 5.72 · 4.88ms 두 기준 수치는 근거 2에 둘 다 남기고, README 줄 범위는 절 범위라 그대로 둬요.
 
-### 구현 기록 (`d85159c`..`9212bf4`, 2026-12-06)
+### 구현 기록 (`e93e5e9`..`243312a`, 2026-12-06)
 
 ![0.4.0 구현 아키텍처](images/release-0-4-0-arch.svg)
 
@@ -435,7 +431,7 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 - 연동한 것: 없음.
 - 검증: 7단계 검증 명령 5개 종료 코드 0, 기기 자동 측정 30회(근거 2).
 - 범위에서 뺀 것: 화면 갱신률, xctrace, `SpringCurve` 루프 닫힌 식(D-4).
-- 안과 달라진 점: Spring Segment의 `settleLength` · `progress`는 저장한 곡선이 없을 때만 새로 만들어요(Segment init이 Spring이면 늘 만들어 두므로 쓰이지 않는 방어 코드예요). 데모 측정 화면은 클로저 안에서 `rowCount`를 읽지 않게 `count`로 복사해요.
+- 안과 달라진 점: Spring Segment의 `settleLength` · `progress`는 저장한 곡선이 없을 때만 새로 만들어요(Segment init이 Spring이면 늘 만들어 두므로 쓰이지 않는 방어 코드예요). 데모 측정 화면은 클로저 안에서 `rowCount`를 읽지 않게 `count`로 복사해요. 둘 다 동작이 같아 결정 번호를 달지 않았어요.
 
 ### 버전 히스토리
 
@@ -444,3 +440,4 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 | 2026-12-06 | 처음 작성(조사 · 계획 · 검토 반영) |
 | 2026-12-06 | 1단계(03 정리 · 아티팩트 · 커밋 · 푸시) |
 | 2026-12-06 | 2~7단계 구현 기록, 근거 2에 고친 뒤 벤치 · 기기 수치 |
+| 2026-12-06 | PR 전 검토 반영: 확인한 '확인 못 한 것' 5행 삭제, `[x]` 커밋 정정, 구현 기록 범위 |
