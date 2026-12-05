@@ -342,7 +342,7 @@ private let entrance = Motion(
 Target 식별자는 기본적으로 자동 생성합니다. 시간표 추적이나 외부 도구 연동에 안정적인 이름이 필요할 때만 문자열 ID를 전달합니다.
 
 ```swift
-@PulseTarget(id: "hero-card")
+@PulseTarget("hero-card")
 private var heroCardTarget
 ```
 

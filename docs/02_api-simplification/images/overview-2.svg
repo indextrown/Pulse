@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ov-svg" viewBox="0 0 520 330" role="img" aria-label="바뀌는 문법" font-family="Pretendard, -apple-system, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, sans-serif">
+<style>svg.ov-svg .t{fill:var(--ov-fg,#17232b);font-size:12.5px}svg.ov-svg .h{fill:var(--ov-fg,#17232b);font-size:13px;font-weight:700}svg.ov-svg .m{fill:var(--ov-muted,#5b6b78);font-size:11.5px}svg.ov-svg .w{fill:#ffffff;font-size:12.5px;font-weight:700}svg.ov-svg .ln{stroke:var(--ov-line,#c9d3db);stroke-width:2;fill:none}svg.ov-svg .ah{fill:var(--ov-line,#c9d3db)}</style>
+<defs><marker id="ov-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect width="100%" height="100%" fill="var(--ov-surface, #ffffff)"/>
+<text class="h" x="20" y="28">지금 → 바꾼 뒤</text>
+<text class="m" x="20" y="52">Motion(properties: [.scale(from: 1, to: 1.1)], …)</text>
+<text class="t" x="34" y="70">→ Motion(.scale(from: 1, to: 1.1), …)</text>
+<text class="m" x="20" y="98">Pulse(target: TargetID("hero-card"))</text>
+<text class="t" x="34" y="116">→ Pulse(target: "hero-card")</text>
+<text class="m" x="20" y="144">pulse.play(completion: { … })</text>
+<text class="t" x="34" y="162">→ pulse.play().onCompletion { … }</text><rect x="268" y="150" width="88" height="18" rx="5" fill="var(--ov-orange, #c2410c)"/><text class="w" x="276" y="164" style="font-size:11px">deprecated</text>
+<text class="m" x="20" y="190">PulseTarget public init 5개</text>
+<text class="t" x="34" y="208">→ 3개 (호출 모양 그대로)</text>
+<text class="m" x="20" y="236">AnimateEffect.bounce.play(on: card)</text>
+<text class="t" x="34" y="254">→ 삭제 · card.play(.bounce)</text><rect x="210" y="242" width="54" height="18" rx="5" fill="var(--ov-red, #c8372b)"/><text class="w" x="220" y="256" style="font-size:11px">0.1.0</text>
+<text class="t" x="20" y="288">지우는 것은 0.1.0 deprecated 5개뿐이에요</text>
+<text class="m" x="20" y="318">기준: R1 · R2 · R3 · R5 · R6</text>
+</svg>

@@ -1,0 +1,40 @@
+{
+  "title": "API 단순화 아키텍처 변경(안)",
+  "plan": true,
+  "layers": [
+    { "name": "테스트 · 문서 · 데모", "boxes": [
+      { "id": "tests", "kind": "add", "name": "새 테스트 4개", "lines": ["MotionSyntax · TargetIDLiteral", "PulseTargetInit · SwiftUIConvention"] },
+      { "id": "docs", "kind": "mod", "name": "README · DocC · CHANGELOG", "lines": ["새 문법으로 갱신", "0.3.0 대응표"] },
+      { "id": "demo", "kind": "mod", "name": "PulseDemo", "lines": ["properties: [ ] · TargetID(\"…\") 18줄"] }
+    ] },
+    { "name": "SwiftUI Adapter", "sub": "Pulse", "boxes": [
+      { "id": "target", "kind": "mod", "name": "PulseTarget", "lines": ["public init 5개 → 3개", "- init(id: String)"] },
+      { "id": "play", "kind": "mod", "name": "Pulse+SwiftUI · Timeline+SwiftUI", "lines": ["play(completion:) deprecated"] },
+      { "id": "viewpulse", "kind": "mod", "name": "View+Pulse", "lines": ["- pulseOnAppear(_ initialVisibility:)"] },
+      { "id": "presetui", "kind": "del", "name": "Preset+SwiftUI", "lines": ["- AnimateEffect.play(on:)", "- AnimateTransition.play(on:)"] },
+      { "id": "targetplay", "kind": "same", "name": "PulseTarget+Play", "lines": ["card.play(.bounce) 그대로"] }
+    ] },
+    { "name": "Compiler / Evaluator / Playback", "sub": "PulseCore", "boxes": [
+      { "id": "playback", "kind": "same", "name": "PulsePlayback", "lines": ["onCompletion · await completion 그대로"] }
+    ] },
+    { "name": "Haptic / Spec", "sub": "PulseCore", "boxes": [
+      { "id": "spec", "kind": "same", "name": "PulseSpec", "lines": ["schemaVersion 1 · target 문자열 그대로"] }
+    ] },
+    { "name": "Preset", "sub": "PulseCore", "boxes": [
+      { "id": "effect", "kind": "mod", "name": "AnimateEffect", "lines": ["- pulse (0.1.0 deprecated)"] }
+    ] },
+    { "name": "Description", "sub": "PulseCore", "boxes": [
+      { "id": "targetid", "kind": "mod", "name": "TargetID", "lines": ["+ ExpressibleByStringLiteral"] },
+      { "id": "motion", "kind": "mod", "name": "Motion", "lines": ["+ init(_ properties: MotionProperty..., …)"] },
+      { "id": "prop", "kind": "same", "name": "MotionProperty", "lines": ["정적 생성 20개 그대로"] }
+    ] }
+  ],
+  "arrows": [
+    { "from": "tests", "to": "motion", "label": "공개 import로 검사" },
+    { "from": "target", "to": "targetid", "label": "id" },
+    { "from": "targetplay", "to": "play", "label": "Pulse(target:).play()" },
+    { "from": "play", "to": "playback", "label": "play() · onCompletion" },
+    { "from": "spec", "to": "targetid", "label": "target 문자열" },
+    { "from": "motion", "to": "prop", "label": "properties" }
+  ]
+}

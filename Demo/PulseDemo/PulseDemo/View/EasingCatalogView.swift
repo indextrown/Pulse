@@ -62,12 +62,12 @@ struct EasingCatalogView: View {
                             .frame(width: 120, height: 48)
                             .pulse(trigger: replayCount) {
                                 Motion(
-                                    properties: [.translateX(from: 0, to: 140)],
+                                    .translateX(from: 0, to: 140),
                                     easing: option.easing,
                                     duration: option.duration
                                 )
                                 Motion(
-                                    properties: [.translateX(from: 140, to: 0)],
+                                    .translateX(from: 140, to: 0),
                                     easing: option.easing,
                                     duration: option.duration,
                                     delay: 0.3

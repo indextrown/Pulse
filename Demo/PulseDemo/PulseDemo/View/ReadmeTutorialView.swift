@@ -16,10 +16,8 @@ struct ReadmeTutorialView: View {
 
     /// README "`Motion`으로 변화 설명하기"의 `entrance`예요.
     private let entrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateY(from: 16, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateY(from: 16, to: 0),
         easing: .spring(.basic),
         delay: 0.1
     )
@@ -56,8 +54,8 @@ struct ReadmeTutorialView: View {
                         .font(.system(size: 72))
                         .foregroundStyle(.pink.gradient)
                         .pulse(trigger: likeCount) {
-                            Motion(properties: [.scale(from: 1, to: 1.3)], easing: .bezier(.out), duration: 0.12)
-                            Motion(properties: [.scale(from: 1.3, to: 1)], easing: .spring(.medium))
+                            Motion(.scale(from: 1, to: 1.3), easing: .bezier(.out), duration: 0.12)
+                            Motion(.scale(from: 1.3, to: 1), easing: .spring(.medium))
                         }
                 }
                 .accessibilityLabel("좋아요")
@@ -121,7 +119,7 @@ struct ReadmeTutorialView: View {
                 .fill(color.gradient)
                 .aspectRatio(1, contentMode: .fit)
                 .pulse(trigger: motionReplay) {
-                    Motion(properties: [property], easing: .spring(.basic))
+                    Motion(property, easing: .spring(.basic))
                 }
 
             Text(label)

@@ -30,7 +30,7 @@ struct HeroCard: View {
             .pulseTarget(card)
             .onTapGesture {
                 card.play(playCount: 2, direction: .alternate) {
-                    Motion(properties: [.scale(from: 1, to: 1.1)], easing: .bezier(.ease), duration: 0.2)
+                    Motion(.scale(from: 1, to: 1.1), easing: .bezier(.ease), duration: 0.2)
                 }
                 .onCompletion { state in
                     print("끝났어요: \(state)")
@@ -66,7 +66,7 @@ Property 값에 `.variable("이름")`을 쓰고 `variables:`로 값을 넘겨요
 
 ```swift
 badge.play(variables: ["selectedScale": 1.3]) {
-    Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+    Motion(.scale(from: 1, to: .variable("selectedScale")), easing: .spring(.quick))
 }
 ```
 

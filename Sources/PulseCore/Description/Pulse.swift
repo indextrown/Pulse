@@ -16,6 +16,17 @@ public struct TargetID: Sendable, Hashable {
     }
 }
 
+/// `TargetID` 자리에 문자열을 바로 씁니다. `"hero-card"`는 이름이 `hero-card`인 TargetID예요.
+///
+/// ```swift
+/// Pulse(target: "hero-card") { AnimateEffect.pop }
+/// ```
+extension TargetID: ExpressibleByStringLiteral {
+    public init(stringLiteral value: String) {
+        self.init(value)
+    }
+}
+
 /// Motion Builder에 선언한 요소 하나입니다. Motion 또는 Haptic입니다.
 public struct PulseStep: Sendable, Hashable {
     enum Kind: Sendable, Hashable {
@@ -134,7 +145,7 @@ public enum InterruptionPolicy: Sendable, Hashable {
 ///
 /// ```swift
 /// Pulse(target: badgeTarget, playCount: 3, direction: .alternate) {
-///     Motion(properties: [.scale(from: 1, to: 1.1)], easing: .bezier(.ease), duration: 0.2)
+///     Motion(.scale(from: 1, to: 1.1), easing: .bezier(.ease), duration: 0.2)
 /// }
 /// ```
 public struct Pulse: Sendable, Hashable {
@@ -217,8 +228,8 @@ public extension Pulse {
     /// `variables`에 이름이 있는 Variable을 숫자로 바꾼 Pulse입니다. 없는 이름은 그대로 둡니다.
     ///
     /// ```swift
-    /// let pulse = Pulse(target: TargetID("badge")) {
-    ///     Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+    /// let pulse = Pulse(target: "badge") {
+    ///     Motion(.scale(from: 1, to: .variable("selectedScale")), easing: .spring(.quick))
     /// }
     /// let resolved = pulse.resolving(["selectedScale": 1.2])
     /// ```

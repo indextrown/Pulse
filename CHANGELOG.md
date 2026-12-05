@@ -2,6 +2,54 @@
 
 Pulse의 버전별 변경 내용이에요. 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따르고, 1.0 전에는 마이너 버전에서 공개 API가 바뀔 수 있어요.
 
+## 0.3.0 - 2026-12-05
+
+기능은 그대로 두고 자주 쓰는 호출을 짧게 정리했어요. 0.2.0에서 deprecated로 둔 0.1.0 문법은 지웠고, 이번에 바꾼 완료 처리 문법은 deprecated 경고와 함께 남겨 두었다가 0.4.0에서 지워요.
+
+### 추가
+
+- **`Motion(_ properties: MotionProperty..., easing:duration:delay:)`**: 바꿀 Property를 배열 없이 나열해요. `Motion(.scale(from: 1, to: 1.1), easing: .spring(.basic))`처럼 써요. 서버나 디자인 도구에서 받은 `[MotionProperty]`는 지금처럼 `Motion(properties:easing:)`로 넘겨요.
+- **`TargetID` 문자열 리터럴**: `TargetID` 자리에 문자열을 바로 써요. `Pulse(target: "hero-card") { ... }`는 `Pulse(target: TargetID("hero-card")) { ... }`와 같아요.
+
+### 변경
+
+- `PulseTarget`의 public init을 세 개로 모았어요. `PulseTarget(.hidden)`, `PulseTarget("이름")`, `PulseTarget(id:values:)`예요. `init(values:)`와 `init(id: TargetID, values:)`는 기본값이 있는 `init(id: TargetID? = nil, values: MotionValues = MotionValues())` 하나가 되었고, 기존 호출은 그대로 컴파일돼요.
+- `PulseTarget(id: "이름")`은 리터럴이 `TargetID`가 되어 다시 경고 없이 컴파일돼요. 문서에서는 `@PulseTarget("이름")`을 써요.
+- `TargetID.init`을 함수 참조로 넘기는 코드(`names.map(TargetID.init)`)는 리터럴 init과 겹쳐 모호하다는 오류가 나요. `names.map { TargetID($0) }`로 쓰거나 `let ids: [TargetID] = ["a", "b"]`처럼 리터럴 배열로 바꾸세요.
+
+### 삭제
+
+0.2.0에서 deprecated였던 문법이에요.
+
+| 지운 문법 | 대신 쓸 문법 |
+| --- | --- |
+| `AnimateEffect.bounce.play(on: card)` | `card.play(.bounce)` |
+| `AnimateTransition.slide.play(on: card)` | `card.play(.slide)` |
+| `AnimateEffect.pulse` | `AnimateEffect.pop` |
+| `PulseTarget(id: String)` | `@PulseTarget("이름")` · `PulseTarget("이름")` |
+| `.pulseOnAppear(.hidden) { ... }` | `.pulseOnAppear { ... }` |
+
+### Deprecated
+
+0.4.0에서 지워요.
+
+| 0.2.0 | 0.3.0 |
+| --- | --- |
+| `pulse.play(completion: { state in ... })` | `pulse.play().onCompletion { state in ... }` |
+| `timeline.play(completion: { state in ... })` | `timeline.play().onCompletion { state in ... }` |
+
+재생이 끝나기를 기다릴 때는 `await playback.completion`도 써요. Target · Pulse · Timeline이 모두 같은 `PulsePlayback` 핸들을 돌려줘요.
+
+### 0.2.0에서 옮기기
+
+| 0.2.0 | 0.3.0 |
+| --- | --- |
+| `Motion(properties: [.scale(from: 1, to: 1.1)], easing: .spring(.basic))` | `Motion(.scale(from: 1, to: 1.1), easing: .spring(.basic))` |
+| `Pulse(target: TargetID("hero-card")) { ... }` | `Pulse(target: "hero-card") { ... }` |
+| `pulse.play(completion: { ... })` | `pulse.play().onCompletion { ... }` |
+
+왼쪽 문법 중 `Motion(properties:)`와 `TargetID("…")`는 계속 그대로 컴파일돼요.
+
 ## 0.2.0 - 2026-12-05
 
 Target을 주어로 재생하는 문법으로 정리했어요. 0.1.0 문법은 deprecated 경고와 함께 그대로 컴파일되고, 다음 마이너 버전에서 지워요.

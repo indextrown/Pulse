@@ -30,36 +30,28 @@ struct SuccessTimelineView: View {
     }
 
     private let iconEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .scale(from: 0.65, to: 1)
-        ],
+        .opacity(from: 0, to: 1),
+        .scale(from: 0.65, to: 1),
         easing: .spring(.large)
     )
 
     private let textEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateY(from: 12, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateY(from: 12, to: 0),
         easing: .bezier(.out),
         duration: 0.25
     )
 
     private let detailEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateY(from: 14, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateY(from: 14, to: 0),
         easing: .bezier(.out),
         duration: 0.2
     )
 
     private let buttonEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .scale(from: 0.96, to: 1)
-        ],
+        .opacity(from: 0, to: 1),
+        .scale(from: 0.96, to: 1),
         easing: .spring(.basic)
     )
 

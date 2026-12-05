@@ -21,6 +21,7 @@ public extension Timeline {
     ///
     /// - Parameter completion: 끝난 상태를 받습니다. 상태가 바뀐 뒤 다음 런루프에서 부릅니다.
     /// - Returns: pause · resume · seek · cancel과 진행도를 다루는 재생 핸들입니다.
+    @available(*, deprecated, message: "play().onCompletion { }을 쓰세요.")
     @MainActor
     @discardableResult
     func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {

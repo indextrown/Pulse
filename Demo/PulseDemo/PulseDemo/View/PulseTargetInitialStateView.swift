@@ -14,18 +14,14 @@ struct PulseTargetInitialStateView: View {
     @PulseTarget(.hidden) private var hiddenTarget
 
     private let visibleChange = Motion(
-        properties: [
-            .translateX(from: 0, to: 24)
-        ],
+        .translateX(from: 0, to: 24),
         easing: .spring(.small)
     )
 
     private let hiddenEntrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .scale(from: 0.9, to: 1),
-            .translateY(from: 16, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .scale(from: 0.9, to: 1),
+        .translateY(from: 16, to: 0),
         easing: .spring(.basic)
     )
 

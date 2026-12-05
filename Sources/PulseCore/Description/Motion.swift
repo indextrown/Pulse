@@ -40,6 +40,30 @@ public struct Motion: Sendable, Hashable {
         self.delay = delay
     }
 
+    /// 함께 바꿀 Property를 나열해 Motion을 만듭니다.
+    ///
+    /// 배열을 받는 init과 같은 값을 만듭니다. 코드에서 Property를 직접 쓸 때는 이 형태를,
+    /// 데이터에서 만든 배열을 넘길 때는 `init(properties:easing:duration:delay:)`를 씁니다.
+    ///
+    /// ```swift
+    /// Motion(.opacity(from: 0, to: 1), .translateY(from: 16, to: 0), easing: .spring(.basic))
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - properties: 같은 시간 구간에 함께 변경할 Property입니다.
+    ///   - easing: Property 변화에 적용할 시간 진행 방식입니다.
+    ///   - duration: Delay를 제외한 재생 시간입니다. Spring Motion은 `nil`일 때 Token의
+    ///     기본 재생 시간을 사용합니다.
+    ///   - delay: 재생 시작 전 대기 시간입니다. 기본값은 `0`입니다.
+    public init(
+        _ properties: MotionProperty...,
+        easing: Easing,
+        duration: TimeInterval? = nil,
+        delay: TimeInterval = 0
+    ) {
+        self.init(properties: properties, easing: easing, duration: duration, delay: delay)
+    }
+
     /// 모든 Property의 시작값과 끝값을 바꾼 Motion입니다. Easing · Duration · Delay는 그대로입니다.
     ///
     /// 등장 Motion을 퇴장 Motion으로 바꿀 때 씁니다.
@@ -79,7 +103,7 @@ public struct Motion: Sendable, Hashable {
 /// Motion에 넣는 통로입니다.
 ///
 /// ```swift
-/// Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+/// Motion(.scale(from: 1, to: .variable("selectedScale")), easing: .spring(.quick))
 /// ```
 public enum MotionValue: Sendable, Hashable {
     /// 정해진 숫자입니다.

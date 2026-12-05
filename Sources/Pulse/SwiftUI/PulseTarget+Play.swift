@@ -13,7 +13,7 @@ public extension PulseTarget {
     /// }
     ///
     /// badge.play(playCount: 3, direction: .alternate) {
-    ///     Motion(properties: [.scale(from: 1, to: 1.1)], easing: .bezier(.ease), duration: 0.2)
+    ///     Motion(.scale(from: 1, to: 1.1), easing: .bezier(.ease), duration: 0.2)
     /// }
     /// ```
     ///

@@ -20,24 +20,20 @@ struct TransitionPresetView: View {
     @State private var isTransitionShown = true
 
     private let fadeMotion = Motion(
-        properties: [.opacity(from: 0, to: 1)],
+        .opacity(from: 0, to: 1),
         easing: .bezier(.out),
         duration: 0.25
     )
 
     private let scaleMotion = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .scale(from: 0.9, to: 1)
-        ],
+        .opacity(from: 0, to: 1),
+        .scale(from: 0.9, to: 1),
         easing: .spring(.basic)
     )
 
     private let slideMotion = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .translateY(from: 16, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .translateY(from: 16, to: 0),
         easing: .bezier(.out),
         duration: 0.25
     )

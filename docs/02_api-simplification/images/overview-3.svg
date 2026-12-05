@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ov-svg" viewBox="0 0 520 330" role="img" aria-label="구조" font-family="Pretendard, -apple-system, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, sans-serif">
+<style>svg.ov-svg .t{fill:var(--ov-fg,#17232b);font-size:12.5px}svg.ov-svg .h{fill:var(--ov-fg,#17232b);font-size:13px;font-weight:700}svg.ov-svg .m{fill:var(--ov-muted,#5b6b78);font-size:11.5px}svg.ov-svg .w{fill:#ffffff;font-size:12.5px;font-weight:700}svg.ov-svg .ln{stroke:var(--ov-line,#c9d3db);stroke-width:2;fill:none}svg.ov-svg .ah{fill:var(--ov-line,#c9d3db)}</style>
+<defs><marker id="ov-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect width="100%" height="100%" fill="var(--ov-surface, #ffffff)"/>
+<text class="h" x="20" y="28">레이어마다 바뀌는 타입</text>
+<rect x="20" y="42" width="130" height="58" rx="8" fill="var(--ov-blue, #1f6fb2)"/><text class="w" x="32" y="76">SwiftUI Adapter</text>
+<text class="t" x="162" y="58">~ PulseTarget  ~ View+Pulse</text>
+<text class="t" x="162" y="76">~ Pulse+SwiftUI · Timeline+SwiftUI</text>
+<text class="t" x="162" y="94">- Preset+SwiftUI</text>
+<rect x="20" y="112" width="130" height="36" rx="8" fill="var(--ov-blue, #1f6fb2)"/><text class="w" x="32" y="135">Preset</text>
+<text class="t" x="162" y="135">~ AnimateEffect (- pulse)</text>
+<rect x="20" y="160" width="130" height="42" rx="8" fill="var(--ov-blue, #1f6fb2)"/><text class="w" x="32" y="186">Description</text>
+<text class="t" x="162" y="178">~ TargetID  ~ Motion</text>
+<text class="m" x="162" y="195">MotionProperty 그대로</text>
+<rect x="20" y="214" width="130" height="58" rx="8" fill="none" stroke="var(--ov-line, #c9d3db)" stroke-width="2"/><text class="t" x="32" y="248">바뀌지 않음</text>
+<text class="t" x="162" y="236">Haptic / Spec</text>
+<text class="t" x="162" y="256">Compiler / Evaluator / Playback</text>
+<text class="m" x="20" y="300">+ 테스트 4개 · README · DocC · Demo · CHANGELOG</text>
+<text class="m" x="20" y="318">기준: 구현 설계 아키텍처 그림(안)</text>
+</svg>

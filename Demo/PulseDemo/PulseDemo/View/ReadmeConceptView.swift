@@ -122,7 +122,7 @@ private struct EasingConceptRow: View {
         .background(.white.opacity(0.05), in: .rect(cornerRadius: 16))
         .onChange(of: tick) {
             target.play {
-                Motion(properties: [.translateX(from: 0, to: travel)], easing: easing, duration: duration)
+                Motion(.translateX(from: 0, to: travel), easing: easing, duration: duration)
             }
         }
     }
@@ -234,7 +234,7 @@ private struct PropertyConceptCell: View {
                 .fill(color.gradient)
                 .aspectRatio(1, contentMode: .fit)
                 .pulse(trigger: tick) {
-                    Motion(properties: [property], easing: .spring(.basic))
+                    Motion(property, easing: .spring(.basic))
                 }
             Text(name)
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -265,9 +265,9 @@ private struct SequenceConceptCell: View {
                     .foregroundStyle(.pink.gradient)
                     .frame(width: 84, height: 84)
                     .pulse(trigger: tick) {
-                        Motion(properties: [.scale(from: 1, to: 1.4)], easing: .bezier(.out), duration: 0.3)
+                        Motion(.scale(from: 1, to: 1.4), easing: .bezier(.out), duration: 0.3)
                         Haptic.impact(.light)
-                        Motion(properties: [.scale(from: 1.4, to: 1)], easing: .spring(.large))
+                        Motion(.scale(from: 1.4, to: 1), easing: .spring(.large))
                     }
 
                 TimelineView(.animation) { context in
@@ -341,7 +341,7 @@ private struct AppearConceptCell: View {
                         .frame(height: 64)
                         .pulseOnAppear {
                             Motion(
-                                properties: [.opacity(from: 0, to: 1), .translateY(from: 16, to: 0)],
+                                .opacity(from: 0, to: 1), .translateY(from: 16, to: 0),
                                 easing: .spring(.basic),
                                 delay: Double(index) * 0.08
                             )

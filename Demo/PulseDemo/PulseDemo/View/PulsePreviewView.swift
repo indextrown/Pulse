@@ -19,18 +19,16 @@ struct PulsePreviewView: View {
     @State private var replayCount = 0
 
     private let entrance = Motion(
-        properties: [
-            .opacity(from: 0, to: 1),
-            .scale(from: 0.92, to: 1.05),
-            .translateY(from: 28, to: 0)
-        ],
+        .opacity(from: 0, to: 1),
+        .scale(from: 0.92, to: 1.05),
+        .translateY(from: 28, to: 0),
         easing: .bezier(.out),
         duration: 0.35,
         delay: 0.1
     )
 
     private let settle = Motion(
-        properties: [.scale(from: 1.05, to: 1)],
+        .scale(from: 1.05, to: 1),
         easing: .spring(.basic)
     )
 
@@ -129,7 +127,7 @@ struct PulsePreviewView: View {
             settle
         }
 
-        Pulse(target: TargetID("hero-card")) {
+        Pulse(target: "hero-card") {
             entrance
             settle
         }
