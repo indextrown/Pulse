@@ -224,7 +224,7 @@ CardView()
 Target을 선언해 View에 달고, 버튼에서 Target에 재생을 요청해요. 재생 중인지 보거나 멈출 때도 이 Target을 써요.
 
 <p align="center">
-  <img src="docs/assets/concept-play.gif" width="300" alt="버튼을 누를 때마다 종 아이콘에 pop, bounce, wiggle, shiver가 재생되는 모습">
+  <img src="docs/assets/concept-play.gif" width="440" alt="버튼을 누를 때마다 종 아이콘에 pop, bounce, wiggle, shiver가 재생되는 모습">
 </p>
 
 ```swift
@@ -241,7 +241,7 @@ Button("wiggle") { bell.play(.wiggle) }
 들어올 때 Transition을, 나갈 때 그 역순을 재생해요. 상태만 바꾸면 돼요.
 
 <p align="center">
-  <img src="docs/assets/concept-transition.gif" width="300" alt="알림 배너, 사진 카드, 안내 배지가 각각 slide, scale, fade로 사라졌다가 다시 나타나는 모습">
+  <img src="docs/assets/concept-transition.gif" width="440" alt="알림 배너, 사진 카드, 안내 배지가 각각 slide, scale, fade로 사라졌다가 다시 나타나는 모습">
 </p>
 
 ```swift
