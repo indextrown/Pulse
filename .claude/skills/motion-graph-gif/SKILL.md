@@ -5,7 +5,7 @@ description: Pulse의 이징 진행 곡선 그래프 GIF나 README용 움직임 
 
 # 움직임 · 이징 그래프 GIF 만들기
 
-README의 `docs/assets/easing-*.gif`, `spring-*.gif`, `concept-play.gif`, `concept-transition.gif`는 이 방법으로 만들어요.
+README의 `docs/assets/easing-*.gif`, `spring-*.gif`, `concept-play.gif`, `concept-transition.gif`, `concept-timeline.gif`, `concept-parallel.gif`는 이 방법으로 만들어요. Timeline은 `@testable import PulseCore`로 `MotionPlan.compile(PlaybackDefinitionSnapshot(timeline:))`을 만들고 `plan.sample(id, at:)`으로 Target마다 값을 구해요.
 
 ## 원리
 
