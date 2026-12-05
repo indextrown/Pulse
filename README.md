@@ -196,11 +196,11 @@ Property 목록, Easing, 시간을 묶으면 Motion 한 구간이에요. `{ }` �
 
 `trigger` 값이 바뀔 때마다 그 View에서 처음부터 재생해요. Target을 따로 선언하지 않아요.
 
-<p align="center">
-  <img src="docs/assets/first-animation.gif" width="360" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
-</p>
+<img src="docs/assets/first-animation.gif" width="360" align="right" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
 
 ```swift
+@State private var likeCount = 0
+
 Image(systemName: "heart.fill")
     .pulse(trigger: likeCount) {
         AnimateEffect.pop
@@ -211,14 +211,16 @@ Image(systemName: "heart.fill")
 
 View가 화면에 나타날 때 한 번 재생해요. 첫 화면부터 시작값(여기서는 투명하고 16pt 아래)으로 그려서 완성된 모습이 먼저 보이지 않아요.
 
-<p align="center">
-  <img src="docs/assets/concept-appear.gif" width="440" alt="카드 세 장이 나타날 때마다 아래에서 올라오며 차례로 보이는 모습">
-</p>
+<img src="docs/assets/concept-appear.gif" width="360" align="right" alt="카드 세 장이 나타날 때마다 아래에서 올라오며 차례로 보이는 모습">
 
 ```swift
 CardView()
     .pulseOnAppear {
-        Motion(properties: [.opacity(from: 0, to: 1), .translateY(from: 16, to: 0)], easing: .spring(.basic))
+        Motion(
+            properties: [.opacity(from: 0, to: 1),
+                         .translateY(from: 16, to: 0)],
+            easing: .spring(.basic)
+        )
     }
 ```
 
@@ -226,9 +228,7 @@ CardView()
 
 Target을 선언해 View에 달고, 버튼에서 Target에 재생을 요청해요. 재생 중인지 보거나 멈출 때도 이 Target을 써요.
 
-<p align="center">
-  <img src="docs/assets/concept-play.gif" width="440" alt="버튼을 누를 때마다 종 아이콘에 pop, bounce, wiggle, shiver가 재생되는 모습">
-</p>
+<img src="docs/assets/concept-play.gif" width="360" align="right" alt="버튼을 누를 때마다 종 아이콘에 pop, bounce, wiggle, shiver가 재생되는 모습">
 
 ```swift
 @PulseTarget private var bell
@@ -236,21 +236,28 @@ Target을 선언해 View에 달고, 버튼에서 Target에 재생을 요청해�
 BellIcon()
     .pulseTarget(bell)
 
-Button("wiggle") { bell.play(.wiggle) }
+Button("wiggle") {
+    bell.play(.wiggle)
+}
+.disabled(bell.isPlaying)
 ```
 
 #### `if`로 넣고 뺄 때: `.transition(.pulse(_:))`
 
 들어올 때 Transition을, 나갈 때 그 역순을 재생해요. 상태만 바꾸면 돼요.
 
-<p align="center">
-  <img src="docs/assets/concept-transition.gif" width="440" alt="알림 배너, 사진 카드, 안내 배지가 각각 slide, scale, fade로 사라졌다가 다시 나타나는 모습">
-</p>
+<img src="docs/assets/concept-transition.gif" width="360" align="right" alt="알림 배너, 사진 카드, 안내 배지가 각각 slide, scale, fade로 사라졌다가 다시 나타나는 모습">
 
 ```swift
+@State private var isShown = true
+
 if isShown {
     NotificationBanner()
         .transition(.pulse(.slide))
+}
+
+Button(isShown ? "숨기기" : "보이기") {
+    isShown.toggle()
 }
 ```
 
@@ -258,9 +265,7 @@ if isShown {
 
 여러 Target을 순서대로, 동시에, 일정한 간격으로 재생해요.
 
-<p align="center">
-  <img src="docs/assets/example-timeline.gif" width="240" alt="여러 카드와 목록 행이 Serial, Parallel, Stagger 시간표대로 나타나는 모습">
-</p>
+<img src="docs/assets/concept-timeline.gif" width="360" align="right" alt="아이콘이 scale로, 제목이 slide로 차례로 나타나고, 정보 행 세 줄이 0.08초 간격으로 올라오는 모습. 오른쪽에 지금 재생 중인 단계가 노랗게 켜져요">
 
 ```swift
 Timeline {
@@ -270,7 +275,25 @@ Timeline {
         stagger(interval: 0.08) {
             Pulse(target: row1) { AnimateTransition.slide }
             Pulse(target: row2) { AnimateTransition.slide }
+            Pulse(target: row3) { AnimateTransition.slide }
         }
+    }
+}
+.play()
+```
+
+#### 여러 View를 동시에: `parallel`
+
+`parallel` 안의 Pulse는 모두 같은 순간에 시작하고 각자 길이만큼 재생해요. 블록은 가장 늦게 끝나는 Pulse가 끝날 때 끝나서, 뒤에 이어 붙인 요소는 그다음에 시작해요.
+
+<img src="docs/assets/concept-parallel.gif" width="360" align="right" alt="사진(.scale), 제목(.slide), NEW 배지(.fade)가 같은 순간에 나타나기 시작하고, 오른쪽 막대 세 개가 함께 출발해 0.25초와 0.5초에 각자 끝나는 모습">
+
+```swift
+Timeline {
+    parallel {
+        Pulse(target: photo) { AnimateTransition.scale }
+        Pulse(target: title) { AnimateTransition.slide }
+        Pulse(target: badge) { AnimateTransition.fade }
     }
 }
 .play()
