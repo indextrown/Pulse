@@ -80,6 +80,7 @@ public extension Pulse {
     ///
     /// - Parameter completion: 끝난 상태를 받습니다.
     /// - Returns: pause · resume · seek · cancel과 진행도를 다루는 재생 핸들입니다.
+    @available(*, deprecated, message: "play().onCompletion { }을 쓰세요.")
     @MainActor
     @discardableResult
     func play(completion: @escaping @MainActor (PulsePlayback.State) -> Void) -> PulsePlayback {
@@ -90,7 +91,7 @@ public extension Pulse {
     ///
     /// ```swift
     /// Pulse(target: badgeTarget) {
-    ///     Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .spring(.quick))
+    ///     Motion(.scale(from: 1, to: .variable("selectedScale")), easing: .spring(.quick))
     /// }
     /// .play(variables: ["selectedScale": isLarge ? 1.3 : 1.1])
     /// ```
