@@ -12,6 +12,30 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 Pulse의 핵심 개념과 장기적인 설계 원칙은 [Core Philosophy](docs/pulse-motion-system-core-philosophy.md)에서 확인할 수 있어요.
 
+## 목차
+
+**시작하기**
+- [요구 사항](#요구-사항) · [설치하기](#설치하기)
+- [첫 애니메이션 만들기](#첫-애니메이션-만들기)
+- [문법 한눈에 보기](#문법-한눈에-보기)
+
+**움직임 설명하기**
+- [이징 토큰 선택하기](#이징-토큰-선택하기)
+- [`Motion`으로 변화 설명하기](#motion으로-변화-설명하기)
+- [Transition Preset으로 등장 Motion 재사용하기](#transition-preset으로-등장-motion-재사용하기)
+- [Effect Preset으로 주의 끌기](#effect-preset으로-주의-끌기)
+
+**재생하기**
+- [SwiftUI에서 Pulse 재생하기](#swiftui에서-pulse-재생하기)
+- [재생 핸들 `PulsePlayback` 다루기](#재생-핸들-pulseplayback-다루기)
+- [View를 넣고 뺄 때 재생하기](#view를-넣고-뺄-때-재생하기-transitionpulse_)
+- [여러 Pulse의 시간 관계 계산하기](#여러-pulse의-시간-관계-계산하기)
+
+**더 알아보기**
+- [`Pulse`의 재생 시간 해석하기](#pulse의-재생-시간-해석하기)
+- [Pulse Spec으로 JSON 주고받기](#pulse-spec으로-json-주고받기)
+- [데모에서 움직임 비교하기](#데모에서-움직임-비교하기) · [현재 구현 범위](#현재-구현-범위) · [테스트 실행하기](#테스트-실행하기) · [관련 문서](#관련-문서)
+
 ## 요구 사항
 
 | 항목 | 버전 |
@@ -58,6 +82,10 @@ dependencies: [
 
 하트 버튼을 누를 때마다 살짝 커졌다가 반동하며 돌아오게 만들어 볼게요. `.pulse(trigger:)`는 `trigger` 값이 바뀔 때마다 블록 안의 `Motion`을 선언 순서대로 재생해요.
 
+<p align="center">
+  <img src="docs/assets/first-animation.gif" width="360" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
+</p>
+
 ```swift
 import SwiftUI
 import Pulse
@@ -83,6 +111,68 @@ struct LikeButton: View {
 첫 Motion은 0.12초 동안 1.3배로 커지고, 두 번째 Motion은 `.spring(.medium)`의 약한 반동으로 원래 크기에 돌아와요.
 
 Bezier 토큰은 재생 시간을 갖고 있지 않아서 `duration`을 반드시 넘겨야 해요. Spring 토큰은 기본 재생 시간이 있어서 `duration`을 빼도 돼요.
+
+## 문법 한눈에 보기
+
+Pulse 코드는 세 가지 질문에 답해요. **무엇이 어떻게 바뀌나**, **어느 View에 그리나**, **언제 재생하나**예요.
+
+```swift
+@PulseTarget private var card                       // 어느 View에 — Target
+
+CardView()
+    .pulseTarget(card)
+
+Button("Play") {
+    card.play {                                     // 언제 — play를 부를 때
+        Motion(                                     // 무엇이 어떻게 — Motion
+            properties: [.scale(from: 0.9, to: 1)], //   바뀌는 값
+            easing: .spring(.medium)                //   속도감
+        )
+        Haptic.impact(.light)                       //   그 자리에서 진동
+    }
+}
+```
+
+### 무엇이 어떻게 바뀌나
+
+| 이름 | 뜻 | 예 |
+| --- | --- | --- |
+| `Easing` | 속도감과 반동이에요 | `.spring(.medium)`, `.bezier(.out)` |
+| `MotionProperty` | 바뀌는 값 하나의 시작과 끝이에요 | `.opacity(from: 0, to: 1)` |
+| `Motion` | Property 목록 + Easing + 시간을 묶은 한 구간이에요 | `Motion(properties: [...], easing: .bezier(.out), duration: 0.2)` |
+| Preset | 이름 붙은 Motion 묶음이에요 | `AnimateTransition.slide`, `AnimateEffect.pop` |
+| `Haptic` | Motion 사이에 두면 그 시점에 울려요 | `Haptic.success` |
+
+### 블록 안에 쓰는 규칙
+
+`{ }` 블록에는 `Motion`, Preset, `Haptic`을 섞어 쓸 수 있어요.
+
+- 위에서 아래로 **이어서** 재생해요. 앞 Motion이 끝나면 다음 Motion이 시작해요.
+- 각 Motion은 **자기 `from`에서** 출발해요. 앞 Motion의 `to`와 다음 Motion의 `from`을 맞추면 끊김 없이 이어져요. 앞 Spring이 아직 정착하지 않았다면 그 순간의 값에서 이어 가요.
+- Motion에 넣지 않은 Property는 앞 Motion이 남긴 값을 유지해요. 어떤 Motion에도 없으면 기본값(투명도 1, 크기 1, 이동 0, 회전 0)이에요.
+- `.reversed`를 붙이면 거꾸로 재생해요. `AnimateTransition.slide.reversed`는 퇴장 Motion이에요.
+
+### 어디에 그리고 언제 재생하나
+
+| 이럴 때 | 이렇게 써요 |
+| --- | --- |
+| 값이 바뀔 때마다 | `.pulse(trigger: value) { ... }` |
+| 나타날 때 한 번 | `.pulseOnAppear { ... }` |
+| 버튼이나 코드에서 | `@PulseTarget var card` + `.pulseTarget(card)` + `card.play { ... }` |
+| `if`로 넣고 뺄 때 | `.transition(.pulse(.slide))` |
+| 여러 View를 순서대로 | `Timeline { serial { Pulse(target: a) { ... }; Pulse(target: b) { ... } } }.play()` |
+
+modifier 두 개는 Target을 안에서 만들어서 따로 선언하지 않아요. 재생을 멈추거나 재생 중인지 봐야 하면 `@PulseTarget`을 선언해요. 자세한 차이는 [Target이 하는 일](#target이-하는-일)에서 설명해요.
+
+### 재생한 뒤
+
+`play()`는 재생 핸들 `PulsePlayback`을 돌려줘요. 쓰지 않으면 무시해도 돼요.
+
+```swift
+card.play(.bounce).onCompletion { state in ... }  // 끝나면
+card.cancel()                                     // 이 Target만 멈춰요
+card.isPlaying                                    // body에서 읽으면 바뀔 때 다시 그려요
+```
 
 ## 이징 토큰 선택하기
 
@@ -119,6 +209,10 @@ Motion(properties: [.scale(from: 0.8, to: 1)], easing: .spring(.large), duration
 ## `Motion`으로 변화 설명하기
 
 `Motion`은 바뀔 속성, 이징, 재생 시간, 지연 시간을 묶은 설명 값이에요. `Motion`은 어떤 UI에 적용할지를 직접 갖지 않고 움직임을 직접 재생하지도 않아요.
+
+<p align="center">
+  <img src="docs/assets/motion.gif" width="400" alt="위쪽 entrance 카드가 투명한 상태에서 16pt 아래부터 올라오고, 아래 다섯 타일이 opacity, scale, translateX, translateY, rotation을 하나씩 바꾸며 나타나는 모습">
+</p>
 
 ```swift
 let entrance = Motion(
@@ -621,6 +715,7 @@ if case .pulse(let pulse) = try PulseSpec(json: data) {
 
 데모에서는 같은 상태 변화에 이징 토큰을 바꾸어 적용하고 움직임을 직접 비교할 수 있어요.
 
+- README의 첫 애니메이션과 `Motion` 예제를 그대로 재생하는 README Tutorial 화면
 - 모든 이징 토큰을 한눈에 보여주는 카탈로그
 - 같은 왕복 움직임에 Bezier 토큰과 Spring 토큰을 적용한 예제(`playCount`와 `.alternate`로 왕복해요)
 - Target 없는 `.pulse(trigger:)`, `@PulseTarget`의 `play`, 이름 있는 Target에 같은 Motion을 재생하는 예제
