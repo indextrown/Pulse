@@ -54,10 +54,7 @@ public struct PulseTarget: DynamicProperty {
     ///
     /// - Parameter initialVisibility: View가 Pulse 재생 전에 표시되는 방식입니다.
     public init(_ initialVisibility: InitialVisibility) {
-        self.init(
-            id: TargetID(UUID().uuidString),
-            values: initialVisibility.values
-        )
+        self.init(values: initialVisibility.values)
     }
 
     /// 이름으로도 가리킬 수 있는 Target을 만듭니다.
@@ -75,42 +72,25 @@ public struct PulseTarget: DynamicProperty {
         self.init(id: TargetID(name), values: initialVisibility.values)
     }
 
-    /// 자동으로 생성한 식별자를 사용하는 Target을 만듭니다.
+    /// 식별자와 재생 전 값을 정해 Target을 만듭니다.
     ///
-    /// - Parameter values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
-    public init(values: MotionValues = MotionValues()) {
-        self.init(
-            id: TargetID(UUID().uuidString),
-            values: values
-        )
-    }
-
-    /// 문자열 식별자를 사용하는 Target을 만듭니다.
-    @available(*, deprecated, message: "@PulseTarget(\"이름\")이나 PulseTarget(\"이름\")을 쓰세요. 초기 값이 필요하면 PulseTarget(id: TargetID(이름), values:)를 쓰세요.")
+    /// ```swift
+    /// PulseTarget(values: MotionValues(scale: 0.8))        // 이름은 자동으로 만듭니다
+    /// PulseTarget(id: "hero-card", values: MotionValues(opacity: 0))
+    /// ```
     ///
     /// - Parameters:
-    ///   - id: 시간표와 재생기가 Target을 구분할 문자열입니다.
+    ///   - id: 시간표와 재생기가 Target을 구분할 식별자입니다. `nil`이면 자동으로 만듭니다.
+    ///     기본값은 `nil`입니다.
     ///   - values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
     public init(
-        id: String,
+        id: TargetID? = nil,
         values: MotionValues = MotionValues()
     ) {
-        self.init(
-            id: TargetID(id),
+        _storage = State(initialValue: SwiftUITargetStore(
+            id: id ?? TargetID(UUID().uuidString),
             values: values
-        )
-    }
-
-    /// 명시적인 식별자를 사용하는 Target을 만듭니다.
-    ///
-    /// - Parameters:
-    ///   - id: 시간표와 재생기가 Target을 구분할 식별자입니다.
-    ///   - values: 재생 전 View에 적용할 초기 값입니다. 기본값은 Identity 값입니다.
-    public init(
-        id: TargetID,
-        values: MotionValues = MotionValues()
-    ) {
-        _storage = State(initialValue: SwiftUITargetStore(id: id, values: values))
+        ))
     }
 
     /// 프로퍼티 래퍼와 직접 생성 방식에서 동일한 Target 핸들을 반환합니다.
