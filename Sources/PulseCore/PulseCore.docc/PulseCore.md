@@ -10,11 +10,12 @@ PulseCore는 움직임을 값으로만 다뤄요. ``Easing``이 속도감을, ``
 
 ```swift
 let entrance = Motion(
-    properties: [.opacity(from: 0, to: 1), .translateY(from: 16, to: 0)],
+    .opacity(from: 0, to: 1),
+    .translateY(from: 16, to: 0),
     easing: .spring(.basic)
 )
 
-let pulse = Pulse(target: TargetID("hero-card")) {
+let pulse = Pulse(target: "hero-card") {
     entrance
     Haptic.selection
 }

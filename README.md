@@ -54,7 +54,7 @@ Xcode에서 File > Add Package Dependencies...를 선택한 뒤 저장소 주소
 https://github.com/indextrown/Pulse.git
 ```
 
-Dependency Rule은 Up to Next Minor Version, `0.2.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
+Dependency Rule은 Up to Next Minor Version, `0.3.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
 
 `Package.swift`에서 설치하려면 `dependencies`에 Pulse를 추가하세요.
 
@@ -62,7 +62,7 @@ Dependency Rule은 Up to Next Minor Version, `0.2.0`으로 설정하세요. 0.x�
 dependencies: [
     .package(
         url: "https://github.com/indextrown/Pulse.git",
-        .upToNextMinor(from: "0.2.0")
+        .upToNextMinor(from: "0.3.0")
     )
 ]
 ```
@@ -102,8 +102,8 @@ struct LikeButton: View {
             Image(systemName: "heart.fill")
                 .font(.largeTitle)
                 .pulse(trigger: likeCount) {
-                    Motion(properties: [.scale(from: 1, to: 1.3)], easing: .bezier(.out), duration: 0.12)
-                    Motion(properties: [.scale(from: 1.3, to: 1)], easing: .spring(.medium))
+                    Motion(.scale(from: 1, to: 1.3), easing: .bezier(.out), duration: 0.12)
+                    Motion(.scale(from: 1.3, to: 1), easing: .spring(.medium))
                 }
         }
     }
@@ -127,7 +127,7 @@ CardView()
 Button("Play") {
     card.play {                                     // 언제 — play를 부를 때
         Motion(                                     // 무엇이 어떻게 — Motion
-            properties: [.scale(from: 0.9, to: 1)], //   바뀌는 값
+            .scale(from: 0.9, to: 1),               //   바뀌는 값
             easing: .spring(.medium)                //   속도감
         )
         Haptic.impact(.light)                       //   그 자리에서 진동
@@ -159,7 +159,7 @@ Button("Play") {
 
 ```swift
 Motion(
-    properties: [.translateX(from: 0, to: 150)],
+    .translateX(from: 0, to: 150),
     easing: .bezier(.back),  // 지나쳤다가 돌아와요
     duration: 0.8
 )
@@ -176,12 +176,12 @@ Property 목록, Easing, 시간을 묶으면 Motion 한 구간이에요. `{ }` �
 ```swift
 .pulse(trigger: likeCount) {
     // Motion 1
-    Motion(properties: [.scale(from: 1, to: 1.4)],
+    Motion(.scale(from: 1, to: 1.4),
            easing: .bezier(.out), duration: 0.3)
     // 경계에서 진동
     Haptic.impact(.light)
     // Motion 2
-    Motion(properties: [.scale(from: 1.4, to: 1)],
+    Motion(.scale(from: 1.4, to: 1),
            easing: .spring(.large))
 }
 ```
@@ -217,8 +217,8 @@ View가 화면에 나타날 때 한 번 재생해요. 첫 화면부터 시작값
 CardView()
     .pulseOnAppear {
         Motion(
-            properties: [.opacity(from: 0, to: 1),
-                         .translateY(from: 16, to: 0)],
+            .opacity(from: 0, to: 1),
+            .translateY(from: 16, to: 0),
             easing: .spring(.basic)
         )
     }
@@ -352,7 +352,7 @@ Spring 토큰은 누르거나 놓을 때의 반응을 표현해요. 토큰마다
 Spring 토큰의 기본 재생 시간을 바꾸려면 `Motion`에 `duration`을 직접 넘기세요.
 
 ```swift
-Motion(properties: [.scale(from: 0.8, to: 1)], easing: .spring(.large), duration: 0.7)
+Motion(.scale(from: 0.8, to: 1), easing: .spring(.large), duration: 0.7)
 ```
 
 ## `Motion`으로 변화 설명하기
@@ -363,14 +363,14 @@ Motion(properties: [.scale(from: 0.8, to: 1)], easing: .spring(.large), duration
 
 ```swift
 let entrance = Motion(
-    properties: [
-        .opacity(from: 0, to: 1),
-        .translateY(from: 16, to: 0)
-    ],
+    .opacity(from: 0, to: 1),
+    .translateY(from: 16, to: 0),
     easing: .spring(.basic),
     delay: 0.1
 )
 ```
+
+바꿀 Property를 나열하면 돼요. 서버나 디자인 도구에서 받은 배열처럼 이미 `[MotionProperty]`가 있으면 `Motion(properties: list, easing: .spring(.basic))`로 넘겨요.
 
 `Motion`은 `Pulse`나 `.pulse(trigger:)` 블록에 넣어 재생해요. 재생 방법은 [SwiftUI에서 Pulse 재생하기](#swiftui에서-pulse-재생하기)에서 설명해요.
 
@@ -389,8 +389,8 @@ let entrance = Motion(
 
 ```swift
 badge.play(variables: ["selectedScale": isLarge ? 1.4 : 1.2]) {
-    Motion(properties: [.scale(from: 1, to: .variable("selectedScale"))], easing: .bezier(.out), duration: 0.15)
-    Motion(properties: [.scale(from: .variable("selectedScale"), to: 1)], easing: .spring(.medium))
+    Motion(.scale(from: 1, to: .variable("selectedScale")), easing: .bezier(.out), duration: 0.15)
+    Motion(.scale(from: .variable("selectedScale"), to: 1), easing: .spring(.medium))
 }
 ```
 
@@ -502,7 +502,7 @@ struct HeroCardExample: View {
 
             Button("Replay") {
                 heroCard.play {
-                    Motion(properties: [.scale(from: 0.9, to: 1)], easing: .spring(.medium))
+                    Motion(.scale(from: 0.9, to: 1), easing: .spring(.medium))
                     Haptic.impact(.light)
                 }
             }
@@ -529,7 +529,7 @@ Target을 만드는 방법은 세 가지예요.
 | `@PulseTarget(.hidden) var card` | 투명해요 | 첫 재생과 함께 나타나는 View예요. 첫 Motion이 Opacity를 `0`에서 표시 값으로 바꿔야 해요 |
 | `@PulseTarget("hero-card") var card` | 보여요(`.hidden`도 넘길 수 있어요) | 같은 이름의 `TargetID`나 Pulse Spec의 `"target"`으로도 가리켜요 |
 
-이름을 붙인 Target은 `Pulse(target: TargetID("hero-card")) { ... }.play()`로도 재생돼요. 같은 이름으로 연결된 View가 여러 개면 모두 같은 값으로 그려요.
+이름을 붙인 Target은 `Pulse(target: "hero-card") { ... }.play()`로도 재생돼요. `TargetID` 자리에는 문자열을 바로 써요. 같은 이름으로 연결된 View가 여러 개면 모두 같은 값으로 그려요.
 
 ### 다시 재생하기와 멈추기
 
@@ -564,7 +564,7 @@ Button("Replay") {
 ```swift
 // 커졌다 작아지기를 3번 반복해요.
 badge.play(playCount: 3, direction: .alternate) {
-    Motion(properties: [.scale(from: 1, to: 1.12)], easing: .bezier(.ease), duration: 0.2)
+    Motion(.scale(from: 1, to: 1.12), easing: .bezier(.ease), duration: 0.2)
 }
 
 // 멈출 때까지 계속 떠다녀요.
@@ -643,7 +643,7 @@ Button("Cancel") { playback?.cancel() }
 | `onCompletion { state in }` | 재생이 끝나거나 취소되면 다음 런루프에 한 번 불러요. 이미 끝났으면 등록한 다음 런루프에 불러요. |
 | `await completion` | 끝날 때까지 기다렸다가 `.finished`나 `.cancelled`를 돌려줘요. |
 
-재생이 끝난 뒤 할 일은 완료 콜백으로 연결하세요. `Pulse`와 `Timeline`의 `play(completion:)`은 `play().onCompletion(_:)`과 같아요.
+재생이 끝난 뒤 할 일은 `play()`가 돌려준 핸들의 `onCompletion`으로 연결하세요. Target의 `play`, `Pulse`, `Timeline` 모두 같은 방법이에요.
 
 ```swift
 toast.play(.fade.reversed).onCompletion { state in
@@ -763,14 +763,14 @@ HStack {
 
 ```swift
 let pulse = Pulse(
-    target: TargetID("hero-card"),
+    target: "hero-card",
     motions: [entrance, settle]
 )
 
 let schedule = try pulse.makeSchedule()
 ```
 
-`TargetID`로 만든 Pulse도 `play()`로 재생할 수 있어요. 같은 ID로 `.pulseTarget(_:)`에 연결된 View가 있으면 그 View에 그려요. 예를 들어 `@PulseTarget("hero-card")`로 연결한 View는 `Pulse(target: TargetID("hero-card")) { ... }.play()`로도 재생돼요. 같은 ID로 연결된 View가 여러 개면 모두 같은 값으로 그려요.
+`TargetID`로 만든 Pulse도 `play()`로 재생할 수 있어요. 같은 ID로 `.pulseTarget(_:)`에 연결된 View가 있으면 그 View에 그려요. 예를 들어 `@PulseTarget("hero-card")`로 연결한 View는 `Pulse(target: "hero-card") { ... }.play()`로도 재생돼요. 같은 ID로 연결된 View가 여러 개면 모두 같은 값으로 그려요.
 
 Spring Motion은 별도 `duration`이 없을 때 해당 Token의 기본 시간을 사용해요. Motion의 `delay`는 앞 Motion이 끝난 뒤 적용해요. Property가 비어 있거나 Delay가 음수이거나 재생 시간이 0 이하이면 시간표를 만들 때 오류가 발생해요.
 

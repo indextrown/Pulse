@@ -34,7 +34,7 @@ public extension AnyTransition {
     ///
     /// ```swift
     /// .transition(.pulse {
-    ///     Motion(properties: [.opacity(from: 0, to: 1), .scale(from: 0.8, to: 1)], easing: .spring(.medium))
+    ///     Motion(.opacity(from: 0, to: 1), .scale(from: 0.8, to: 1), easing: .spring(.medium))
     /// })
     /// ```
     @MainActor
