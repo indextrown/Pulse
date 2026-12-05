@@ -135,34 +135,143 @@ Button("Play") {
 
 ### 무엇이 어떻게 바뀌나
 
-| 이름 | 뜻 | 예 |
-| --- | --- | --- |
-| `Easing` | 속도감과 반동이에요 | `.spring(.medium)`, `.bezier(.out)` |
-| `MotionProperty` | 바뀌는 값 하나의 시작과 끝이에요 | `.opacity(from: 0, to: 1)` |
-| `Motion` | Property 목록 + Easing + 시간을 묶은 한 구간이에요 | `Motion(properties: [...], easing: .bezier(.out), duration: 0.2)` |
-| Preset | 이름 붙은 Motion 묶음이에요 | `AnimateTransition.slide`, `AnimateEffect.pop` |
-| `Haptic` | Motion 사이에 두면 그 시점에 울려요 | `Haptic.success` |
+#### 바뀌는 값 하나: `MotionProperty`
 
-### 블록 안에 쓰는 규칙
+`from`에서 `to`로 바뀌는 값 하나예요. 투명도, 크기, 가로 이동, 세로 이동, 회전 다섯 가지가 있어요.
 
-`{ }` 블록에는 `Motion`, Preset, `Haptic`을 섞어 쓸 수 있어요.
+<p align="center">
+  <img src="docs/assets/concept-property.gif" width="440" alt="opacity, scale, translateX, translateY, rotation 타일이 각각 from 값에서 to 값으로 바뀌는 모습">
+</p>
 
-- 위에서 아래로 **이어서** 재생해요. 앞 Motion이 끝나면 다음 Motion이 시작해요.
+```swift
+.opacity(from: 0, to: 1)         // 투명 → 보임
+.scale(from: 0.4, to: 1)         // 작게 → 원래 크기
+.translateX(from: -28, to: 0)    // 왼쪽 28pt → 제자리
+.translateY(from: 28, to: 0)     // 아래 28pt → 제자리
+.rotation(from: -180, to: 0)     // 반 바퀴 → 바로 섬
+```
+
+#### 속도감: `Easing`
+
+같은 거리를 가도 Easing에 따라 출발과 멈춤이 달라요. 왼쪽 그래프는 가로가 시간, 세로가 진행도예요. 아래 점선이 시작, 위 점선이 끝이고, 위 점선을 넘으면 반동이에요.
+
+<p align="center">
+  <img src="docs/assets/easing-back.gif" width="440" alt="bezier(.back) 곡선이 끝 점선을 살짝 넘었다가 돌아오고, 오른쪽 상자도 끝을 지나쳤다가 돌아오는 모습">
+</p>
+
+```swift
+easing: .bezier(.back)   // 끝을 살짝 지나쳤다가 돌아와요
+```
+
+토큰마다 어떻게 움직이는지는 [이징 토큰 선택하기](#이징-토큰-선택하기)에서 볼 수 있어요.
+
+#### 한 구간: `Motion`
+
+Property 목록, Easing, 시간을 묶으면 Motion 한 구간이에요. `{ }` 블록에 Motion을 여러 개 쓰면 **위에서 아래로 이어서** 재생하고, 사이에 둔 `Haptic`은 앞 Motion이 끝나는 순간 울려요.
+
+<p align="center">
+  <img src="docs/assets/concept-sequence.gif" width="440" alt="하트가 Motion 1에서 1.4배로 커지고, 경계에서 Haptic이 노랗게 켜진 뒤, Motion 2에서 반동하며 돌아오는 모습. 오른쪽 막대에 재생 위치가 지나가요">
+</p>
+
+```swift
+.pulse(trigger: likeCount) {
+    Motion(properties: [.scale(from: 1, to: 1.4)], easing: .bezier(.out), duration: 0.3)  // Motion 1
+    Haptic.impact(.light)                                                                // 경계에서 진동
+    Motion(properties: [.scale(from: 1.4, to: 1)], easing: .spring(.large))              // Motion 2
+}
+```
+
 - 각 Motion은 **자기 `from`에서** 출발해요. 앞 Motion의 `to`와 다음 Motion의 `from`을 맞추면 끊김 없이 이어져요. 앞 Spring이 아직 정착하지 않았다면 그 순간의 값에서 이어 가요.
 - Motion에 넣지 않은 Property는 앞 Motion이 남긴 값을 유지해요. 어떤 Motion에도 없으면 기본값(투명도 1, 크기 1, 이동 0, 회전 0)이에요.
-- `.reversed`를 붙이면 거꾸로 재생해요. `AnimateTransition.slide.reversed`는 퇴장 Motion이에요.
+- 자주 쓰는 Motion 묶음은 이름으로 써요. 등장은 `AnimateTransition.slide`, 주의 끌기는 `AnimateEffect.pop`이에요. `.reversed`를 붙이면 거꾸로 재생해요.
 
 ### 어디에 그리고 언제 재생하나
 
-| 이럴 때 | 이렇게 써요 |
-| --- | --- |
-| 값이 바뀔 때마다 | `.pulse(trigger: value) { ... }` |
-| 나타날 때 한 번 | `.pulseOnAppear { ... }` |
-| 버튼이나 코드에서 | `@PulseTarget var card` + `.pulseTarget(card)` + `card.play { ... }` |
-| `if`로 넣고 뺄 때 | `.transition(.pulse(.slide))` |
-| 여러 View를 순서대로 | `Timeline { serial { Pulse(target: a) { ... }; Pulse(target: b) { ... } } }.play()` |
+#### 값이 바뀔 때마다: `.pulse(trigger:)`
 
-modifier 두 개는 Target을 안에서 만들어서 따로 선언하지 않아요. 재생을 멈추거나 재생 중인지 봐야 하면 `@PulseTarget`을 선언해요. 자세한 차이는 [Target이 하는 일](#target이-하는-일)에서 설명해요.
+`trigger` 값이 바뀔 때마다 그 View에서 처음부터 재생해요. Target을 따로 선언하지 않아요.
+
+<p align="center">
+  <img src="docs/assets/first-animation.gif" width="360" alt="하트를 누를 때마다 1.3배로 커졌다가 반동하며 원래 크기로 돌아오는 모습">
+</p>
+
+```swift
+Image(systemName: "heart.fill")
+    .pulse(trigger: likeCount) {
+        AnimateEffect.pop
+    }
+```
+
+#### 나타날 때 한 번: `.pulseOnAppear`
+
+View가 화면에 나타날 때 한 번 재생해요. 첫 화면부터 시작값(여기서는 투명하고 16pt 아래)으로 그려서 완성된 모습이 먼저 보이지 않아요.
+
+<p align="center">
+  <img src="docs/assets/concept-appear.gif" width="440" alt="카드 세 장이 나타날 때마다 아래에서 올라오며 차례로 보이는 모습">
+</p>
+
+```swift
+CardView()
+    .pulseOnAppear {
+        Motion(properties: [.opacity(from: 0, to: 1), .translateY(from: 16, to: 0)], easing: .spring(.basic))
+    }
+```
+
+#### 버튼이나 코드에서: `@PulseTarget` + `play`
+
+Target을 선언해 View에 달고, 버튼에서 Target에 재생을 요청해요. 재생 중인지 보거나 멈출 때도 이 Target을 써요.
+
+<p align="center">
+  <img src="docs/assets/concept-play.gif" width="300" alt="버튼을 누를 때마다 종 아이콘에 pop, bounce, wiggle, shiver가 재생되는 모습">
+</p>
+
+```swift
+@PulseTarget private var bell
+
+BellIcon()
+    .pulseTarget(bell)
+
+Button("wiggle") { bell.play(.wiggle) }
+```
+
+#### `if`로 넣고 뺄 때: `.transition(.pulse(_:))`
+
+들어올 때 Transition을, 나갈 때 그 역순을 재생해요. 상태만 바꾸면 돼요.
+
+<p align="center">
+  <img src="docs/assets/concept-transition.gif" width="300" alt="알림 배너, 사진 카드, 안내 배지가 각각 slide, scale, fade로 사라졌다가 다시 나타나는 모습">
+</p>
+
+```swift
+if isShown {
+    NotificationBanner()
+        .transition(.pulse(.slide))
+}
+```
+
+#### 여러 View를 한 시간표로: `Timeline`
+
+여러 Target을 순서대로, 동시에, 일정한 간격으로 재생해요.
+
+<p align="center">
+  <img src="docs/assets/example-timeline.gif" width="240" alt="여러 카드와 목록 행이 Serial, Parallel, Stagger 시간표대로 나타나는 모습">
+</p>
+
+```swift
+Timeline {
+    serial {
+        Pulse(target: icon) { AnimateTransition.scale }
+        Pulse(target: title) { AnimateTransition.slide }
+        stagger(interval: 0.08) {
+            Pulse(target: row1) { AnimateTransition.slide }
+            Pulse(target: row2) { AnimateTransition.slide }
+        }
+    }
+}
+.play()
+```
+
+modifier 두 개(`.pulse(trigger:)`, `.pulseOnAppear`)는 Target을 안에서 만들어서 따로 선언하지 않아요. 재생을 멈추거나 재생 중인지 봐야 하면 `@PulseTarget`을 선언해요. 자세한 차이는 [Target이 하는 일](#target이-하는-일)에서 설명해요.
 
 ### 재생한 뒤
 
@@ -176,29 +285,41 @@ card.isPlaying                                    // body에서 읽으면 바뀔
 
 ## 이징 토큰 선택하기
 
+각 그림의 왼쪽 그래프는 가로가 시간, 세로가 진행도예요. 아래 점선이 시작, 위 점선이 끝이에요. 오른쪽 상자는 같은 Easing으로 150pt를 움직여요.
+
 ### Bezier
 
-Bezier 토큰은 정해진 재생 시간 안에서 초반·중반·후반의 속도감을 곡선으로 정해요. 반동보다 가속과 감속의 느낌을 조절할 때 사용하세요.
+Bezier 토큰은 정해진 재생 시간 안에서 초반·중반·후반의 속도감을 곡선으로 정해요. 반동보다 가속과 감속의 느낌을 조절할 때 써요. 재생 시간이 없어서 `duration`을 꼭 넘겨요. 그림은 모두 0.8초예요.
 
-| 토큰 | 설명 |
-| --- | --- |
-| `ease` | 균형 있게 가속하고 감속해요. |
-| `out` | 빠르게 출발하고 부드럽게 멈춰요. |
-| `expo` | 초반에 빠르게 도달하고 긴 감속을 남겨요. |
-| `back` | 목적지를 살짝 지나친 뒤 되돌아와요. |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/easing-ease.gif" alt=".bezier(.ease) 진행 곡선과 움직임"><br><code>.bezier(.ease)</code> 균형 있게 가속하고 감속해요.</td>
+<td width="50%" valign="top"><img src="docs/assets/easing-out.gif" alt=".bezier(.out) 진행 곡선과 움직임"><br><code>.bezier(.out)</code> 빠르게 출발하고 부드럽게 멈춰요.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/easing-expo.gif" alt=".bezier(.expo) 진행 곡선과 움직임"><br><code>.bezier(.expo)</code> 초반에 거의 도착하고 긴 감속을 남겨요.</td>
+<td width="50%" valign="top"><img src="docs/assets/easing-back.gif" alt=".bezier(.back) 진행 곡선과 움직임"><br><code>.bezier(.back)</code> 끝을 살짝 지나쳤다가 되돌아와요.</td>
+</tr>
+</table>
 
 ### Spring
 
-Spring 토큰은 누르거나 놓을 때의 반응을 표현해요. 각 토큰은 기본 재생 시간을 갖고 필요한 경우 반동을 더해요.
+Spring 토큰은 누르거나 놓을 때의 반응을 표현해요. 토큰마다 기본 재생 시간이 있어서 `duration`을 빼도 되고, 필요하면 반동을 더해요. 기본 재생 시간이 짧은 순서예요.
 
-| 토큰 | 기본 재생 시간 | 설명 |
-| --- | ---: | --- |
-| `quick` | 0.25초 | 가장 빠르고 직접적으로 반응해요. |
-| `basic` | 0.50초 | 일반적인 상태 변화에 자연스럽게 반응해요. |
-| `small` | 0.38초 | 작은 변화에 빠르게 반응해요. |
-| `medium` | 0.35초 | 빠른 움직임에 약한 반동을 더해요. |
-| `large` | 0.55초 | 큰 움직임에 분명한 반동을 더해요. |
-| `slow` | 1.10초 | 반동 없이 천천히 정착해요. |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/spring-quick.gif" alt=".spring(.quick) 진행 곡선과 움직임"><br><code>.spring(.quick)</code> 0.25초. 가장 빠르고 직접적으로 반응해요.</td>
+<td width="50%" valign="top"><img src="docs/assets/spring-medium.gif" alt=".spring(.medium) 진행 곡선과 움직임"><br><code>.spring(.medium)</code> 0.35초. 빠른 움직임에 약한 반동을 더해요.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/spring-small.gif" alt=".spring(.small) 진행 곡선과 움직임"><br><code>.spring(.small)</code> 0.38초. 작은 변화에 빠르게 반응해요.</td>
+<td width="50%" valign="top"><img src="docs/assets/spring-basic.gif" alt=".spring(.basic) 진행 곡선과 움직임"><br><code>.spring(.basic)</code> 0.50초. 일반적인 상태 변화에 자연스럽게 반응해요.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/spring-large.gif" alt=".spring(.large) 진행 곡선과 움직임"><br><code>.spring(.large)</code> 0.55초. 큰 움직임에 분명한 반동을 더해요.</td>
+<td width="50%" valign="top"><img src="docs/assets/spring-slow.gif" alt=".spring(.slow) 진행 곡선과 움직임"><br><code>.spring(.slow)</code> 1.10초. 반동 없이 천천히 정착해요.</td>
+</tr>
+</table>
 
 Spring 토큰의 기본 재생 시간을 바꾸려면 `Motion`에 `duration`을 직접 넘기세요.
 
