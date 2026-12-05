@@ -6,7 +6,7 @@ Pulse는 애니메이션의 속도감과 반동을 이름으로 관리하는 Swi
 
 | ![Success Timeline](docs/assets/example-success.gif) | ![Timeline](docs/assets/example-timeline.gif) | ![Spring](docs/assets/example-spring.gif) | ![Transition](docs/assets/example-transition.gif) | ![Effect](docs/assets/example-effects.gif) |
 | :---: | :---: | :---: | :---: | :---: |
-| 성공 화면 Timeline | Serial · Parallel · Stagger | Spring 토큰 비교 | 등장 · 퇴장 Transition | Effect Preset |
+| 성공 화면 Timeline | Serial · Parallel · Stagger | Spring 토큰(짧은 순) | 등장 · 퇴장 Transition | Effect Preset |
 
 > Pulse는 0.x 버전이에요. 1.0 전까지는 마이너 버전에서 공개 API가 바뀔 수 있어요. 바뀐 내용은 [CHANGELOG](CHANGELOG.md)에 적어요.
 
@@ -726,6 +726,7 @@ if case .pulse(let pulse) = try PulseSpec(json: data) {
 데모에서는 같은 상태 변화에 이징 토큰을 바꾸어 적용하고 움직임을 직접 비교할 수 있어요. README 맨 위의 예제 GIF도 이 데모를 녹화한 거예요.
 
 - README의 첫 애니메이션과 `Motion` 예제를 그대로 재생하는 README Tutorial 화면
+- README 맨 위 예제 GIF용 Showcase · Transition, Showcase · Effect 화면
 - 모든 이징 토큰을 한눈에 보여주는 카탈로그
 - 같은 왕복 움직임에 Bezier 토큰과 Spring 토큰을 적용한 예제(`playCount`와 `.alternate`로 왕복해요)
 - Target 없는 `.pulse(trigger:)`, `@PulseTarget`의 `play`, 이름 있는 Target에 같은 Motion을 재생하는 예제

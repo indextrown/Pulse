@@ -11,13 +11,14 @@ import Pulse
 struct SpringPreviewView: View {
     @State private var replayCount = 0
 
+    /// 기본 재생 시간이 짧은 순서예요. 위에서부터 차례로 멈춰요.
     private let springs: [Easing.Spring] = [
-        .slow,
-        .basic,
-        .small,
+        .quick,
         .medium,
+        .small,
+        .basic,
         .large,
-        .quick
+        .slow
     ]
 
     var body: some View {

@@ -13,6 +13,8 @@ struct ContentView: View {
             List {
                 Section("README") {
                     link(.readmeTutorial)
+                    link(.transitionShowcase)
+                    link(.effectShowcase)
                 }
 
                 Section("이징") {
@@ -44,6 +46,12 @@ struct ContentView: View {
                 switch destination {
                 case .readmeTutorial:
                     ReadmeTutorialView()
+
+                case .transitionShowcase:
+                    TransitionShowcaseView()
+
+                case .effectShowcase:
+                    EffectShowcaseView()
 
                 case .easingCatalog:
                     EasingCatalogView()
@@ -122,6 +130,8 @@ private struct CustomLabel<Style: ShapeStyle>: View {
 
 private enum DemoDestination: Hashable {
     case readmeTutorial
+    case transitionShowcase
+    case effectShowcase
     case easingCatalog
     case bezierPreview
     case springPreview
@@ -138,6 +148,8 @@ private enum DemoDestination: Hashable {
     var title: String {
         switch self {
         case .readmeTutorial: "README Tutorial"
+        case .transitionShowcase: "Showcase · Transition"
+        case .effectShowcase: "Showcase · Effect"
         case .easingCatalog: "Easing Catalog"
         case .bezierPreview: "Bezier Preview"
         case .springPreview: "Spring Preview"
@@ -156,6 +168,8 @@ private enum DemoDestination: Hashable {
     var caption: String {
         switch self {
         case .readmeTutorial: "README의 첫 애니메이션과 Motion 예제를 그대로 재생합니다."
+        case .transitionShowcase: "README 예제 GIF용 등장 · 퇴장 화면입니다."
+        case .effectShowcase: "README 예제 GIF용 Effect Preset 화면입니다."
         case .easingCatalog: "모든 Easing Token을 한 화면에서 비교합니다."
         case .bezierPreview: "Bezier Token의 왕복 움직임을 비교합니다."
         case .springPreview: "Spring Token의 속도와 반동을 비교합니다."
@@ -174,6 +188,8 @@ private enum DemoDestination: Hashable {
     var color: Color {
         switch self {
         case .readmeTutorial: .pink
+        case .transitionShowcase: .indigo
+        case .effectShowcase: .orange
         case .easingCatalog: .blue
         case .bezierPreview: .yellow
         case .springPreview: .cyan
