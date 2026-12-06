@@ -277,6 +277,7 @@ struct PlaybackPlanCompiler {
             duration = max(duration, segment.end)
         }
 
-        return MotionPlan(tracks: tracks, duration: duration, repeatsForever: repeatsForever)
+        // 반복할 길이가 없는 재생(Haptic만 있는 Pulse)은 무한 반복이어도 한 번 울리고 끝냅니다.
+        return MotionPlan(tracks: tracks, duration: duration, repeatsForever: repeatsForever && duration > .zero)
     }
 }

@@ -41,7 +41,11 @@ final class SwiftUITargetStore {
         }
 
         let timestamp = Duration.seconds(date.timeIntervalSinceReferenceDate)
-        values = owner.values(for: id, frame: timestamp, reducingMotion: reducingMotion)
+        // Haptic만 있는 재생도 프레임을 넘겨 원점을 잡지만, 그릴 Motion이 없으니 지금 값을 그대로 둡니다.
+        let sampled = owner.values(for: id, frame: timestamp, reducingMotion: reducingMotion)
+        if owner.hasMotion(for: id) {
+            values = sampled
+        }
         return values
     }
 

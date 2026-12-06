@@ -207,6 +207,11 @@ public final class PulsePlayback {
         return values.replacingMovement(with: settledValues(for: target))
     }
 
+    /// 이 재생에 Target의 Motion이 있는지입니다. 없으면(Haptic만 있는 Target) 값을 그리지 않고 지금 값을 둡니다.
+    package func hasMotion(for target: TargetID) -> Bool {
+        plan.tracks[target] != nil
+    }
+
     /// Target이 재생을 마쳤을 때의 값입니다. 동작 줄이기에서 움직임 값으로 씁니다.
     private func settledValues(for target: TargetID) -> MotionValues {
         if let cached = settledValuesCache[target] {

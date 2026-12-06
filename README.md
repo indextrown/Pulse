@@ -55,7 +55,7 @@ Xcode에서 File > Add Package Dependencies...를 선택한 뒤 저장소 주소
 https://github.com/indextrown/Pulse.git
 ```
 
-Dependency Rule은 Up to Next Minor Version, `0.4.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
+Dependency Rule은 Up to Next Minor Version, `0.5.0`으로 설정하세요. 0.x에서는 마이너 버전이 오르면 공개 API가 바뀔 수 있어요.
 
 `Package.swift`에서 설치하려면 `dependencies`에 Pulse를 추가하세요.
 
@@ -63,7 +63,7 @@ Dependency Rule은 Up to Next Minor Version, `0.4.0`으로 설정하세요. 0.x�
 dependencies: [
     .package(
         url: "https://github.com/indextrown/Pulse.git",
-        .upToNextMinor(from: "0.4.0")
+        .upToNextMinor(from: "0.5.0")
     )
 ]
 ```
@@ -670,6 +670,15 @@ likeButton.play {
 | `.selection` | `.selection` |
 | `.success` · `.warning` · `.error` | 같은 이름의 피드백 |
 | `.impact(.light)` · `.impact(.medium)` · `.impact(.heavy)` | `.impact(weight:)` |
+
+Motion 없이 `Haptic`만 써도 돼요. 재생이 시작될 때 울리고 바로 끝나며, View의 모습은 바뀌지 않아요. Timeline 안에 두면 그 Pulse가 시작하는 시각에 울려요.
+
+```swift
+Button("저장") { saveCount += 1 }
+    .pulse(trigger: saveCount) {
+        Haptic.success
+    }
+```
 
 햅틱은 `.pulseTarget(_:)`을 붙인 View의 `sensoryFeedback`으로 울려요. 재생 중인 Target이 화면에 있을 때만 울리고, `seek(to:)`로 건너뛴 구간의 햅틱은 울리지 않아요. 반복 재생하면 반복할 때마다 울려요.
 

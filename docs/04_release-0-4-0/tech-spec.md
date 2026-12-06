@@ -2,7 +2,7 @@
 
 - 프로젝트: Pulse (Swift Package · iOS 17 · macOS 14 · Swift 6)
 - 브랜치: `release/0.4.0` (`perf/measurement` `e93e5e9`에서 땀)
-- 상태: 구현 중 (단계 7/8, `9212bf4`, 2026-12-06)
+- 상태: 배포 완료 (단계 8/8, main `f82d337`, 태그 `0.4.0`, 2026-12-06)
 - 작성일: 2026-12-06
 - 출처: 사용자 요청(2026-12-06) "이것들 기획해서 0.4.0으로 출시준비하자 기획 완료후 아티팩트 커밋푸시하고,실제 구현하고 머지하고 릴리스까지해 전체 승인", 사용자 답(2026-12-06) deprecated 문법 "지우기 (추천)"
 - 같은 내용: `tech-spec.html`, https://claude.ai/artifact/NXFQdqP11VGQRkCH3RB7oy
@@ -120,7 +120,6 @@ bounce 0인 quick · basic · small · slow는
 | `buildLimitedAvailability` 없이 `if #available`이 되는지 | 실험 빌더에 이 메서드가 있었어요 | R4, Q1 | Q1대로 넣어서 영향 없음. 확인하지 않아요 |
 | basic / medium sample 배수: 진단은 "약 10배", 벤치는 N=10 8.3배 · N=50 6.7배 | 진단은 반올림한 말이에요 | R7, 카드 ② | 스펙에는 벤치 수치를 써요 |
 | `PulseTransition.length`가 재생 프레임 경로인지 | 03 R8 비고는 "아니다", 코드 조사는 "`body`에서 매번 읽힌다"예요 | D-3 | D-3이면 둘 다 저장값을 읽어 결과가 같아요 |
-| `perf/measurement` 커밋 2개(94c08b9, e93e5e9)가 CI를 거쳤는지 | PR이 없어 CI가 돌지 않았어요(ci.yml은 main push · pull_request) | 8단계 | PR CI 결과 |
 
 ## 개념 정리
 
@@ -326,12 +325,12 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 
 완료 조건: `git ls-remote --exit-code --tags origin 0.4.0` 종료 코드 0, `gh release view 0.4.0` 종료 코드 0
 
-- [ ] 검사 먼저: 지금 `gh release view 0.4.0` 종료 코드 1을 봐요
-- [ ] `gh pr create --base main`, 본문 해요체, `perf/measurement` 커밋 2개와 데모 측정 화면을 적어요(Q7)
-- [ ] CI(ci.yml · docs.yml) 통과 뒤 `gh pr merge N --squash --delete-branch`
-- [ ] main에서 `git tag -a 0.4.0 -m "Pulse 0.4.0"`, `git push origin 0.4.0`
-- [ ] `gh release create 0.4.0 --title "0.4.0" --notes-file <CHANGELOG 0.4.0 절>`(Q6)
-- [ ] docs.yml Pages 배포를 보고, `git push origin --delete perf/measurement`(Q5), 아티팩트 상태를 고쳐요(Q9)
+- [x] 검사 먼저: 지금 `gh release view 0.4.0` 종료 코드 1을 봐요 — 확인: 실패 기록: 릴리스 전 `gh release view 0.4.0` 종료 코드 1 · `git ls-remote --exit-code --tags origin 0.4.0` 종료 코드 2, 릴리스 뒤 둘 다 종료 코드 0 (`f82d337`)
+- [x] `gh pr create --base main`, 본문 해요체, `perf/measurement` 커밋 2개와 데모 측정 화면을 적어요(Q7) — 확인: `gh pr create` 종료 코드 0, https://github.com/indextrown/Pulse/pull/44
+- [x] CI(ci.yml · docs.yml) 통과 뒤 `gh pr merge N --squash --delete-branch` — 확인: `gh pr checks 44 --watch` 종료 코드 0(Package build · test, Demo build, DocC build pass), `gh pr merge 44 --squash --delete-branch` → main `f82d337`
+- [x] main에서 `git tag -a 0.4.0 -m "Pulse 0.4.0"`, `git push origin 0.4.0` — 확인: `git ls-remote --exit-code --tags origin 0.4.0` 종료 코드 0 (`f82d337`)
+- [x] `gh release create 0.4.0 --title "0.4.0" --notes-file <CHANGELOG 0.4.0 절>`(Q6) — 확인: `gh release view 0.4.0` 종료 코드 0, https://github.com/indextrown/Pulse/releases/tag/0.4.0
+- [x] docs.yml Pages 배포를 보고, `git push origin --delete perf/measurement`(Q5), 아티팩트 상태를 고쳐요(Q9) — 확인: main `f82d337`의 `gh run watch` Docs · CI 종료 코드 0, `git push origin --delete perf/measurement` 종료 코드 0, 아티팩트 갱신
 
 ## 근거 1. 이 저장소 코드 조사 (`release/0.4.0` e93e5e9, 2026-12-06)
 
@@ -386,6 +385,7 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 - 2026-12-06: 2~7단계를 `9212bf4`로 커밋했어요. 단계마다 검사를 먼저 돌려 실패(종료 코드 1)를 본 뒤 구현했고, 검증 명령 5개와 기기 자동 측정을 다시 돌렸어요.
 - 2026-12-06: PR 전 검토(gp-review · opus · high) 판정은 `어긋남 4 · 애매 6 · 대조 못 함 1`이에요. 어긋남 4건 중 4건 반영(1 · 7단계 `[x]` 커밋, 확인 못 한 것 5행, 03 D-5 · D-6 대체 표시). 애매 6건 중 3건 반영(구현 기록 범위, R3에 PulseCore `Pulse.init` 자리, 방어 코드 결정 번호 없음 이유). 문서 파일 상자는 파일 표로 갈음하고, 5.72 · 4.88ms 두 기준 수치는 근거 2에 둘 다 남기고, README 줄 범위는 절 범위라 그대로 둬요.
 
+- 2026-12-06: PR #44를 열고 CI 통과 뒤 squash 머지했어요(main `f82d337`). 태그 `0.4.0`("Pulse 0.4.0")과 GitHub 릴리스 0.4.0을 만들고, main Docs · CI 실행이 성공했어요. 원격 `perf/measurement`를 지웠어요. 이 기록은 Q9대로 아티팩트에 먼저 반영하고 저장소에는 다음 PR에서 넣어요.
 ### 구현 기록 (`e93e5e9`..`243312a`, 2026-12-06)
 
 ![0.4.0 구현 아키텍처](images/release-0-4-0-arch.svg)
@@ -441,3 +441,4 @@ Description     ~ TimelineBuilder  + buildOptional · buildEither · + buildArra
 | 2026-12-06 | 1단계(03 정리 · 아티팩트 · 커밋 · 푸시) |
 | 2026-12-06 | 2~7단계 구현 기록, 근거 2에 고친 뒤 벤치 · 기기 수치 |
 | 2026-12-06 | PR 전 검토 반영: 확인한 '확인 못 한 것' 5행 삭제, `[x]` 커밋 정정, 구현 기록 범위 |
+| 2026-12-06 | 8단계 릴리스 기록(PR #44, `f82d337`, 태그 · GitHub 릴리스 0.4.0) |
