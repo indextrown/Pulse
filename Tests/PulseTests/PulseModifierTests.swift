@@ -123,6 +123,37 @@ struct PulseModifierTests {
         #expect(target.resolvedStorage.hapticRequest == HapticRequest(count: 1, haptic: .success))
     }
 
+    @Test("Haptic만 담은 pulse(trigger:)는 trigger가 바뀌면 Haptic 요청을 한 번 보낸다")
+    func hapticOnlyTriggerRequestsHapticOnce() async throws {
+        let target = PulseTarget(.hidden)
+        let host = host(HapticTriggerFixture(trigger: 0, target: target))
+        host.settleSwiftUI()
+        #expect(registry.coordinator.owner(of: target.id) == nil)
+
+        host.rootView = AnyView(HapticTriggerFixture(trigger: 1, target: target))
+        host.settleSwiftUI()
+        let playback = try #require(registry.coordinator.owner(of: target.id))
+        #expect(target.isPlaying)
+
+        // 테스트 호스트의 화면 갱신은 믿을 수 없어 TimelineView가 그리는 프레임을 직접 넣습니다.
+        // TimelineView와 같은 기준(지금 시각)에서 시작해야 이미 들어온 프레임과 섞여도 원점이 잡힙니다.
+        let resting = target.resolvedStorage.values
+        let now = Date()
+        var drawn: [MotionValues] = []
+        for frame in stride(from: 0.0, through: 0.1, by: 0.0167) {
+            drawn.append(target.resolvedStorage.draw(owner: playback, at: now.addingTimeInterval(frame)))
+        }
+        for _ in 0..<100 where target.resolvedStorage.hapticRequest.count == 0 {
+            await Task.yield()
+        }
+
+        #expect(playback.state == .finished)
+        #expect(target.resolvedStorage.hapticRequest == HapticRequest(count: 1, haptic: .success))
+        // 그릴 Motion이 없으니 숨긴 Target은 숨긴 값 그대로예요.
+        #expect(resting.opacity == 0)
+        #expect(drawn.allSatisfy { $0 == resting })
+    }
+
     private func host(_ view: some View) -> NSHostingView<AnyView> {
         let host = NSHostingView(rootView: AnyView(view))
         host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
@@ -158,6 +189,19 @@ private struct TriggerFixture: View {
             }
     }
 }
+@MainActor
+private struct HapticTriggerFixture: View {
+    let trigger: Int
+    let target: PulseTarget
+
+    var body: some View {
+        Color.clear
+            .pulse(trigger: trigger, target: target) {
+                Haptic.success
+            }
+    }
+}
+
 @MainActor
 private final class PlayingRecorder {
     var target: PulseTarget?

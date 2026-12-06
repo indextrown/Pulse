@@ -2,6 +2,27 @@
 
 Pulse의 버전별 변경 내용이에요. 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따르고, 1.0 전에는 마이너 버전에서 공개 API가 바뀔 수 있어요.
 
+## 0.5.0 - 2026-12-06
+
+Motion 없이 `Haptic`만 담은 재생에서 진동이 울리지 않던 문제를 고쳤어요.
+
+### 고침
+
+- `.pulse(trigger:) { Haptic.success }`, `Pulse(target:) { Haptic.success }.play()`처럼 `Haptic`만 담은 재생이 진동을 울리지 않고 끝나지도 않았어요. 이제 재생이 시작될 때 한 번 울리고 바로 끝나요.
+- Timeline 안에 둔 `Haptic`만 있는 Pulse는 그 Pulse가 시작하는 시각에 울려요. `serial`의 두 번째에 두면 앞 Pulse가 끝날 때 울려요.
+- `playCount: .infinite`를 걸어도 반복할 길이가 없으면 한 번 울리고 끝나요.
+
+### 변경
+
+- `Haptic`만 있는 재생은 Target의 모습을 바꾸지 않아요. 숨긴 Target은 숨긴 채로, 앞 재생이 남긴 값은 그대로 둬요.
+- 같은 Target에서 다른 재생이 돌고 있으면 `Haptic`만 있는 재생도 다른 재생처럼 그 재생을 대신해요(`interruption` 기본값 `.replace`).
+
+### 0.4.0에서 옮기기
+
+| 0.4.0에서 피해 간 방법 | 0.5.0 |
+| --- | --- |
+| `Haptic` 옆에 보이지 않는 Motion(`Motion(.opacity(from: 1, to: 1), easing: .bezier(.out), duration: 0.01)`)을 함께 넣기 | `Haptic`만 써요 |
+
 ## 0.4.0 - 2026-12-06
 
 `Timeline { }`과 `Pulse { }` 안에서 `if` · `for` · `switch`를 쓸 수 있어요. 재생이 끝났는지 보는 계산과 Spring 곡선 준비를 재생 준비 때 한 번만 해서, Target이 많을 때 프레임마다 드는 비용을 줄였어요. 0.3.0에서 deprecated로 둔 완료 처리 문법은 지웠어요.

@@ -99,8 +99,15 @@ struct PublicDSLCompileTests {
             }
         }
 
+        // README의 Haptic만 담은 예문이에요.
+        let saveCount = 0
+        let saveView = Text("저장").pulse(trigger: saveCount) {
+            Haptic.success
+        }
+
         _ = PublicTargetFixture()
         _ = likeView
+        _ = saveView
         _ = playBoundPulse
         _ = playTimeline
         _ = playIDPulse

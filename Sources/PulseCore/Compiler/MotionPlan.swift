@@ -58,8 +58,11 @@ package struct MotionPlan: Sendable, Equatable {
     /// 재생은 프레임마다 이 값으로 끝났는지 보므로, Plan을 만들 때 한 번 계산해 저장합니다.
     let settleDuration: Duration
 
+    /// 이 재생이 쓰는 Target입니다. Motion이 있는 Target과 Haptic을 울리는 Target을 함께 담습니다.
+    ///
+    /// Haptic만 있는 Target도 재생 슬롯을 갖고 원점 판정에 들어가야 그 자리에서 Haptic이 울립니다.
     package var targetIDs: Set<TargetID> {
-        Set(tracks.keys)
+        Set(tracks.keys).union(hapticEvents.map(\.target))
     }
 
     package init(tracks: [TargetID: [Segment]], duration: Duration, repeatsForever: Bool = false) {
